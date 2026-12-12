@@ -1,0 +1,617 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  reconcileOnboardingClaim,
+  type OnboardingClaimDeps,
+} from "../src/components/console/onboarding-claim";
+import {
+  createMediaUploadUrl,
+  validateMediaUploadRequest,
+} from "../src/lib/api/media-service";
+import {
+  MAX_COMPRESSED_THUMBNAIL_BYTES,
+  compressAvatarToWebp,
+  compressThumbnailToWebp,
+  validateImageFile,
+} from "../src/lib/media/client-webp";
+import {
+  createR2PresignedUploadUrl,
+  R2_IMMUTABLE_CACHE_CONTROL,
+  R2_WEBP_CONTENT_TYPE,
+} from "../src/lib/repos/r2-media-store";
+import { POST as uploadUrlPOST } from "../src/pages/api/media/upload-url";
+import { makeValidProfile } from "./fixtures";
+
+const CREDS = {
+  accountId: "acct123",
+  accessKeyId: "AKIAEXAMPLE",
+  secretAccessKey: "secretsecretsecret",
+  bucketName: "monogram-assets",
+  assetsBaseUrl: "https://assets.monogram.cv",
+};
+
+function fakeSigner() {
+  const calls: Array<{ url: string; method: string; headers: Record<string, string> }> = [];
+  return {
+    calls,
+    client: {
+      sign: vi.fn(async (request: Request) => {
+        const headers: Record<string, string> = {};
+        request.headers.forEach((value, name) => {
+          headers[name] = value;
+        });
+        calls.push({ url: request.url, method: request.method, headers });
+        const url = new URL(request.url);
+        url.searchParams.set("X-Amz-Signature", "fakesig");
+        url.searchParams.set("X-Amz-Credential", "AKIAEXAMPLE/20260101/auto/s3/aws4_request");
+        return new Request(url.toString(), { method: request.method, headers: request.headers });
+      }),
+    },
+  };
+}
+
+describe("createR2PresignedUploadUrl — signature & deterministic keys", () => {
+  it("signs a PUT for the avatar key with webp + immutable-cache headers", async () => {
+    const { client, calls } = fakeSigner();
+    const result = await createR2PresignedUploadUrl({
+      ...CREDS,
+      client,
+      userId: "user_123",
+      kind: "avatar",
+      version: "v42",
+    });
+
+    expect(result.key).toBe("users/user_123/avatar.webp");
+    expect(result.expiresInSeconds).toBe(60);
+    expect(result.publicUrl).toBe("https://assets.monogram.cv/users/user_123/avatar.webp?v=v42");
+    expect(result.requiredHeaders).toEqual({
+      "Content-Type": R2_WEBP_CONTENT_TYPE,
+      "Cache-Control": R2_IMMUTABLE_CACHE_CONTROL,
+    });
+
+    expect(client.sign).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].method).toBe("PUT");
+    expect(calls[0].url).toContain(
+      "https://acct123.r2.cloudflarestorage.com/monogram-assets/users/user_123/avatar.webp?X-Amz-Expires=60",
+    );
+    expect(calls[0].headers["content-type"]).toBe("image/webp");
+    expect(calls[0].headers["cache-control"]).toBe(R2_IMMUTABLE_CACHE_CONTROL);
+    expect(result.uploadUrl).toContain("X-Amz-Signature=fakesig");
+  });
+
+  it("derives the project-thumbnail key from itemId", async () => {
+    const { client } = fakeSigner();
+    const result = await createR2PresignedUploadUrl({
+      ...CREDS,
+      client,
+      userId: "user_123",
+      kind: "project",
+      itemId: "w1",
+      version: 7,
+    });
+    expect(result.key).toBe("users/user_123/projects/w1.webp");
+    expect(result.publicUrl).toBe(
+      "https://assets.monogram.cv/users/user_123/projects/w1.webp?v=7",
+    );
+  });
+
+  it("real AwsClient produces a query-signed URL with X-Amz params", async () => {
+    const result = await createR2PresignedUploadUrl({
+      ...CREDS,
+      userId: "user_123",
+      kind: "avatar",
+      version: "v1",
+    });
+    const url = new URL(result.uploadUrl);
+    expect(url.origin).toBe("https://acct123.r2.cloudflarestorage.com");
+    expect(url.pathname).toBe("/monogram-assets/users/user_123/avatar.webp");
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("60");
+    expect(url.searchParams.get("X-Amz-Signature")).toBeTruthy();
+    expect(url.searchParams.get("X-Amz-Credential")).toContain("auto/s3/aws4_request");
+    expect(result.publicUrl).toMatch(/\?v=v1$/);
+  });
+
+  it("defaults ?v= to a numeric cache-buster", async () => {
+    const { client } = fakeSigner();
+    const result = await createR2PresignedUploadUrl({
+      ...CREDS,
+      client,
+      userId: "user_9",
+      kind: "avatar",
+    });
+    expect(result.publicUrl).toMatch(/^https:\/\/assets\.monogram\.cv\/users\/user_9\/avatar\.webp\?v=\d+$/);
+  });
+
+  it("rejects path traversal in userId/itemId and foreign key overrides", async () => {
+    const base = { ...CREDS, client: fakeSigner().client };
+    await expect(
+      createR2PresignedUploadUrl({ ...base, userId: "../evil", kind: "avatar" }),
+    ).rejects.toThrow(/Unsafe/);
+    await expect(
+      createR2PresignedUploadUrl({ ...base, userId: "user_1", kind: "project", itemId: "../../evil" }),
+    ).rejects.toThrow(/Unsafe/);
+    await expect(
+      createR2PresignedUploadUrl({ ...base, userId: "user_1", kind: "project", itemId: "a/b" }),
+    ).rejects.toThrow(/Unsafe/);
+    await expect(
+      createR2PresignedUploadUrl({
+        ...base,
+        userId: "user_1",
+        kind: "avatar",
+        key: "users/someone-else/avatar.webp",
+      }),
+    ).rejects.toThrow(/Unsafe/);
+    await expect(
+      createR2PresignedUploadUrl({ ...base, userId: "user_1", kind: "project" }),
+    ).rejects.toThrow(/itemId/);
+  });
+
+  it("throws when credentials are missing", async () => {
+    await expect(
+      createR2PresignedUploadUrl({
+        accountId: "",
+        accessKeyId: "",
+        secretAccessKey: "",
+        userId: "user_1",
+        kind: "avatar",
+      }),
+    ).rejects.toThrow(/not configured/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// createMediaUploadUrl service
+// ---------------------------------------------------------------------------
+
+function fakePresign() {
+  return vi.fn(async (_input: Parameters<typeof createR2PresignedUploadUrl>[0]) => ({
+    uploadUrl: "https://acct123.r2.cloudflarestorage.com/monogram-assets/x?X-Amz-Signature=s",
+    publicUrl: `https://assets.monogram.cv/users/fake/avatar.webp?v=1`,
+    key: "users/fake/avatar.webp",
+    expiresInSeconds: 60,
+    requiredHeaders: {
+      "Content-Type": "image/webp",
+      "Cache-Control": R2_IMMUTABLE_CACHE_CONTROL,
+    },
+  }));
+}
+
+describe("createMediaUploadUrl — validation & status codes", () => {
+  const auth = { userId: "user_123", email: "jane@example.com" };
+  const validAvatar = { kind: "avatar", contentType: "image/webp", sizeBytes: 12_000 };
+
+  it("401s without an authenticated user", async () => {
+    const outcome = await createMediaUploadUrl({ presign: fakePresign() }, null, validAvatar);
+    expect(outcome.status).toBe(401);
+    const outcome2 = await createMediaUploadUrl({ presign: fakePresign() }, undefined, validAvatar);
+    expect(outcome2.status).toBe(401);
+    const outcome3 = await createMediaUploadUrl({ presign: fakePresign() }, { userId: "" }, validAvatar);
+    expect(outcome3.status).toBe(401);
+  });
+
+  it("200s for a valid avatar upload and passes deterministic input to the presigner", async () => {
+    const presign = fakePresign();
+    const outcome = await createMediaUploadUrl({ presign, r2: CREDS }, auth, validAvatar);
+    expect(outcome.status).toBe(200);
+    expect(outcome.body).toMatchObject({
+      key: "users/fake/avatar.webp",
+      expiresInSeconds: 60,
+    });
+    const input = (presign.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
+    expect(input.userId).toBe("user_123");
+    expect(input.kind).toBe("avatar");
+    expect(input.bucketName).toBe("monogram-assets");
+  });
+
+  it("200s for a project thumbnail with itemId", async () => {
+    const presign = fakePresign();
+    const outcome = await createMediaUploadUrl({ presign, r2: CREDS }, auth, {
+      kind: "project",
+      itemId: "w1",
+      contentType: "image/webp",
+      sizeBytes: 250_000,
+    });
+    expect(outcome.status).toBe(200);
+    const input = (presign.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
+    expect(input.kind).toBe("project");
+    expect(input.itemId).toBe("w1");
+  });
+
+  it("400s on bad kind, MIME type, and size bounds", async () => {
+    const deps = { presign: fakePresign(), r2: CREDS };
+    expect((await createMediaUploadUrl(deps, auth, { ...validAvatar, kind: "video" })).status).toBe(400);
+    expect(
+      (await createMediaUploadUrl(deps, auth, { ...validAvatar, contentType: "image/png" })).status,
+    ).toBe(400);
+    for (const sizeBytes of [0, -1, 250_001, 1.5, "12000", undefined]) {
+      const outcome = await createMediaUploadUrl(deps, auth, { ...validAvatar, sizeBytes });
+      expect(outcome.status, `sizeBytes=${String(sizeBytes)}`).toBe(400);
+    }
+    // boundaries pass validation (pure validator)
+    expect(validateMediaUploadRequest({ ...validAvatar, sizeBytes: 1 }).ok).toBe(true);
+    expect(validateMediaUploadRequest({ ...validAvatar, sizeBytes: 250_000 }).ok).toBe(true);
+  });
+
+  it("400s when project itemId is missing or traverses", async () => {
+    const deps = { presign: fakePresign(), r2: CREDS };
+    const base = { kind: "project", contentType: "image/webp", sizeBytes: 1000 };
+    expect((await createMediaUploadUrl(deps, auth, base)).status).toBe(400);
+    expect((await createMediaUploadUrl(deps, auth, { ...base, itemId: "../evil" })).status).toBe(400);
+    expect((await createMediaUploadUrl(deps, auth, { ...base, itemId: "a/b" })).status).toBe(400);
+    expect((await createMediaUploadUrl(deps, auth, { ...base, itemId: ".." })).status).toBe(400);
+    expect((await createMediaUploadUrl(deps, { userId: "../evil" }, validAvatar)).status).toBe(400);
+  });
+
+  it("503s when R2 credentials are not configured", async () => {
+    const outcome = await createMediaUploadUrl({ r2: {} }, auth, validAvatar);
+    expect(outcome.status).toBe(503);
+    expect(outcome.body).toMatchObject({ code: "MEDIA_NOT_CONFIGURED" });
+  });
+
+  it("works end-to-end with real env creds through the service", async () => {
+    const outcome = await createMediaUploadUrl({ r2: CREDS }, auth, validAvatar);
+    expect(outcome.status).toBe(200);
+    expect(outcome.body.key).toBe("users/user_123/avatar.webp");
+    expect(outcome.body.uploadUrl).toContain("X-Amz-Signature");
+    expect(outcome.body.publicUrl).toMatch(/\?v=\d+$/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/media/upload-url route
+// ---------------------------------------------------------------------------
+
+function routeContext(body: unknown, locals: Record<string, unknown>) {
+  return {
+    request: new Request("https://monogram.cv/api/media/upload-url", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+    locals,
+  } as unknown as Parameters<typeof uploadUrlPOST>[0];
+}
+
+describe("POST /api/media/upload-url route", () => {
+  it("401s when unauthenticated", async () => {
+    const res = await uploadUrlPOST(
+      routeContext(
+        { kind: "avatar", contentType: "image/webp", sizeBytes: 1000 },
+        { auth: () => ({ userId: null }) },
+      ),
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it("503s JSON when R2 env is not configured", async () => {
+    const res = await uploadUrlPOST(
+      routeContext(
+        { kind: "avatar", contentType: "image/webp", sizeBytes: 1000 },
+        { auth: () => ({ userId: "user_123" }), runtime: { env: {} } },
+      ),
+    );
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as { code?: string };
+    expect(body.code).toBe("MEDIA_NOT_CONFIGURED");
+  });
+
+  it("200s with a presigned URL when R2 env is configured", async () => {
+    const res = await uploadUrlPOST(
+      routeContext(
+        { kind: "project", itemId: "w1", contentType: "image/webp", sizeBytes: 42_000 },
+        {
+          auth: () => ({ userId: "user_123" }),
+          runtime: {
+            env: {
+              R2_ACCOUNT_ID: CREDS.accountId,
+              R2_ACCESS_KEY_ID: CREDS.accessKeyId,
+              R2_SECRET_ACCESS_KEY: CREDS.secretAccessKey,
+            },
+          },
+        },
+      ),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.key).toBe("users/user_123/projects/w1.webp");
+    expect(String(body.uploadUrl)).toContain("r2.cloudflarestorage.com");
+    expect(String(body.publicUrl)).toContain("users/user_123/projects/w1.webp?v=");
+    expect(body.requiredHeaders).toEqual({
+      "Content-Type": "image/webp",
+      "Cache-Control": R2_IMMUTABLE_CACHE_CONTROL,
+    });
+  });
+
+  it("400s on traversal without touching R2", async () => {
+    const res = await uploadUrlPOST(
+      routeContext(
+        { kind: "project", itemId: "../evil", contentType: "image/webp", sizeBytes: 1000 },
+        {
+          auth: () => ({ userId: "user_123" }),
+          runtime: {
+            env: {
+              R2_ACCOUNT_ID: CREDS.accountId,
+              R2_ACCESS_KEY_ID: CREDS.accessKeyId,
+              R2_SECRET_ACCESS_KEY: CREDS.secretAccessKey,
+            },
+          },
+        },
+      ),
+    );
+    expect(res.status).toBe(400);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// compressThumbnailToWebp / compressAvatarToWebp with canvas fakes
+// ---------------------------------------------------------------------------
+
+interface FakeBitmap {
+  width: number;
+  height: number;
+  close: () => void;
+}
+
+interface DrawCall {
+  args: unknown[];
+}
+
+const originals: Record<string, unknown> = {};
+let drawCalls: DrawCall[] = [];
+let canvasInstances: Array<{ width: number; height: number }> = [];
+
+function installCanvasFakes(bitmapWidth: number, bitmapHeight: number, blobSizeForQuality: (q: number) => number) {
+  for (const key of ["createImageBitmap", "OffscreenCanvas", "FileReader"]) {
+    originals[key] = (globalThis as Record<string, unknown>)[key];
+  }
+  drawCalls = [];
+  canvasInstances = [];
+
+  const bitmap: FakeBitmap = { width: bitmapWidth, height: bitmapHeight, close: vi.fn() };
+  (globalThis as Record<string, unknown>).createImageBitmap = vi.fn(async () => bitmap);
+
+  class FakeOffscreenCanvas {
+    width: number;
+    height: number;
+    constructor(width: number, height: number) {
+      this.width = width;
+      this.height = height;
+      canvasInstances.push(this);
+    }
+    getContext() {
+      return {
+        drawImage: (...args: unknown[]) => {
+          drawCalls.push({ args });
+        },
+      };
+    }
+    async convertToBlob(options: { type: string; quality: number }) {
+      const size = blobSizeForQuality(options.quality);
+      return new Blob(["x".repeat(size)], { type: "image/webp" });
+    }
+    toDataURL() {
+      return "data:image/webp;base64,RkFLRQ==";
+    }
+  }
+  (globalThis as Record<string, unknown>).OffscreenCanvas = FakeOffscreenCanvas;
+
+  class FakeFileReader {
+    result: string | null = null;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    readAsDataURL(_blob: Blob) {
+      this.result = "data:image/webp;base64,RkFLRQ==";
+      this.onload?.();
+    }
+  }
+  (globalThis as Record<string, unknown>).FileReader = FakeFileReader;
+  return bitmap;
+}
+
+afterEach(() => {
+  for (const [key, value] of Object.entries(originals)) {
+    if (value === undefined) delete (globalThis as Record<string, unknown>)[key];
+    else (globalThis as Record<string, unknown>)[key] = value;
+  }
+});
+
+const fakeFile = { type: "image/jpeg", size: 12345, name: "photo.jpg" } as unknown as File;
+
+describe("compressThumbnailToWebp", () => {
+  it("caps the longest side at 800 preserving aspect ratio and steps quality under 250 KB", async () => {
+    // quality 0.85 → oversized, 0.7 → oversized, 0.55 → fits
+    installCanvasFakes(1600, 800, (q) => (q >= 0.7 ? 300_000 : 100_000));
+    const result = await compressThumbnailToWebp(fakeFile, { maxDimension: 800, quality: 0.85 });
+    expect(result.width).toBe(800);
+    expect(result.height).toBe(400);
+    expect(result.blob.size).toBeLessThanOrEqual(MAX_COMPRESSED_THUMBNAIL_BYTES);
+    expect(result.blob.type).toBe("image/webp");
+    expect(result.dataUrl).toContain("data:image/webp");
+    expect(canvasInstances[0]).toMatchObject({ width: 800, height: 400 });
+    // drawn scaled 1600x800 -> 800x400
+    expect(drawCalls[0].args.slice(1)).toEqual(
+      expect.arrayContaining([0, 0, 1600, 800, 0, 0, 800, 400]),
+    );
+  });
+
+  it("handles portrait images (longest side is height)", async () => {
+    installCanvasFakes(400, 1600, () => 50_000);
+    const result = await compressThumbnailToWebp(fakeFile);
+    expect(result.width).toBe(200);
+    expect(result.height).toBe(800);
+  });
+
+  it("never upscales small images", async () => {
+    installCanvasFakes(100, 50, () => 10_000);
+    const result = await compressThumbnailToWebp(fakeFile, { maxDimension: 800 });
+    expect(result.width).toBe(100);
+    expect(result.height).toBe(50);
+  });
+
+  it("rejects invalid files via validateImageFile", async () => {
+    installCanvasFakes(800, 800, () => 1000);
+    await expect(
+      compressThumbnailToWebp({ type: "image/gif", size: 100 } as unknown as File),
+    ).rejects.toThrow(/JPEG, PNG, or WebP/);
+    await expect(
+      compressThumbnailToWebp({ type: "image/png", size: 6 * 1024 * 1024 } as unknown as File),
+    ).rejects.toThrow(/under 5 MB/);
+  });
+});
+
+describe("compressAvatarToWebp (shared encoder)", () => {
+  it("center-crops to a square at the requested size", async () => {
+    installCanvasFakes(1000, 500, () => 50_000);
+    const result = await compressAvatarToWebp(fakeFile, { size: 400, quality: 0.85 });
+    expect(result.width).toBe(400);
+    expect(result.height).toBe(400);
+    // center crop: sx=250, sy=0, side=500
+    expect(drawCalls[0].args.slice(1)).toEqual([250, 0, 500, 500, 0, 0, 400, 400]);
+  });
+});
+
+describe("validateImageFile", () => {
+  it("accepts jpeg/png/webp and rejects gif/empty/oversized", () => {
+    expect(validateImageFile({ type: "image/jpeg", size: 100 }).valid).toBe(true);
+    expect(validateImageFile({ type: "image/png", size: 100 }).valid).toBe(true);
+    expect(validateImageFile({ type: "image/webp", size: 100 }).valid).toBe(true);
+    expect(validateImageFile({ type: "image/gif", size: 100 }).valid).toBe(false);
+    expect(validateImageFile({ type: "image/png", size: 0 }).error).toMatch(/empty/);
+    expect(validateImageFile({ type: "image/png", size: 5 * 1024 * 1024 + 1 }).valid).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// onboarding-claim: pendingAvatarDataUrl → R2 upload + monogram fallback
+// ---------------------------------------------------------------------------
+
+describe("onboarding-claim pending avatar", () => {
+  const profileWithDataAvatar = () =>
+    makeValidProfile({
+      identity: {
+        ...makeValidProfile().identity,
+        avatar: {
+          mode: "image",
+          initials: "JD",
+          accentColor: "#0F172A",
+          imageUrl: "data:image/webp;base64,RkFLRQ==",
+        } as never,
+      },
+    });
+
+  function depsWith(overrides: Partial<OnboardingClaimDeps>, captured: { draftJson?: never }) {
+    const createPortfolio = vi.fn<OnboardingClaimDeps["createPortfolio"]>(async (input) => {
+      captured.draftJson = input.draftJson as never;
+      return { status: 201, body: { portfolio: { id: "pf_1", slug: input.slug } } };
+    });
+    const deps: OnboardingClaimDeps = {
+      fetchCurrent: async () => ({ status: 200, body: { portfolio: null, user: { id: "user_j" } } }),
+      createPortfolio,
+      loadDraft: () => null,
+      clearDraft: () => undefined,
+      ...overrides,
+    };
+    return { deps, createPortfolio };
+  }
+
+  it("uploads the pending avatar and claims with the https R2 URL", async () => {
+    const captured: { draftJson?: never } = {};
+    const uploadPendingAvatar = vi.fn(async (_dataUrl: string) =>
+      "https://assets.monogram.cv/users/user_jane/avatar.webp?v=123",
+    );
+    const { deps } = depsWith({ uploadPendingAvatar }, captured);
+    const draft = {
+      slug: "jane-doe",
+      profile: profileWithDataAvatar(),
+      pendingAvatarDataUrl: "data:image/webp;base64,RkFLRQ==",
+    };
+    const result = await reconcileOnboardingClaim({
+      ...deps,
+      loadDraft: () => draft,
+    });
+    expect(result.kind).toBe("claimed");
+    expect(uploadPendingAvatar).toHaveBeenCalledWith("data:image/webp;base64,RkFLRQ==");
+    const claimed = captured.draftJson as unknown as ReturnType<typeof makeValidProfile>;
+    expect(claimed.identity.avatar.mode).toBe("image");
+    expect(claimed.identity.avatar.imageUrl).toBe(
+      "https://assets.monogram.cv/users/user_jane/avatar.webp?v=123",
+    );
+  });
+
+  it("falls back to the monogram badge when upload returns null — claim still succeeds", async () => {
+    const captured: { draftJson?: never } = {};
+    const { deps } = depsWith({ uploadPendingAvatar: async () => null }, captured);
+    const draft = {
+      slug: "jane-doe",
+      profile: profileWithDataAvatar(),
+      pendingAvatarDataUrl: "data:image/webp;base64,RkFLRQ==",
+    };
+    const result = await reconcileOnboardingClaim({ ...deps, loadDraft: () => draft });
+    expect(result.kind).toBe("claimed");
+    const claimed = captured.draftJson as unknown as ReturnType<typeof makeValidProfile>;
+    expect(claimed.identity.avatar.mode).toBe("monogram");
+    expect(claimed.identity.avatar.imageUrl).toBeUndefined();
+  });
+
+  it("falls back cleanly when upload throws", async () => {
+    const captured: { draftJson?: never } = {};
+    const { deps } = depsWith(
+      {
+        uploadPendingAvatar: async () => {
+          throw new Error("network down");
+        },
+      },
+      captured,
+    );
+    const draft = {
+      slug: "jane-doe",
+      profile: profileWithDataAvatar(),
+      pendingAvatarDataUrl: "data:image/webp;base64,RkFLRQ==",
+    };
+    const result = await reconcileOnboardingClaim({ ...deps, loadDraft: () => draft });
+    expect(result.kind).toBe("claimed");
+    const claimed = captured.draftJson as unknown as ReturnType<typeof makeValidProfile>;
+    expect(claimed.identity.avatar.mode).toBe("monogram");
+  });
+
+  it("falls back when upload returns a non-https URL, and does not mutate the draft profile", async () => {
+    const captured: { draftJson?: never } = {};
+    const { deps } = depsWith({ uploadPendingAvatar: async () => "http://insecure.example/a.webp" }, captured);
+    const profile = profileWithDataAvatar();
+    const draft = { slug: "jane-doe", profile, pendingAvatarDataUrl: "data:image/webp;base64,RkFLRQ==" };
+    const result = await reconcileOnboardingClaim({ ...deps, loadDraft: () => draft });
+    expect(result.kind).toBe("claimed");
+    const claimed = captured.draftJson as unknown as ReturnType<typeof makeValidProfile>;
+    expect(claimed.identity.avatar.mode).toBe("monogram");
+    // original draft untouched
+    expect(profile.identity.avatar.mode).toBe("image");
+    expect(profile.identity.avatar.imageUrl).toContain("data:");
+  });
+
+  it("does not call the uploader when there is no pending avatar", async () => {
+    const captured: { draftJson?: never } = {};
+    const uploadPendingAvatar = vi.fn(async () => "https://assets.monogram.cv/x.webp");
+    const { deps } = depsWith({ uploadPendingAvatar }, captured);
+    const draft = { slug: "jane-doe", profile: makeValidProfile() };
+    const result = await reconcileOnboardingClaim({ ...deps, loadDraft: () => draft });
+    expect(result.kind).toBe("claimed");
+    expect(uploadPendingAvatar).not.toHaveBeenCalled();
+  });
+
+  it("surfaces domain on the existing reconciliation", async () => {
+    const domain = { id: "dom_1", hostname: "drjane.com", status: "active", sslStatus: "active" };
+    const result = await reconcileOnboardingClaim({
+      fetchCurrent: async () => ({
+        status: 200,
+        body: { portfolio: { id: "pf_1" }, user: { id: "user_j" }, domain },
+      }),
+      createPortfolio: async () => {
+        throw new Error("must not be called");
+      },
+      loadDraft: () => null,
+      clearDraft: () => undefined,
+    });
+    expect(result.kind).toBe("existing");
+    if (result.kind === "existing") expect(result.domain).toEqual(domain);
+  });
+});

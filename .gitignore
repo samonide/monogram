@@ -1,0 +1,14 @@
+node_modules/
+.astro/
+dist/
+.wrangler/
+.env*
+!.env.example
+.dev.vars*
+.DS_Store
+.superpowers/
+.impeccable/
+.pi/
+.playwright-cli/
+.vitest/
+coverage/

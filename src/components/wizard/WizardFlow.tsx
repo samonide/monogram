@@ -1,0 +1,1061 @@
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import {
+  CURATED_ACCENT_COLORS,
+  ROLE_PRESET_LIST,
+  ROLE_PRESETS,
+  deriveMonogramInitials,
+} from "../../lib/presets/roles";
+import {
+  validateSlug,
+  type PortfolioSchemaV1 as Profile,
+  type ProfessionPreset,
+} from "../../lib/schema/portfolio";
+import {
+  applyPresetSelection,
+  buildProfileFromWizardForm,
+  createInitialWizardForm,
+  PRIMARY_ACTION_PLACEHOLDERS,
+  suggestSlugFromName,
+  validateWizardStep,
+  WIZARD_STEP_LABELS,
+  type PrimaryActionType,
+  type WizardFormState,
+} from "../../lib/wizard/wizard-state";
+import {
+  loadWizardDraft,
+  saveWizardDraft,
+} from "../../lib/wizard/draft-storage";
+import {
+  compressAvatarToWebp,
+  validateImageFile,
+} from "../../lib/media/client-webp";
+import { MonogramAvatar } from "../../themes/components/MonogramAvatar";
+import { THEME_REGISTRY } from "../../themes/registry";
+import { StepperReveal } from "./StepperReveal";
+
+const PRESET_IDS = Object.keys(ROLE_PRESETS) as ProfessionPreset[];
+const CTA_TYPES = ["email", "whatsapp", "phone", "booking", "url"] as const;
+const LINK_PLATFORMS = [
+  "linkedin",
+  "scholar",
+  "orcid",
+  "github",
+  "x",
+  "youtube",
+  "instagram",
+  "website",
+] as const;
+
+const inputCls =
+  "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none";
+const labelCls = "block text-sm font-semibold text-slate-800";
+const hintCls = "mt-1 text-sm text-slate-500";
+const errorCls = "mt-1.5 text-sm font-medium text-red-600";
+const primaryBtnCls =
+  "inline-flex items-center justify-center rounded-full bg-slate-900 px-6 py-3 font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40";
+const secondaryBtnCls =
+  "inline-flex items-center justify-center rounded-full border border-slate-300 bg-white px-6 py-3 font-semibold text-slate-800 hover:bg-slate-50";
+
+export interface WizardFlowProps {
+  initialPreset?: ProfessionPreset | string | null;
+  initialStep?: number | null;
+}
+
+type SlugCheckState =
+  | { status: "idle" | "checking"; message: string | null }
+  | { status: "available" | "taken" | "invalid"; message: string };
+
+function isPresetId(value: unknown): value is ProfessionPreset {
+  return typeof value === "string" && (PRESET_IDS as string[]).includes(value);
+}
+
+function clampStep(value: unknown): number | null {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 5) return null;
+  return n;
+}
+
+function mergeDraftForm(draftForm: Partial<WizardFormState>): WizardFormState {
+  const preset = isPresetId(draftForm.preset) ? draftForm.preset : "general";
+  const base = createInitialWizardForm(preset);
+  return {
+    ...base,
+    ...draftForm,
+    preset,
+    highlights: Array.isArray(draftForm.highlights) && draftForm.highlights.length
+      ? draftForm.highlights.map((h, i) => ({
+          id: h.id || `h${i + 1}`,
+          label: h.label ?? "",
+          value: h.value ?? "",
+        }))
+      : base.highlights,
+    workItems: Array.isArray(draftForm.workItems) && draftForm.workItems.length
+      ? draftForm.workItems.map((w, i) => ({
+          id: w.id || `w${i + 1}`,
+          title: w.title ?? "",
+          subtitle: w.subtitle ?? "",
+          description: w.description ?? "",
+          url: w.url ?? "",
+          tag: w.tag ?? "",
+        }))
+      : base.workItems,
+    services: Array.isArray(draftForm.services) && draftForm.services.length
+      ? draftForm.services.map((s, i) => ({
+          id: s.id || `s${i + 1}`,
+          name: s.name ?? "",
+          description: s.description ?? "",
+          meta: s.meta ?? "",
+        }))
+      : base.services,
+    credentials: Array.isArray(draftForm.credentials) ? draftForm.credentials : base.credentials,
+    links: Array.isArray(draftForm.links) && draftForm.links.length
+      ? draftForm.links.map((l, i) => ({
+          id: l.id || `l${i + 1}`,
+          platform: l.platform ?? ("linkedin" as const),
+          label: l.label ?? "",
+          url: l.url ?? "",
+        }))
+      : base.links,
+    sectionOrder:
+      Array.isArray(draftForm.sectionOrder) && draftForm.sectionOrder.length
+        ? draftForm.sectionOrder
+        : base.sectionOrder,
+  };
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return <p class={errorCls} role="alert">{message}</p>;
+}
+
+export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
+  const presetProp = isPresetId(initialPreset) ? initialPreset : null;
+  const stepProp = clampStep(initialStep);
+  const [form, setForm] = useState<WizardFormState>(() =>
+    createInitialWizardForm(presetProp ?? "general"),
+  );
+  const [currentStep, setCurrentStep] = useState<number>(stepProp ?? (presetProp ? 2 : 1));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [pendingAvatarDataUrl, setPendingAvatarDataUrl] = useState<string | undefined>(undefined);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [showReveal, setShowReveal] = useState(false);
+  const [slugCheck, setSlugCheck] = useState<SlugCheckState>({ status: "idle", message: null });
+  const slugTouchedRef = useRef(false);
+  const firstPersistRef = useRef(true);
+
+  const presetMeta = ROLE_PRESETS[form.preset];
+  const effectiveInitials = form.initialsCustomized
+    ? form.initials.trim().toUpperCase() || deriveMonogramInitials(form.fullName)
+    : deriveMonogramInitials(form.fullName);
+  const validAccent = /^#[0-9A-Fa-f]{6}$/.test(form.accentColor)
+    ? form.accentColor
+    : "#0F172A";
+
+  // Hydrate from localStorage / URL params once on mount.
+  useEffect(() => {
+    const params =
+      typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const urlPresetRaw = params?.get("preset") ?? null;
+    const urlPreset = isPresetId(urlPresetRaw) ? urlPresetRaw : presetProp;
+    const urlStep = clampStep(params?.get("step")) ?? stepProp;
+
+    const draft = loadWizardDraft();
+    let base: WizardFormState;
+    if (draft) {
+      base = mergeDraftForm(draft.form);
+      if (draft.slug) slugTouchedRef.current = true;
+      if (draft.pendingAvatarDataUrl) setPendingAvatarDataUrl(draft.pendingAvatarDataUrl);
+      if (draft.profile) setProfile(draft.profile);
+    } else {
+      base = createInitialWizardForm(urlPreset ?? "general");
+    }
+    if (urlPreset) {
+      base = applyPresetSelection(base, urlPreset);
+    }
+    setForm(base);
+    setCurrentStep(urlStep ?? (urlPreset ? 2 : draft?.currentStep ? clampStep(draft.currentStep) ?? 1 : 1));
+    // Run once on mount only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Persist edits (skip the very first pre-hydration render).
+  useEffect(() => {
+    if (firstPersistRef.current) {
+      firstPersistRef.current = false;
+      return;
+    }
+    if (showReveal) return;
+    const result = saveWizardDraft({
+      version: 1,
+      slug: form.slug.trim().toLowerCase(),
+      currentStep,
+      form,
+      ...(profile ? { profile } : {}),
+      ...(pendingAvatarDataUrl ? { pendingAvatarDataUrl } : {}),
+      updatedAt: new Date().toISOString(),
+    });
+    if (result.strippedAvatar && pendingAvatarDataUrl) {
+      setPendingAvatarDataUrl(undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, currentStep, pendingAvatarDataUrl, profile]);
+
+  // Debounced, abort-guarded slug availability check.
+  useEffect(() => {
+    const slug = form.slug.trim().toLowerCase();
+    if (!slug) {
+      setSlugCheck({ status: "idle", message: null });
+      return;
+    }
+    const local = validateSlug(slug);
+    if (!local.ok) {
+      setSlugCheck({ status: "invalid", message: local.error ?? "Enter a valid handle" });
+      return;
+    }
+    setSlugCheck({ status: "checking", message: null });
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/slugs/check?slug=${encodeURIComponent(slug)}`, {
+          signal: controller.signal,
+        });
+        const data = (await res.json()) as { available?: boolean; valid?: boolean; error?: string | null };
+        if (controller.signal.aborted) return;
+        if (data.available) {
+          setSlugCheck({ status: "available", message: `${slug}.monogram.cv is available` });
+        } else {
+          setSlugCheck({
+            status: "taken",
+            message: data.error ?? "That handle is already taken",
+          });
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+        setSlugCheck({ status: "idle", message: null });
+      }
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [form.slug]);
+
+  const update = (patch: Partial<WizardFormState>) => {
+    setProfile(null);
+    setForm((prev) => ({ ...prev, ...patch }));
+  };
+
+  const updateName = (value: string) => {
+    setProfile(null);
+    setForm((prev) => ({
+      ...prev,
+      fullName: value,
+      initials: prev.initialsCustomized ? prev.initials : deriveMonogramInitials(value),
+      slug: slugTouchedRef.current ? prev.slug : suggestSlugFromName(value),
+    }));
+  };
+
+  const validateCurrent = (): boolean => {
+    const result = validateWizardStep(currentStep, form);
+    setErrors(result.errors);
+    return result.valid;
+  };
+
+  const goNext = () => {
+    if (!validateCurrent()) return;
+    setErrors({});
+    setCurrentStep((s) => Math.min(5, s + 1));
+  };
+
+  const goBack = () => {
+    setErrors({});
+    setCurrentStep((s) => Math.max(1, s - 1));
+  };
+
+  const submit = () => {
+    const merged: Record<string, string> = {};
+    let firstBadStep: number | null = null;
+    for (let step = 1; step <= 5; step++) {
+      const result = validateWizardStep(step, form);
+      if (!result.valid) {
+        if (firstBadStep === null) firstBadStep = step;
+        for (const [key, message] of Object.entries(result.errors)) {
+          if (!(key in merged)) merged[key] = message;
+        }
+      }
+    }
+    if (firstBadStep !== null) {
+      setErrors(merged);
+      setCurrentStep(firstBadStep);
+      return;
+    }
+    if (slugCheck.status === "taken") {
+      setErrors({ slug: slugCheck.message });
+      setCurrentStep(5);
+      return;
+    }
+    const built = buildProfileFromWizardForm(form);
+    setErrors({});
+    setProfile(built);
+    const result = saveWizardDraft({
+      version: 1,
+      slug: form.slug.trim().toLowerCase(),
+      currentStep: 5,
+      form,
+      profile: built,
+      ...(pendingAvatarDataUrl ? { pendingAvatarDataUrl } : {}),
+      updatedAt: new Date().toISOString(),
+    });
+    if (result.strippedAvatar) setPendingAvatarDataUrl(undefined);
+    setShowReveal(true);
+  };
+
+  const onPhotoChange = async (event: Event) => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    const check = validateImageFile(file);
+    if (!check.valid) {
+      setAvatarError(check.error);
+      return;
+    }
+    setAvatarBusy(true);
+    setAvatarError(null);
+    try {
+      const compressed = await compressAvatarToWebp(file, { size: 400, quality: 0.85 });
+      setPendingAvatarDataUrl(compressed.dataUrl);
+      setProfile(null);
+    } catch (err) {
+      setAvatarError(err instanceof Error ? err.message : "Could not process that image");
+    } finally {
+      setAvatarBusy(false);
+      input.value = "";
+    }
+  };
+
+  const stepHeading = useMemo(() => WIZARD_STEP_LABELS[currentStep - 1] ?? "", [currentStep]);
+
+  if (showReveal) {
+    return (
+      <StepperReveal
+        onDone={() => {
+          window.location.href = "/preview";
+        }}
+      />
+    );
+  }
+
+  return (
+    <div class="mx-auto w-full max-w-3xl px-6 py-10 sm:py-14">
+      <ol class="flex flex-wrap gap-2" aria-label="Wizard progress">
+        {WIZARD_STEP_LABELS.map((label, i) => {
+          const step = i + 1;
+          return (
+            <li
+              key={label}
+              aria-current={step === currentStep ? "step" : undefined}
+              class={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${
+                step === currentStep
+                  ? "bg-slate-900 text-white"
+                  : step < currentStep
+                    ? "bg-slate-200 text-slate-800"
+                    : "bg-slate-100 text-slate-500"
+              }`}
+            >
+              {step}. {label}
+            </li>
+          );
+        })}
+      </ol>
+
+      <h1 class="mt-8 text-3xl font-extrabold tracking-tight sm:text-4xl">{stepHeading}</h1>
+
+      {currentStep === 1 && (
+        <section aria-label="Choose your profession">
+          <p class={hintCls}>
+            Pick the closest fit — it sets your section headings, order, and a recommended theme.
+            You can change everything later.
+          </p>
+          <FieldError message={errors.preset} />
+          <div class="mt-6 grid gap-4 sm:grid-cols-2">
+            {ROLE_PRESET_LIST.map((preset) => {
+              const selected = form.preset === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setProfile(null);
+                    setForm((prev) => applyPresetSelection(prev, preset.id));
+                  }}
+                  class={`rounded-2xl border p-5 text-left transition ${
+                    selected
+                      ? "border-slate-900 bg-slate-900 text-white shadow-sm"
+                      : "border-slate-200 bg-white hover:border-slate-400"
+                  }`}
+                >
+                  <span class="block text-lg font-bold">{preset.label}</span>
+                  <span class={`mt-1 block text-sm ${selected ? "text-slate-300" : "text-slate-500"}`}>
+                    {preset.workLabel}
+                  </span>
+                  <span class={`mt-3 block text-xs font-semibold tracking-wide uppercase ${selected ? "text-slate-400" : "text-slate-400"}`}>
+                    Starts with {THEME_REGISTRY[preset.defaultTheme].name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {currentStep === 2 && (
+        <section aria-label="Your identity">
+          <div class="mt-6 grid gap-8 sm:grid-cols-[1fr_220px]">
+            <div class="space-y-5">
+              <div>
+                <label class={labelCls} htmlFor="wz-fullName">Full name</label>
+                <input
+                  id="wz-fullName"
+                  class={inputCls}
+                  type="text"
+                  value={form.fullName}
+                  placeholder="Dr. Jane Doe"
+                  autocomplete="name"
+                  onInput={(e) => updateName((e.target as HTMLInputElement).value)}
+                />
+                <FieldError message={errors.fullName} />
+              </div>
+              <div>
+                <label class={labelCls} htmlFor="wz-headline">Headline</label>
+                <input
+                  id="wz-headline"
+                  class={inputCls}
+                  type="text"
+                  value={form.headline}
+                  placeholder="Cardiologist &amp; Clinical Educator"
+                  onInput={(e) => update({ headline: (e.target as HTMLInputElement).value })}
+                />
+                <FieldError message={errors.headline} />
+              </div>
+              <div>
+                <label class={labelCls} htmlFor="wz-location">Location <span class="font-normal text-slate-400">(optional)</span></label>
+                <input
+                  id="wz-location"
+                  class={inputCls}
+                  type="text"
+                  value={form.location}
+                  placeholder="Dhaka, Bangladesh"
+                  onInput={(e) => update({ location: (e.target as HTMLInputElement).value })}
+                />
+                <FieldError message={errors.location} />
+              </div>
+              <div>
+                <label class={labelCls} htmlFor="wz-photo">Photo <span class="font-normal text-slate-400">(optional)</span></label>
+                <div class="mt-1.5 flex flex-wrap items-center gap-3">
+                  <input
+                    id="wz-photo"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    class="text-sm text-slate-600"
+                    disabled={avatarBusy}
+                    onChange={onPhotoChange}
+                  />
+                  {pendingAvatarDataUrl && (
+                    <button
+                      type="button"
+                      class="text-sm font-semibold text-slate-700 underline"
+                      onClick={() => {
+                        setPendingAvatarDataUrl(undefined);
+                        setAvatarError(null);
+                        setProfile(null);
+                      }}
+                    >
+                      Remove photo — use monogram
+                    </button>
+                  )}
+                </div>
+                <p class={hintCls}>JPEG, PNG, or WebP under 5 MB. It is compressed in your browser; nothing is uploaded yet.</p>
+                {avatarBusy && <p class={hintCls}>Compressing photo…</p>}
+                <FieldError message={avatarError ?? undefined} />
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-center">
+              <div class="flex justify-center">
+                <MonogramAvatar
+                  avatar={{ mode: "monogram", initials: effectiveInitials, accentColor: validAccent }}
+                  fullName={form.fullName || undefined}
+                  size={96}
+                  previewAvatarDataUrl={pendingAvatarDataUrl}
+                />
+              </div>
+              <p class="mt-3 font-bold">{effectiveInitials}</p>
+              <label class={`${labelCls} mt-4 text-left`} htmlFor="wz-initials">Monogram initials</label>
+              <input
+                id="wz-initials"
+                class={inputCls}
+                type="text"
+                value={form.initialsCustomized ? form.initials : effectiveInitials}
+                maxLength={3}
+                onInput={(e) => {
+                  const value = (e.target as HTMLInputElement).value
+                    .replace(/[^a-zA-Z0-9]/g, "")
+                    .toUpperCase()
+                    .slice(0, 3);
+                  update({ initials: value, initialsCustomized: true });
+                }}
+              />
+              <FieldError message={errors.initials} />
+              {!form.initialsCustomized ? (
+                <p class={hintCls}>Auto-derived from your name — type to override.</p>
+              ) : (
+                <button
+                  type="button"
+                  class="mt-2 text-sm font-semibold text-slate-700 underline"
+                  onClick={() =>
+                    update({
+                      initials: deriveMonogramInitials(form.fullName),
+                      initialsCustomized: false,
+                    })
+                  }
+                >
+                  Use auto initials
+                </button>
+              )}
+              <p class={`${labelCls} mt-5 text-left`}>Accent color</p>
+              <div class="mt-2 flex flex-wrap gap-2" role="group" aria-label="Accent color">
+                {CURATED_ACCENT_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    aria-label={`Accent ${color}`}
+                    aria-pressed={form.accentColor === color}
+                    title={color}
+                    onClick={() => update({ accentColor: color })}
+                    class={`h-9 w-9 rounded-full border-2 ${
+                      form.accentColor === color ? "border-slate-900 ring-2 ring-slate-300" : "border-white shadow"
+                    }`}
+                    style={{ backgroundColor: color }}
+                  />
+                ))}
+              </div>
+              <FieldError message={errors.accentColor} />
+            </div>
+          </div>
+        </section>
+      )}
+
+      {currentStep === 3 && (
+        <section aria-label="About you">
+          <div class="mt-6">
+            <label class={labelCls} htmlFor="wz-bio">About</label>
+            <textarea
+              id="wz-bio"
+              class={`${inputCls} min-h-40 leading-relaxed`}
+              value={form.bio}
+              maxLength={1400}
+              placeholder={presetMeta.sections.about.placeholder}
+              onInput={(e) => update({ bio: (e.target as HTMLTextAreaElement).value })}
+            />
+            <div class="mt-1 flex items-center justify-between">
+              <FieldError message={errors.bio} />
+              <p class={`ml-auto text-sm ${form.bio.length > 1200 ? "font-semibold text-red-600" : "text-slate-400"}`}>
+                {form.bio.length} / 1200
+              </p>
+            </div>
+          </div>
+
+          <h2 class="mt-8 text-lg font-bold">Highlights <span class="text-sm font-normal text-slate-400">(optional, up to 4)</span></h2>
+          <div class="mt-4 space-y-3">
+            {form.highlights.map((row, i) => (
+              <div key={row.id} class="grid gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-[1fr_1fr_auto]">
+                <div>
+                  <label class={labelCls} htmlFor={`wz-hl-${i}-label`}>Label</label>
+                  <input
+                    id={`wz-hl-${i}-label`}
+                    class={inputCls}
+                    type="text"
+                    value={row.label}
+                    placeholder="Years in Practice"
+                    onInput={(e) => {
+                      const value = (e.target as HTMLInputElement).value;
+                      setForm((prev) => ({
+                        ...prev,
+                        highlights: prev.highlights.map((h, j) => (j === i ? { ...h, label: value } : h)),
+                      }));
+                      setProfile(null);
+                    }}
+                  />
+                  <FieldError message={errors[`highlight-${i}-label`]} />
+                </div>
+                <div>
+                  <label class={labelCls} htmlFor={`wz-hl-${i}-value`}>Value</label>
+                  <input
+                    id={`wz-hl-${i}-value`}
+                    class={inputCls}
+                    type="text"
+                    value={row.value}
+                    placeholder="12+"
+                    onInput={(e) => {
+                      const value = (e.target as HTMLInputElement).value;
+                      setForm((prev) => ({
+                        ...prev,
+                        highlights: prev.highlights.map((h, j) => (j === i ? { ...h, value } : h)),
+                      }));
+                      setProfile(null);
+                    }}
+                  />
+                  <FieldError message={errors[`highlight-${i}-value`]} />
+                </div>
+                <button
+                  type="button"
+                  class="self-end pb-2 text-sm font-semibold text-red-600 underline"
+                  aria-label={`Remove highlight ${i + 1}`}
+                  onClick={() => {
+                    setProfile(null);
+                    setForm((prev) => ({ ...prev, highlights: prev.highlights.filter((_, j) => j !== i) }));
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+          <FieldError message={errors.highlights} />
+          {form.highlights.length < 4 && (
+            <button
+              type="button"
+              class={`${secondaryBtnCls} mt-4 px-4 py-2 text-sm`}
+              onClick={() => {
+                setProfile(null);
+                setForm((prev) => ({
+                  ...prev,
+                  highlights: [...prev.highlights, { id: `h${Date.now()}`, label: "", value: "" }],
+                }));
+              }}
+            >
+              + Add highlight
+            </button>
+          )}
+        </section>
+      )}
+
+      {currentStep === 4 && (
+        <section aria-label="Work and services">
+          <h2 class="mt-6 text-lg font-bold">{presetMeta.workLabel}</h2>
+          <p class={hintCls}>Up to 3 starter items. Skipping is fine — add the rest later.</p>
+          <div class="mt-4 space-y-4">
+            {form.workItems.map((row, i) => (
+              <div key={row.id} class="space-y-3 rounded-xl border border-slate-200 p-4">
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label class={labelCls} htmlFor={`wz-work-${i}-title`}>Title</label>
+                    <input
+                      id={`wz-work-${i}-title`}
+                      class={inputCls}
+                      type="text"
+                      value={row.title}
+                      placeholder={presetMeta.workPlaceholder}
+                      onInput={(e) => {
+                        const value = (e.target as HTMLInputElement).value;
+                        setForm((prev) => ({ ...prev, workItems: prev.workItems.map((w, j) => (j === i ? { ...w, title: value } : w)) }));
+                        setProfile(null);
+                      }}
+                    />
+                    <FieldError message={errors[`work-${i}-title`]} />
+                  </div>
+                  <div>
+                    <label class={labelCls} htmlFor={`wz-work-${i}-subtitle`}>Subtitle <span class="font-normal text-slate-400">(optional)</span></label>
+                    <input
+                      id={`wz-work-${i}-subtitle`}
+                      class={inputCls}
+                      type="text"
+                      value={row.subtitle}
+                      placeholder="Role, journal, client, or year"
+                      onInput={(e) => {
+                        const value = (e.target as HTMLInputElement).value;
+                        setForm((prev) => ({ ...prev, workItems: prev.workItems.map((w, j) => (j === i ? { ...w, subtitle: value } : w)) }));
+                        setProfile(null);
+                      }}
+                    />
+                    <FieldError message={errors[`work-${i}-subtitle`]} />
+                  </div>
+                </div>
+                <div>
+                  <label class={labelCls} htmlFor={`wz-work-${i}-description`}>Description</label>
+                  <textarea
+                    id={`wz-work-${i}-description`}
+                    class={`${inputCls} min-h-20`}
+                    value={row.description}
+                    placeholder="One or two sentences in plain language…"
+                    onInput={(e) => {
+                      const value = (e.target as HTMLTextAreaElement).value;
+                      setForm((prev) => ({ ...prev, workItems: prev.workItems.map((w, j) => (j === i ? { ...w, description: value } : w)) }));
+                      setProfile(null);
+                    }}
+                  />
+                  <FieldError message={errors[`work-${i}-description`]} />
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label class={labelCls} htmlFor={`wz-work-${i}-url`}>Link <span class="font-normal text-slate-400">(optional, https://)</span></label>
+                    <input
+                      id={`wz-work-${i}-url`}
+                      class={inputCls}
+                      type="url"
+                      value={row.url}
+                      placeholder="https://example.com/case-study"
+                      onInput={(e) => {
+                        const value = (e.target as HTMLInputElement).value;
+                        setForm((prev) => ({ ...prev, workItems: prev.workItems.map((w, j) => (j === i ? { ...w, url: value } : w)) }));
+                        setProfile(null);
+                      }}
+                    />
+                    <FieldError message={errors[`work-${i}-url`]} />
+                  </div>
+                  <div>
+                    <label class={labelCls} htmlFor={`wz-work-${i}-tag`}>Tag <span class="font-normal text-slate-400">(optional)</span></label>
+                    <input
+                      id={`wz-work-${i}-tag`}
+                      class={inputCls}
+                      type="text"
+                      value={row.tag}
+                      placeholder="Case Study · 2025"
+                      onInput={(e) => {
+                        const value = (e.target as HTMLInputElement).value;
+                        setForm((prev) => ({ ...prev, workItems: prev.workItems.map((w, j) => (j === i ? { ...w, tag: value } : w)) }));
+                        setProfile(null);
+                      }}
+                    />
+                    <FieldError message={errors[`work-${i}-tag`]} />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="text-sm font-semibold text-red-600 underline"
+                  aria-label={`Remove work item ${i + 1}`}
+                  onClick={() => {
+                    setProfile(null);
+                    setForm((prev) => ({ ...prev, workItems: prev.workItems.filter((_, j) => j !== i) }));
+                  }}
+                >
+                  Remove work item
+                </button>
+              </div>
+            ))}
+          </div>
+          <FieldError message={errors.workItems} />
+          {form.workItems.length < 3 && (
+            <button
+              type="button"
+              class={`${secondaryBtnCls} mt-4 px-4 py-2 text-sm`}
+              onClick={() => {
+                setProfile(null);
+                setForm((prev) => ({
+                  ...prev,
+                  workItems: [...prev.workItems, { id: `w${Date.now()}`, title: "", subtitle: "", description: "", url: "", tag: "" }],
+                }));
+              }}
+            >
+              + Add work item
+            </button>
+          )}
+
+          <h2 class="mt-10 text-lg font-bold">{presetMeta.servicesLabel}</h2>
+          <p class={hintCls}>Up to 4 services. Skipping is fine.</p>
+          <div class="mt-4 space-y-4">
+            {form.services.map((row, i) => (
+              <div key={row.id} class="space-y-3 rounded-xl border border-slate-200 p-4">
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label class={labelCls} htmlFor={`wz-svc-${i}-name`}>Name</label>
+                    <input
+                      id={`wz-svc-${i}-name`}
+                      class={inputCls}
+                      type="text"
+                      value={row.name}
+                      placeholder={presetMeta.servicesPlaceholder}
+                      onInput={(e) => {
+                        const value = (e.target as HTMLInputElement).value;
+                        setForm((prev) => ({ ...prev, services: prev.services.map((s, j) => (j === i ? { ...s, name: value } : s)) }));
+                        setProfile(null);
+                      }}
+                    />
+                    <FieldError message={errors[`service-${i}-name`]} />
+                  </div>
+                  <div>
+                    <label class={labelCls} htmlFor={`wz-svc-${i}-meta`}>Detail <span class="font-normal text-slate-400">(optional)</span></label>
+                    <input
+                      id={`wz-svc-${i}-meta`}
+                      class={inputCls}
+                      type="text"
+                      value={row.meta}
+                      placeholder="In-person &amp; Telehealth"
+                      onInput={(e) => {
+                        const value = (e.target as HTMLInputElement).value;
+                        setForm((prev) => ({ ...prev, services: prev.services.map((s, j) => (j === i ? { ...s, meta: value } : s)) }));
+                        setProfile(null);
+                      }}
+                    />
+                    <FieldError message={errors[`service-${i}-meta`]} />
+                  </div>
+                </div>
+                <div>
+                  <label class={labelCls} htmlFor={`wz-svc-${i}-description`}>Description <span class="font-normal text-slate-400">(optional)</span></label>
+                  <input
+                    id={`wz-svc-${i}-description`}
+                    class={inputCls}
+                    type="text"
+                    value={row.description}
+                    placeholder="What this includes…"
+                    onInput={(e) => {
+                      const value = (e.target as HTMLInputElement).value;
+                      setForm((prev) => ({ ...prev, services: prev.services.map((s, j) => (j === i ? { ...s, description: value } : s)) }));
+                      setProfile(null);
+                    }}
+                  />
+                  <FieldError message={errors[`service-${i}-description`]} />
+                </div>
+                <button
+                  type="button"
+                  class="text-sm font-semibold text-red-600 underline"
+                  aria-label={`Remove service ${i + 1}`}
+                  onClick={() => {
+                    setProfile(null);
+                    setForm((prev) => ({ ...prev, services: prev.services.filter((_, j) => j !== i) }));
+                  }}
+                >
+                  Remove service
+                </button>
+              </div>
+            ))}
+          </div>
+          <FieldError message={errors.services} />
+          {form.services.length < 4 && (
+            <button
+              type="button"
+              class={`${secondaryBtnCls} mt-4 px-4 py-2 text-sm`}
+              onClick={() => {
+                setProfile(null);
+                setForm((prev) => ({
+                  ...prev,
+                  services: [...prev.services, { id: `s${Date.now()}`, name: "", description: "", meta: "" }],
+                }));
+              }}
+            >
+              + Add service
+            </button>
+          )}
+        </section>
+      )}
+
+      {currentStep === 5 && (
+        <section aria-label="Contact and claim your handle">
+          <div class="mt-6 space-y-5">
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class={labelCls} htmlFor="wz-cta-type">Main contact button</label>
+                <select
+                  id="wz-cta-type"
+                  class={inputCls}
+                  value={form.primaryActionType}
+                  onChange={(e) => {
+                    const nextType = (e.target as HTMLSelectElement).value as PrimaryActionType;
+                    setProfile(null);
+                    setForm((prev) => ({
+                      ...prev,
+                      primaryActionType: nextType,
+                      primaryActionLabel:
+                        !prev.primaryActionLabel.trim() ||
+                        prev.primaryActionLabel === PRIMARY_ACTION_PLACEHOLDERS[prev.primaryActionType].label
+                          ? PRIMARY_ACTION_PLACEHOLDERS[nextType].label
+                          : prev.primaryActionLabel,
+                    }));
+                  }}
+                >
+                  {CTA_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {type === "email" ? "Email" : type === "whatsapp" ? "WhatsApp" : type === "phone" ? "Phone" : type === "booking" ? "Booking page" : "Website URL"}
+                    </option>
+                  ))}
+                </select>
+                <FieldError message={errors.primaryActionType} />
+              </div>
+              <div>
+                <label class={labelCls} htmlFor="wz-cta-label">Button label</label>
+                <input
+                  id="wz-cta-label"
+                  class={inputCls}
+                  type="text"
+                  value={form.primaryActionLabel}
+                  placeholder={PRIMARY_ACTION_PLACEHOLDERS[form.primaryActionType].label}
+                  onInput={(e) => update({ primaryActionLabel: (e.target as HTMLInputElement).value })}
+                />
+                <FieldError message={errors.primaryActionLabel} />
+              </div>
+            </div>
+            <div>
+              <label class={labelCls} htmlFor="wz-cta-value">
+                {PRIMARY_ACTION_PLACEHOLDERS[form.primaryActionType].valueLabel}
+              </label>
+              <input
+                id="wz-cta-value"
+                class={inputCls}
+                type="text"
+                inputMode={form.primaryActionType === "email" ? "email" : form.primaryActionType === "phone" || form.primaryActionType === "whatsapp" ? "tel" : "url"}
+                value={form.primaryActionValue}
+                placeholder={PRIMARY_ACTION_PLACEHOLDERS[form.primaryActionType].value}
+                onInput={(e) => update({ primaryActionValue: (e.target as HTMLInputElement).value })}
+              />
+              <FieldError message={errors.primaryActionValue} />
+            </div>
+
+            <div>
+              <h2 class="text-lg font-bold">Links <span class="text-sm font-normal text-slate-400">(optional, up to 4)</span></h2>
+              <div class="mt-4 space-y-3">
+                {form.links.map((row, i) => (
+                  <div key={row.id} class="grid gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-[160px_1fr_1fr_auto]">
+                    <div>
+                      <label class={labelCls} htmlFor={`wz-link-${i}-platform`}>Platform</label>
+                      <select
+                        id={`wz-link-${i}-platform`}
+                        class={inputCls}
+                        value={row.platform}
+                        onChange={(e) => {
+                          const value = (e.target as HTMLSelectElement).value as typeof row.platform;
+                          setForm((prev) => ({ ...prev, links: prev.links.map((l, j) => (j === i ? { ...l, platform: value } : l)) }));
+                          setProfile(null);
+                        }}
+                      >
+                        {LINK_PLATFORMS.map((platform) => (
+                          <option key={platform} value={platform}>
+                            {platform}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label class={labelCls} htmlFor={`wz-link-${i}-label`}>Label <span class="font-normal text-slate-400">(optional)</span></label>
+                      <input
+                        id={`wz-link-${i}-label`}
+                        class={inputCls}
+                        type="text"
+                        value={row.label}
+                        placeholder="My profile"
+                        onInput={(e) => {
+                          const value = (e.target as HTMLInputElement).value;
+                          setForm((prev) => ({ ...prev, links: prev.links.map((l, j) => (j === i ? { ...l, label: value } : l)) }));
+                          setProfile(null);
+                        }}
+                      />
+                      <FieldError message={errors[`link-${i}-label`]} />
+                    </div>
+                    <div>
+                      <label class={labelCls} htmlFor={`wz-link-${i}-url`}>URL (https://)</label>
+                      <input
+                        id={`wz-link-${i}-url`}
+                        class={inputCls}
+                        type="url"
+                        value={row.url}
+                        placeholder="https://www.linkedin.com/in/you"
+                        onInput={(e) => {
+                          const value = (e.target as HTMLInputElement).value;
+                          setForm((prev) => ({ ...prev, links: prev.links.map((l, j) => (j === i ? { ...l, url: value } : l)) }));
+                          setProfile(null);
+                        }}
+                      />
+                      <FieldError message={errors[`link-${i}-url`]} />
+                    </div>
+                    <button
+                      type="button"
+                      class="self-end pb-2 text-sm font-semibold text-red-600 underline"
+                      aria-label={`Remove link ${i + 1}`}
+                      onClick={() => {
+                        setProfile(null);
+                        setForm((prev) => ({ ...prev, links: prev.links.filter((_, j) => j !== i) }));
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <FieldError message={errors.links} />
+              {form.links.length < 4 && (
+                <button
+                  type="button"
+                  class={`${secondaryBtnCls} mt-4 px-4 py-2 text-sm`}
+                  onClick={() => {
+                    setProfile(null);
+                    setForm((prev) => ({
+                      ...prev,
+                      links: [...prev.links, { id: `l${Date.now()}`, platform: "linkedin", label: "", url: "" }],
+                    }));
+                  }}
+                >
+                  + Add link
+                </button>
+              )}
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+              <label class={labelCls} htmlFor="wz-slug">Your address</label>
+              <div class="mt-1.5 flex flex-wrap items-stretch overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:border-slate-900">
+                <input
+                  id="wz-slug"
+                  class="min-w-0 flex-1 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                  type="text"
+                  value={form.slug}
+                  placeholder="your-name"
+                  autocomplete="off"
+                  spellcheck={false}
+                  onInput={(e) => {
+                    slugTouchedRef.current = true;
+                    update({ slug: (e.target as HTMLInputElement).value.trim().toLowerCase() });
+                  }}
+                />
+                <span class="grid place-items-center bg-slate-100 px-4 text-sm font-semibold text-slate-600">.monogram.cv</span>
+              </div>
+              <p class={hintCls}>Lowercase letters, digits, and hyphens — 1 character, or 3–32.</p>
+              <FieldError message={errors.slug} />
+              {slugCheck.status === "checking" && <p class={hintCls} aria-live="polite">Checking availability…</p>}
+              {slugCheck.status === "available" && (
+                <p class="mt-1.5 text-sm font-semibold text-emerald-700" aria-live="polite">{slugCheck.message}</p>
+              )}
+              {!errors.slug && (slugCheck.status === "taken" || slugCheck.status === "invalid") && (
+                <p class={errorCls} aria-live="polite">{slugCheck.message}</p>
+              )}
+              <p class="mt-2 text-xs text-slate-400">
+                Saved automatically in this browser — no account needed yet.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div class="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6">
+        {currentStep > 1 ? (
+          <button type="button" class={secondaryBtnCls} onClick={goBack}>
+            ← Back
+          </button>
+        ) : (
+          <span />
+        )}
+        {currentStep < 5 ? (
+          <button type="button" class={primaryBtnCls} onClick={goNext}>
+            Continue →
+          </button>
+        ) : (
+          <button type="button" class={primaryBtnCls} onClick={submit}>
+            Build my preview →
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default WizardFlow;

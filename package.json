@@ -1,0 +1,43 @@
+{
+  "name": "monogram-cv",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check && tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply monogram-db --local",
+    "db:seed:local": "node scripts/seed-local.ts",
+    "dry-run": "pnpm build && wrangler deploy --dry-run"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^12.6.13",
+    "@astrojs/preact": "^4.1.3",
+    "@clerk/astro": "^4.1.41",
+    "@tailwindcss/vite": "latest",
+    "astro": "^5.18.2",
+    "aws4fetch": "^1.0.20",
+    "drizzle-orm": "latest",
+    "nanoid": "latest",
+    "preact": "^10.29.8",
+    "preact-render-to-string": "latest",
+    "tailwindcss": "latest",
+    "uqr": "^0.1.3",
+    "zod": "latest"
+  },
+  "devDependencies": {
+    "@astrojs/check": "latest",
+    "@cloudflare/workers-types": "latest",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/newsreader": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.0",
+    "drizzle-kit": "latest",
+    "typescript": "^5.9.3",
+    "vitest": "latest",
+    "wrangler": "latest"
+  }
+}

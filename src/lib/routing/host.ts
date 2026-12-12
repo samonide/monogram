@@ -1,0 +1,240 @@
+/**
+ * Host classification — the FIRST thing middleware does (DESIGN.md §3).
+ * Tenant hosts short-circuit before any auth SDK is touched.
+ */
+
+export type HostKind = "app" | "subdomain" | "custom_domain" | "invalid";
+
+export interface HostClassification {
+  kind: HostKind;
+  /** Alias of `kind` for callers that expect a `type` field. */
+  type: HostKind;
+  /** Normalized hostname (lowercase, no port, no trailing dot). */
+  host: string;
+  /** Tenant slug when kind === "subdomain". */
+  slug?: string;
+  /** Absolute https URL to 301 to when kind === "app" via www. */
+  canonicalRedirect?: string;
+  reason?: string;
+}
+
+/** Lowercase, strip port / trailing dot / IPv6 brackets. */
+export function normalizeHost(rawHost: string | null | undefined): string {
+  if (!rawHost) return "";
+  let host = rawHost.trim().toLowerCase();
+  if (host.startsWith("[")) {
+    const end = host.indexOf("]");
+    host = end === -1 ? host.slice(1) : host.slice(1, end);
+    return host;
+  }
+  // Strip :port (single colon hosts); bare IPv6 without brackets keeps
+  // its colons and is rejected downstream as invalid.
+  const firstColon = host.indexOf(":");
+  if (firstColon !== -1 && host.indexOf(":", firstColon + 1) === -1) {
+    host = host.slice(0, firstColon);
+  }
+  if (host.endsWith(".")) host = host.slice(0, -1);
+  return host;
+}
+
+const IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+
+export function isIpv4Host(host: string): boolean {
+  if (!IPV4_RE.test(host)) return false;
+  return host.split(".").every((part) => Number(part) <= 255 && String(Number(part)) === part.replace(/^0+(?=\d)/, ""));
+}
+
+const LABEL_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
+
+function isValidLabel(label: string): boolean {
+  return label.length >= 1 && label.length <= 63 && LABEL_RE.test(label);
+}
+
+function isValidHostname(host: string): boolean {
+  if (host.length === 0 || host.length > 253) return false;
+  return host.split(".").every(isValidLabel);
+}
+
+/** External FQDN: dotted, valid labels, alphabetic TLD of length ≥ 2. */
+function isValidExternalFqdn(host: string): boolean {
+  if (!isValidHostname(host)) return false;
+  const labels = host.split(".");
+  if (labels.length < 2) return false;
+  const tld = labels[labels.length - 1];
+  return /^[a-z]{2,}$/.test(tld);
+}
+
+export function isLocalDevHost(host: string): boolean {
+  return (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host === "127.0.0.1" ||
+    host === "::1" ||
+    host.endsWith(".workers.dev")
+  );
+}
+
+/**
+ * Build a clickable origin URL for a tenant host (`https://` in production,
+ * `http://` with optional dev port for `localhost` / `*.localhost`).
+ */
+export function buildTenantBaseUrl(hostname: string, port?: string): string {
+  const host = normalizeHost(hostname) || hostname;
+  const local = isLocalDevHost(host);
+  const scheme = local ? "http" : "https";
+  const cleanPort = port?.trim().replace(/^:/, "");
+  const portSuffix = local && cleanPort ? `:${cleanPort}` : "";
+  return `${scheme}://${host}${portSuffix}`;
+}
+
+function make(kind: HostKind, host: string, extra: Partial<HostClassification> = {}): HostClassification {
+  return { kind, type: kind, host, ...extra };
+}
+
+// ---------------------------------------------------------------------------
+// External custom-domain validation (Cloudflare for SaaS, Phase 5)
+// ---------------------------------------------------------------------------
+
+export interface ExternalDomainValidation {
+  ok: boolean;
+  /** Normalized hostname (lowercased, trimmed, trailing dot stripped). */
+  hostname: string;
+  error?: string;
+}
+
+const BLOCKED_DOMAIN_SUFFIXES = [
+  ".localhost",
+  ".local",
+  ".internal",
+  ".arpa",
+  ".lan",
+] as const;
+
+/**
+ * Strict FQDN validation for user-supplied custom domains.
+ *
+ * Normalizes (trim, lowercase, strip one trailing dot) then rejects:
+ * empty/whitespace-bearing values, >253 chars, IPv4/IPv6 literals,
+ * `localhost` and `.localhost`/`.local`/`.internal`/`.arpa`/`.lan`
+ * names, the app host itself (`<appHost>`, `www.<appHost>`, any
+ * `*.<appHost>` / tenant subdomain), hosts with fewer than 2 labels,
+ * malformed DNS labels, and TLDs that are neither ≥2 alpha chars nor
+ * `xn--` punycode.
+ */
+export function isValidExternalDomain(
+  hostnameInput: string,
+  appHost = "monogram.cv",
+): ExternalDomainValidation {
+  const fail = (hostname: string, error: string): ExternalDomainValidation => ({
+    ok: false,
+    hostname,
+    error,
+  });
+
+  if (typeof hostnameInput !== "string") {
+    return fail("", "Domain must be a string");
+  }
+
+  let hostname = hostnameInput.trim().toLowerCase();
+  if (hostname.endsWith(".")) hostname = hostname.slice(0, -1);
+
+  const app = (appHost?.trim().toLowerCase().replace(/\.$/, "") || "monogram.cv") as string;
+
+  if (!hostname) return fail(hostname, "Domain is required");
+  if (/\s/.test(hostname)) return fail(hostname, "Domain must not contain whitespace");
+  if (hostname.length > 253) return fail(hostname, "Domain must be at most 253 characters");
+
+  // IP literals (v4 dotted-quad, or anything colon/bracket-bearing = v6).
+  if (isIpv4Host(hostname) || hostname.includes(":") || hostname.includes("[") || hostname.includes("]")) {
+    return fail(hostname, "IP addresses cannot be used as a custom domain");
+  }
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname)) {
+    return fail(hostname, "IP addresses cannot be used as a custom domain");
+  }
+
+  if (
+    hostname === "localhost" ||
+    BLOCKED_DOMAIN_SUFFIXES.some((suffix) => hostname.endsWith(suffix))
+  ) {
+    return fail(hostname, "Local or internal domains cannot be used as a custom domain");
+  }
+
+  if (
+    hostname === app ||
+    hostname === `www.${app}` ||
+    hostname.endsWith(`.${app}`) ||
+    hostname === `*.${app}` ||
+    hostname.startsWith("*.")
+  ) {
+    return fail(hostname, "Your monogram.cv address cannot be used as a custom domain");
+  }
+
+  const labels = hostname.split(".");
+  if (labels.length < 2) return fail(hostname, "Domain must include a top-level domain (e.g. drrahman.com)");
+  if (!labels.every(isValidLabel)) return fail(hostname, "Domain contains an invalid label");
+
+  const tld = labels[labels.length - 1];
+  const isAlphaTld = /^[a-z]{2,}$/.test(tld);
+  const isPunycodeTld = /^xn--[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(tld) && tld.length >= 6;
+  if (!isAlphaTld && !isPunycodeTld) {
+    return fail(hostname, "Domain must end with a valid top-level domain");
+  }
+
+  return { ok: true, hostname };
+}
+
+/**
+ * Classify an incoming Host header against the app host.
+ *
+ * - `app`: `monogram.cv`, `www.monogram.cv` (with `canonicalRedirect`
+ *   to `https://monogram.cv`), and local dev hosts (`localhost`,
+ *   `127.0.0.1`, `*.workers.dev`).
+ * - `subdomain`: `<slug>.monogram.cv` — a single valid label under the
+ *   app host.
+ * - `custom_domain`: any other valid external FQDN (Cloudflare for SaaS).
+ * - `invalid`: malformed hosts and raw IPs on tenant routes.
+ */
+export function classifyHost(
+  rawHost: string | null | undefined,
+  appHost: string,
+): HostClassification {
+  const host = normalizeHost(rawHost);
+  const app = normalizeHost(appHost) || "monogram.cv";
+
+  if (!host) return make("invalid", host, { reason: "Missing Host header" });
+
+  // Raw IPs (other than loopback 127.0.0.1 / ::1) are never tenant hosts.
+  if (host !== "127.0.0.1" && host !== "::1" && (isIpv4Host(host) || host.includes(":") || host.includes("_"))) {
+    return make("invalid", host, { reason: "IP or malformed hosts are not tenant hosts" });
+  }
+
+  if (host === app) return make("app", host);
+
+  if (host === `www.${app}`) {
+    return isLocalDevHost(app)
+      ? make("app", host)
+      : make("app", host, { canonicalRedirect: `https://${app}` });
+  }
+
+  if (host.endsWith(`.${app}`)) {
+    if (!isValidHostname(host)) {
+      return make("invalid", host, { reason: "Malformed hostname" });
+    }
+    const slug = host.slice(0, -(app.length + 1));
+    if (!slug || slug.includes(".") || !isValidLabel(slug)) {
+      return make("invalid", host, { reason: "Invalid tenant subdomain" });
+    }
+    return make("subdomain", host, { slug });
+  }
+
+  // Remaining local development hosts serve the app plane.
+  if (isLocalDevHost(host)) return make("app", host);
+
+  if (!isValidHostname(host)) {
+    return make("invalid", host, { reason: "Malformed hostname" });
+  }
+
+  if (isValidExternalFqdn(host)) return make("custom_domain", host);
+
+  return make("invalid", host, { reason: "Not a valid app, tenant, or custom-domain host" });
+}

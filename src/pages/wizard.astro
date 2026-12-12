@@ -1,0 +1,47 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import WizardFlow from "../components/wizard/WizardFlow";
+import type { ProfessionPreset } from "../lib/schema/portfolio";
+
+export const prerender = false;
+
+const PRESET_IDS: ProfessionPreset[] = [
+  "doctor",
+  "researcher",
+  "consultant",
+  "freelancer",
+  "educator",
+  "general",
+];
+
+const presetRaw = Astro.url.searchParams.get("preset");
+const initialPreset = PRESET_IDS.includes(presetRaw as ProfessionPreset)
+  ? (presetRaw as ProfessionPreset)
+  : null;
+const stepRaw = Number(Astro.url.searchParams.get("step"));
+const initialStep =
+  Number.isInteger(stepRaw) && stepRaw >= 1 && stepRaw <= 5 ? stepRaw : null;
+---
+<BaseLayout
+  title="Build your portfolio — monogram.cv"
+  description="Answer five guided questions and preview your personal portfolio at yourname.monogram.cv — no account, no AI, no layout controls."
+>
+  <header class="border-b border-slate-200">
+    <div class="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
+      <a href="/" class="text-lg font-extrabold tracking-tight">monogram<span class="text-slate-400">.cv</span></a>
+      <nav class="flex items-center gap-4 text-sm font-medium">
+        <a href="/" class="hidden text-slate-600 hover:text-slate-900 sm:inline">Home</a>
+        <a href="/preview" class="hidden text-slate-600 hover:text-slate-900 sm:inline">Preview</a>
+        <a href="/sign-in" class="text-slate-600 hover:text-slate-900">Sign in</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <WizardFlow client:load initialPreset={initialPreset} initialStep={initialStep} />
+  </main>
+  <footer class="border-t border-slate-200 py-8">
+    <p class="mx-auto max-w-6xl px-6 text-sm text-slate-400">
+      Your answers stay in this browser until you publish. No AI, no layout controls — just your work, well set.
+    </p>
+  </footer>
+</BaseLayout>

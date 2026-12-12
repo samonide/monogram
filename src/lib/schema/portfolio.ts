@@ -1,0 +1,453 @@
+import { z } from "zod";
+
+/**
+ * Unified Portfolio Schema v1 — the single data contract every theme,
+ * wizard preset and console editor consumes (DESIGN.md §4).
+ * Adding themes/presets never requires a DB migration: new fields land
+ * here as optional, enforced by schemaVersion bumps only when breaking.
+ */
+
+export const ProfessionPresetSchema = z.enum([
+  "doctor",
+  "researcher",
+  "consultant",
+  "freelancer",
+  "educator",
+  "general",
+]);
+export type ProfessionPreset = z.infer<typeof ProfessionPresetSchema>;
+
+export const ThemeIdSchema = z.enum([
+  "clean-swiss",
+  "compact-showcase",
+  "editorial-serif",
+  "warm-minimal",
+]);
+export type ThemeId = z.infer<typeof ThemeIdSchema>;
+
+export const SectionKeySchema = z.enum([
+  "about",
+  "highlights",
+  "work",
+  "services",
+  "credentials",
+  "contact",
+]);
+export type SectionKey = z.infer<typeof SectionKeySchema>;
+
+export type Plan = "free" | "pro";
+export const PlanSchema = z.enum(["free", "pro"]);
+
+export const FREE_THEME_IDS: readonly ThemeId[] = ["clean-swiss", "compact-showcase"];
+export const ALL_THEME_IDS: readonly ThemeId[] = [
+  "clean-swiss",
+  "compact-showcase",
+  "editorial-serif",
+  "warm-minimal",
+];
+export const FREE_WORK_ITEM_LIMIT = 4;
+export const PRO_WORK_ITEM_LIMIT = 8;
+
+/** https:// URLs only — rejects javascript:, data:, http:, //host, bare hosts. */
+export function isHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export const safeHttpsUrlSchema = z
+  .string()
+  .trim()
+  .max(2048, "URL is too long")
+  .refine(isHttpsUrl, { message: "Must be a valid https:// URL" });
+
+export const hexColorSchema = z
+  .string()
+  .trim()
+  .regex(/^#[0-9A-Fa-f]{6}$/, "Must be a 6-digit hex color like #0F172A");
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** E.164: leading +, country code starting 1-9, 8–15 digits total. */
+export const E164_RE = /^\+[1-9]\d{7,14}$/;
+
+function trimmedString(min: number, max: number) {
+  return z.string().trim().min(min).max(max);
+}
+
+const idSchema = z.string().trim().min(1).max(64);
+
+export const ContactPrimaryActionSchema = z
+  .object({
+    type: z.enum(["email", "whatsapp", "phone", "booking", "url"]),
+    label: trimmedString(1, 80),
+    value: trimmedString(1, 512),
+  })
+  .superRefine((action, ctx) => {
+    if (action.type === "email") {
+      if (!EMAIL_RE.test(action.value)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["value"],
+          message: "Email action requires a valid email address",
+        });
+      }
+    } else if (action.type === "whatsapp" || action.type === "phone") {
+      if (!E164_RE.test(action.value)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["value"],
+          message: `${action.type} action requires an E.164 number like +8801700000000`,
+        });
+      }
+    } else if (action.type === "booking" || action.type === "url") {
+      if (!isHttpsUrl(action.value)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["value"],
+          message: `${action.type} action requires a valid https:// URL`,
+        });
+      }
+    }
+  });
+
+export const ContactLinkPlatformSchema = z.enum([
+  "linkedin",
+  "scholar",
+  "orcid",
+  "github",
+  "x",
+  "youtube",
+  "instagram",
+  "website",
+]);
+
+export const PortfolioSchemaV1 = z
+  .object({
+    schemaVersion: z.literal(1),
+    identity: z
+      .object({
+        fullName: trimmedString(2, 80),
+        headline: trimmedString(4, 120),
+        location: z.string().trim().max(80).optional(),
+        preset: ProfessionPresetSchema,
+        avatar: z
+          .object({
+            mode: z.enum(["monogram", "image"]),
+            initials: z
+              .string()
+              .trim()
+              .regex(/^[A-Z0-9]{1,3}$/, "Initials must be 1–3 uppercase characters"),
+            accentColor: hexColorSchema,
+            imageUrl: safeHttpsUrlSchema.optional(),
+          })
+          .superRefine((avatar, ctx) => {
+            if (avatar.mode === "image" && !avatar.imageUrl) {
+              ctx.addIssue({
+                code: "custom",
+                path: ["imageUrl"],
+                message: "Avatar imageUrl is required when mode is 'image'",
+              });
+            }
+          }),
+      }),
+    about: z.object({
+      enabled: z.boolean(),
+      titleOverride: z.string().trim().max(80).optional(),
+      bio: z.string().max(1200),
+    }),
+    highlights: z.object({
+      enabled: z.boolean(),
+      titleOverride: z.string().trim().max(80).optional(),
+      items: z
+        .array(
+          z.object({
+            id: idSchema,
+            label: trimmedString(1, 80),
+            value: trimmedString(1, 40),
+          }),
+        )
+        .max(4),
+    }),
+    work: z.object({
+      enabled: z.boolean(),
+      titleOverride: z.string().trim().max(80).optional(),
+      // Absolute schema ceiling is the Pro limit; the Free limit (4) is
+      // enforced per-plan by enforcePlanEntitlements() at publish time.
+      items: z
+        .array(
+          z.object({
+            id: idSchema,
+            title: trimmedString(1, 100),
+            subtitle: z.string().trim().max(80).optional(),
+            description: z.string().max(320),
+            url: safeHttpsUrlSchema.optional(),
+            tag: z.string().trim().max(40).optional(),
+            thumbnailUrl: safeHttpsUrlSchema.optional(),
+          }),
+        )
+        .max(PRO_WORK_ITEM_LIMIT),
+    }),
+    services: z.object({
+      enabled: z.boolean(),
+      titleOverride: z.string().trim().max(80).optional(),
+      items: z
+        .array(
+          z.object({
+            id: idSchema,
+            name: trimmedString(1, 80),
+            description: z.string().trim().max(200).optional(),
+            meta: z.string().trim().max(80).optional(),
+          }),
+        )
+        .max(6),
+    }),
+    credentials: z.object({
+      enabled: z.boolean(),
+      titleOverride: z.string().trim().max(80).optional(),
+      items: z
+        .array(
+          z.object({
+            id: idSchema,
+            title: trimmedString(1, 100),
+            organization: trimmedString(1, 100),
+            period: z.string().trim().max(60).optional(),
+          }),
+        )
+        .max(6),
+    }),
+    contact: z.object({
+      ctaHeading: z.string().trim().max(80).optional(),
+      primaryAction: ContactPrimaryActionSchema,
+      links: z
+        .array(
+          z.object({
+            id: idSchema,
+            platform: ContactLinkPlatformSchema,
+            label: z.string().trim().max(80).optional(),
+            url: safeHttpsUrlSchema,
+          }),
+        )
+        .max(6),
+    }),
+    sectionOrder: z
+      .array(SectionKeySchema)
+      .max(6)
+      .refine((keys) => new Set(keys).size === keys.length, {
+        message: "sectionOrder must not contain duplicates",
+      }),
+    theme: z.object({
+      id: ThemeIdSchema,
+      accentColor: hexColorSchema,
+      hideFooterBadge: z.boolean(),
+    }),
+    seo: z
+      .object({
+        title: z.string().trim().max(160).optional(),
+        description: z.string().trim().max(320).optional(),
+      })
+      .optional(),
+  });
+
+export type PortfolioSchemaV1 = z.infer<typeof PortfolioSchemaV1>;
+export type ContactPrimaryAction = z.infer<typeof ContactPrimaryActionSchema>;
+
+/** Parse + validate an unknown value against the v1 contract. */
+export function parsePortfolio(data: unknown): PortfolioSchemaV1 {
+  return PortfolioSchemaV1.parse(data);
+}
+
+// ---------------------------------------------------------------------------
+// Slugs (DESIGN.md §6)
+// ---------------------------------------------------------------------------
+
+/** Literally the DESIGN.md §6 pattern: 1 char, or 3–32 chars. */
+export const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$/;
+export const SLUG_PATTERN = SLUG_REGEX;
+
+const RESERVED_SLUG_LIST = [
+  "www",
+  "app",
+  "api",
+  "assets",
+  "fallback",
+  "admin",
+  "mail",
+  "smtp",
+  "status",
+  "blog",
+  "docs",
+  "cdn",
+  "support",
+  "help",
+  "billing",
+  "auth",
+  "login",
+  "signup",
+  "dashboard",
+  "wizard",
+  "preview",
+  "monogram",
+] as const;
+
+/**
+ * Blocklist usable both ways: `RESERVED_SLUGS.includes(slug)` (array)
+ * and `RESERVED_SLUGS.has(slug)` (Set-style).
+ */
+export const RESERVED_SLUGS: readonly string[] & {
+  has(value: string): boolean;
+} = Object.assign([...RESERVED_SLUG_LIST], {
+  has: (value: string) => (RESERVED_SLUG_LIST as readonly string[]).includes(value),
+});
+
+export interface SlugValidationResult {
+  ok: boolean;
+  valid: boolean;
+  /** Normalized (trimmed, lowercased) slug candidate. */
+  slug: string;
+  reserved: boolean;
+  error: string | null;
+}
+
+/**
+ * Validate a candidate handle for `<slug>.monogram.cv`.
+ * Normalizes surrounding whitespace and case before checking format
+ * (`^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$`) and the reserved blocklist.
+ */
+export function validateSlug(raw: unknown): SlugValidationResult {
+  if (typeof raw !== "string") {
+    return { ok: false, valid: false, slug: "", reserved: false, error: "Slug must be a string" };
+  }
+  const slug = raw.trim().toLowerCase();
+  if (slug.length === 0) {
+    return { ok: false, valid: false, slug, reserved: false, error: "Slug is required" };
+  }
+  const reserved = RESERVED_SLUGS.includes(slug);
+  if (reserved) {
+    return { ok: false, valid: false, slug, reserved, error: "Slug is reserved" };
+  }
+  if (!SLUG_REGEX.test(slug)) {
+    return {
+      ok: false,
+      valid: false,
+      slug,
+      reserved,
+      error:
+        "Slug must be 1 or 3–32 characters: lowercase letters, digits and hyphens, not starting or ending with a hyphen",
+    };
+  }
+  return { ok: true, valid: true, slug, reserved, error: null };
+}
+
+export function isValidSlug(raw: unknown): boolean {
+  return validateSlug(raw).ok;
+}
+
+// ---------------------------------------------------------------------------
+// Plan entitlements (DESIGN.md §1 tier table)
+// ---------------------------------------------------------------------------
+
+export interface PlanEntitlementResult {
+  ok: boolean;
+  valid: boolean;
+  /** Human-readable violations found in the *submitted* profile. */
+  errors: string[];
+  /** Normalized copy with Free-tier rules applied (never mutates input). */
+  profile: PortfolioSchemaV1;
+  /** Alias of `profile` (the normalized copy). */
+  normalized: PortfolioSchemaV1;
+}
+
+/**
+ * Enforce Free vs. Pro entitlements for a profile.
+ *
+ * - Free: only `clean-swiss` / `compact-showcase` themes, max 4 work
+ *   items, `theme.hideFooterBadge` forced to `false`.
+ * - Pro: all 4 themes, up to 8 work items, badge hiding allowed.
+ *
+ * Returns the violations found plus a normalized copy with the rules
+ * applied (disallowed theme → `clean-swiss`, work items clamped,
+ * badge flag forced off on Free), so publish flows can either reject
+ * (`!ok`) or persist the normalized profile.
+ */
+export function enforcePlanEntitlements(
+  profile: PortfolioSchemaV1,
+  plan: Plan,
+): PlanEntitlementResult {
+  const errors: string[] = [];
+  const normalized: PortfolioSchemaV1 = structuredClone(profile);
+
+  if (plan === "free") {
+    if (!FREE_THEME_IDS.includes(normalized.theme.id)) {
+      errors.push(
+        `Theme '${normalized.theme.id}' requires Pro; Free allows ${FREE_THEME_IDS.join(", ")}`,
+      );
+      normalized.theme.id = "clean-swiss";
+    }
+    const limit = FREE_WORK_ITEM_LIMIT;
+    if (normalized.work.items.length > limit) {
+      errors.push(
+        `Free plan allows at most ${limit} work items; got ${normalized.work.items.length}`,
+      );
+      normalized.work.items = normalized.work.items.slice(0, limit);
+    }
+    if (normalized.theme.hideFooterBadge) {
+      errors.push("Hiding the footer badge requires Pro");
+      normalized.theme.hideFooterBadge = false;
+    }
+  } else {
+    if (normalized.work.items.length > PRO_WORK_ITEM_LIMIT) {
+      errors.push(
+        `Pro plan allows at most ${PRO_WORK_ITEM_LIMIT} work items; got ${normalized.work.items.length}`,
+      );
+      normalized.work.items = normalized.work.items.slice(0, PRO_WORK_ITEM_LIMIT);
+    }
+  }
+
+  return { ok: errors.length === 0, valid: errors.length === 0, errors, profile: normalized, normalized };
+}
+
+/** Convenience: violation messages only (empty array = compliant). */
+export function validatePlanEntitlements(
+  profile: PortfolioSchemaV1,
+  plan: Plan,
+): string[] {
+  return enforcePlanEntitlements(profile, plan).errors;
+}
+
+/**
+ * Verify that an image URL belongs to our R2 CDN (`assetsBaseUrl`, e.g.
+ * `https://assets.monogram.cv`), optionally scoped to `users/<userId>/`.
+ * Publish-time validation (Phase 4) and renderers (Phase 2) use this to
+ * prevent external tracking pixels or hotlinks in published portfolios.
+ */
+export function isAllowedAssetUrl(
+  value: string,
+  assetsBaseUrl: string,
+  userId?: string,
+): boolean {
+  if (!isHttpsUrl(value) || !isHttpsUrl(assetsBaseUrl)) return false;
+  try {
+    const url = new URL(value);
+    const base = new URL(assetsBaseUrl);
+    if (url.origin !== base.origin || url.username || url.password) return false;
+    const basePath = base.pathname.replace(/\/+$/, "");
+    const expectedPrefix = userId
+      ? `${basePath}/users/${userId}/`
+      : `${basePath}/users/`;
+    return url.pathname.startsWith(expectedPrefix);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Strict external-FQDN validation for custom domains (Phase 5).
+ * Implemented in `src/lib/routing/host.ts` (lightweight, middleware-safe)
+ * and re-exported here so schema consumers can import it alongside the
+ * portfolio contract.
+ */
+export { isValidExternalDomain } from "../routing/host.ts";
+export type { ExternalDomainValidation } from "../routing/host.ts";

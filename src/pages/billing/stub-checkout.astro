@@ -1,0 +1,38 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+export const prerender = false;
+
+// Local-dev stub checkout landing (StubBillingGateway). The returnUrl
+// query param is only honored when it is same-origin; otherwise we
+// fall back to /dashboard so this page is never an open redirect.
+const rawReturn = Astro.url.searchParams.get("returnUrl") ?? "";
+let backHref = "/dashboard";
+try {
+  const resolved = new URL(rawReturn, Astro.url);
+  if (rawReturn && resolved.origin === Astro.url.origin) backHref = resolved.href;
+} catch {
+  backHref = "/dashboard";
+}
+---
+<BaseLayout
+  title="Stub checkout — monogram.cv"
+  description="Local development stub checkout. No payment was taken."
+>
+  <main class="mx-auto w-full max-w-xl px-6 py-20">
+    <div class="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm sm:p-10">
+      <h1 class="text-2xl font-extrabold tracking-tight">Stub checkout</h1>
+      <p class="mt-3 leading-relaxed text-slate-600">
+        This is the local-development billing stub — no payment was taken and your plan is
+        unchanged. Configure Polar (<span class="font-mono">BILLING_PROVIDER=polar</span>) for
+        real checkout.
+      </p>
+      <a
+        href={backHref}
+        class="mt-6 inline-flex items-center justify-center rounded-full bg-slate-900 px-6 py-3 font-semibold text-white hover:opacity-90"
+      >
+        Back to your console →
+      </a>
+    </div>
+  </main>
+</BaseLayout>

@@ -1,0 +1,36 @@
+import type { APIRoute } from "astro";
+import { createMediaUploadUrl } from "../../../lib/api/media-service";
+import {
+  authenticatedUser,
+  buildMediaServiceDeps,
+  isRecord,
+  readJsonBody,
+  unauthorizedJson,
+} from "../../../lib/api/runtime";
+
+export const prerender = false;
+
+/**
+ * POST /api/media/upload-url — returns a 60-second presigned R2 PUT URL
+ * for a client-compressed WebP (avatar or project thumbnail). The
+ * browser uploads bytes directly to R2; nothing flows through here.
+ */
+export const POST: APIRoute = async (context) => {
+  const auth = authenticatedUser(context.locals);
+  if (!auth) return unauthorizedJson();
+  const parsed = await readJsonBody(context.request);
+  if (!parsed.ok || !isRecord(parsed.body)) {
+    return Response.json({ error: "Invalid JSON body", code: "INVALID_JSON" }, { status: 400 });
+  }
+  try {
+    const outcome = await createMediaUploadUrl(buildMediaServiceDeps(context.locals), auth, {
+      kind: parsed.body.kind,
+      itemId: parsed.body.itemId,
+      contentType: parsed.body.contentType,
+      sizeBytes: parsed.body.sizeBytes,
+    });
+    return Response.json(outcome.body, { status: outcome.status });
+  } catch {
+    return Response.json({ error: "Failed to create upload URL" }, { status: 500 });
+  }
+};

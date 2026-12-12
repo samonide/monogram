@@ -1,0 +1,18 @@
+---
+import TenantShell from "./_tenant.astro";
+
+export const prerender = false;
+
+// Defense-in-depth: block any request that reaches /tenant without middleware
+// populating Astro.locals.tenant.
+if (!Astro.locals.tenant) {
+  return new Response("Not Found", { status: 404 });
+}
+
+// Internal rewrite target for tenant hosts (see src/middleware.ts).
+// Astro does not route `_`-prefixed pages, so `/` on tenant hosts
+// rewrites here; this page renders the `_tenant.astro` shell, which
+// reads the resolved tenant from Astro.locals. Direct access is
+// blocked by middleware on both app and tenant hosts.
+---
+<TenantShell />

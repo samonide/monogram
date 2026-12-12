@@ -1,0 +1,39 @@
+import type { APIRoute } from "astro";
+import { openBillingPortalForUser } from "../../../lib/api/billing-service";
+import {
+  authenticatedUser,
+  buildBillingServiceDeps,
+  readOptionalJsonBody,
+  resolveSameOriginReturnUrl,
+  serviceUnavailableJson,
+  unauthorizedJson,
+} from "../../../lib/api/runtime";
+
+export const prerender = false;
+
+/** POST /api/billing/portal — open the Polar customer portal for the signed-in user. */
+export const POST: APIRoute = async (context) => {
+  const auth = authenticatedUser(context.locals);
+  if (!auth) return unauthorizedJson();
+  const deps = buildBillingServiceDeps(context.locals);
+  if (!deps) return serviceUnavailableJson();
+  const parsed = await readOptionalJsonBody(context.request);
+  if (!parsed.ok) {
+    return Response.json({ error: "Invalid JSON body", code: "INVALID_JSON" }, { status: 400 });
+  }
+  const resolved = resolveSameOriginReturnUrl(context.request.url, parsed.body.returnUrl);
+  if (!resolved.ok) {
+    return Response.json(
+      { error: "returnUrl must be on the same origin", code: "INVALID_RETURN_URL" },
+      { status: 400 },
+    );
+  }
+  try {
+    const outcome = await openBillingPortalForUser(deps, auth, {
+      returnUrl: resolved.returnUrl,
+    });
+    return Response.json(outcome.body, { status: outcome.status });
+  } catch {
+    return Response.json({ error: "Failed to open billing portal" }, { status: 500 });
+  }
+};

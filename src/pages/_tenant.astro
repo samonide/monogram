@@ -1,0 +1,92 @@
+---
+import { FREE_THEME_IDS } from "../lib/schema/portfolio";
+import type { PortfolioSchemaV1 } from "../lib/schema/portfolio";
+import { THEME_REGISTRY } from "../themes/registry";
+import { formatSafeHttpsUrl } from "../themes/components/SafeLink";
+import { buildPersonJsonLd, buildSeoMeta, serializeJsonLd } from "../themes/seo";
+import { TENANT_INTERACTIVE_SCRIPT } from "../themes/tenant-interactive";
+import "../styles/global.css";
+
+// Zero-JS tenant shell (Phase 2): renders the pure Preact theme for the
+// resolved tenant — server-rendered only, zero client hydration.
+// NOTE: `_`-prefixed pages are not routed by Astro, so this file is the
+// shell component; `tenant.astro` is the thin rewrite target that
+// renders it. Direct access to both paths is blocked in middleware.
+const tenant = Astro.locals.tenant;
+const profile: PortfolioSchemaV1 | null =
+  tenant?.status === "found" ? tenant.profile : null;
+
+if (profile) {
+  Astro.response.headers.set(
+    "Cache-Control",
+    "public, max-age=60, stale-while-revalidate=300",
+  );
+  Astro.response.headers.set("X-Robots-Tag", "index, follow");
+} else {
+  Astro.response.status = 404;
+  Astro.response.headers.set("Cache-Control", "no-store");
+  Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
+}
+
+// Server-derived plan/badge (resolver-owned; defaults protect legacy
+// payloads). Free tenants never render a Pro theme, even if the stored
+// profile was published while Pro.
+const plan = tenant?.status === "found" ? (tenant.plan ?? "free") : "free";
+const showBadge =
+  tenant?.status === "found"
+    ? (tenant.showBadge ??
+      (plan === "pro" && profile ? !profile.theme.hideFooterBadge : true))
+    : true;
+const effectiveThemeId =
+  profile && plan === "free" && !FREE_THEME_IDS.includes(profile.theme.id)
+    ? "clean-swiss"
+    : (profile?.theme.id ?? "clean-swiss");
+const ThemeComponent = THEME_REGISTRY[effectiveThemeId].Component;
+
+const host =
+  Astro.request.headers.get("host") ?? Astro.url.host ?? "monogram.cv";
+const canonical = `https://${host}/`;
+const seo = profile ? buildSeoMeta(profile, canonical) : null;
+const jsonLd = profile ? serializeJsonLd(buildPersonJsonLd(profile, canonical)) : null;
+const ogImage =
+  profile?.identity.avatar.mode === "image"
+    ? formatSafeHttpsUrl(profile.identity.avatar.imageUrl)
+    : null;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{seo ? seo.title : "Page not found — monogram.cv"}</title>
+    {seo && <meta name="description" content={seo.description} />}
+    {seo && <link rel="canonical" href={seo.canonical} />}
+    {seo && <meta property="og:title" content={seo.title} />}
+    {seo && <meta property="og:description" content={seo.description} />}
+    {seo && <meta property="og:type" content="profile" />}
+    {seo && <meta property="og:url" content={seo.canonical} />}
+    {seo && ogImage && <meta property="og:image" content={ogImage} />}
+    {seo && <meta name="twitter:card" content={seo.image ? "summary_large_image" : "summary"} />}
+    {seo && <meta name="twitter:title" content={seo.title} />}
+    {seo && <meta name="twitter:description" content={seo.description} />}
+    {seo && ogImage && <meta name="twitter:image" content={ogImage} />}
+    {jsonLd && <script type="application/ld+json" set:html={jsonLd} />}
+  </head>
+  <body class="min-h-screen">
+    {profile ? (
+      <ThemeComponent profile={profile} showBadge={showBadge} />
+    ) : (
+      <main class="mx-auto max-w-[42rem] px-6 py-24 font-sans text-slate-900">
+        <p class="text-sm font-semibold tracking-wide text-slate-500">monogram.cv</p>
+        <h1 class="mt-4 text-4xl font-extrabold tracking-tight">This page isn&rsquo;t published yet.</h1>
+        <p class="mt-4 text-lg leading-relaxed text-slate-600">
+          The portfolio you&rsquo;re looking for doesn&rsquo;t exist or hasn&rsquo;t been published.
+        </p>
+        <p class="mt-8 text-sm text-slate-500">
+          <a href="https://monogram.cv" class="underline">monogram.cv</a>
+        </p>
+      </main>
+    )}
+    {profile && <script is:inline data-tenant-interactive set:html={TENANT_INTERACTIVE_SCRIPT}></script>}
+  </body>
+</html>

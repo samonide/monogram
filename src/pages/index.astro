@@ -1,0 +1,218 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import ThemeShowcase from "../components/marketing/ThemeShowcase";
+import { THEME_LIST } from "../themes/registry";
+import "../styles/marketing.css";
+
+export const prerender = false;
+
+const PRESET_PILLS = [
+  { id: "doctor", label: "Doctor" },
+  { id: "researcher", label: "Researcher" },
+  { id: "consultant", label: "Consultant" },
+  { id: "freelancer", label: "Freelancer" },
+  { id: "educator", label: "Educator" },
+  { id: "general", label: "General" },
+] as const;
+
+const PRICING_ROWS = [
+  {
+    capability: "Portfolio count",
+    free: "1 portfolio",
+    pro: "1 portfolio (V1)",
+  },
+  {
+    capability: "Hosting & HTTPS",
+    free: "username.monogram.cv",
+    pro: "username.monogram.cv + 1 custom domain (CNAME)",
+  },
+  {
+    capability: "Portfolio themes",
+    free: "2 starter themes (Clean Swiss, Compact Showcase)",
+    pro: "All 4 themes (+ Editorial Serif, Warm Minimal)",
+  },
+  {
+    capability: "Media uploads (R2)",
+    free: "Avatar + up to 4 project thumbnails",
+    pro: "Avatar + up to 8 project thumbnails",
+  },
+  {
+    capability: "QR code download",
+    free: "Included (SVG + PNG)",
+    pro: "Included (SVG + PNG)",
+  },
+  {
+    capability: "Footer attribution",
+    free: "“Built with monogram.cv” shown",
+    pro: "Option to hide footer attribution",
+  },
+] as const;
+
+const WORKFLOW_STEPS = [
+  {
+    step: "1",
+    title: "Guided prompts",
+    body: "Answer role-adapted questions — your profession preset sets the headings, placeholders, and order. No blank canvas, no AI prompts to write.",
+  },
+  {
+    step: "2",
+    title: "Deterministic craft",
+    body: "A stepped reveal structures your profile, generates your monogram identity, and applies a theme. Preview it live before you ever sign up.",
+  },
+  {
+    step: "3",
+    title: "Instant subdomain + custom domain",
+    body: "Publish to username.monogram.cv in seconds. On Pro, point your own domain at us with one CNAME and HTTPS is handled automatically.",
+  },
+] as const;
+---
+<BaseLayout>
+  <div class="marketing-home">
+    <a class="mh-skip-link" href="#main">Skip to content</a>
+
+    <header class="mh-nav">
+      <div class="mh-shell mh-nav-row">
+        <a href="/" class="mh-wordmark">monogram<span class="mh-wordmark-dot">.cv</span></a>
+        <nav class="mh-nav-links" aria-label="Primary">
+          <a href="#themes">Themes</a>
+          <a href="#how-it-works">How it works</a>
+          <a href="#pricing">Pricing</a>
+          <a href="/sign-in">Sign in</a>
+        </nav>
+        <a href="/wizard" class="mh-btn mh-btn--nav">Build free preview</a>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- Hero: the product itself, live, before any signup -->
+      <section class="mh-hero">
+        <div class="mh-shell mh-hero-grid">
+          <div class="hero-copy">
+            <h1>Your name deserves more&nbsp;than a&nbsp;CV.</h1>
+            <p class="hero-sub">
+              monogram.cv turns your credentials into a real portfolio website at
+              yourname.monogram.cv. Answer guided questions — no drag-and-drop canvas, no AI,
+              no layout maze — and see the finished site before you sign up.
+            </p>
+            <div class="hero-cta">
+              <a href="/wizard" class="mh-btn mh-btn--primary">Build your free preview</a>
+              <a href="https://dr-rahman.monogram.cv" class="hero-example">
+                dr-rahman.monogram.cv <span class="hero-example-note">live example</span>
+              </a>
+            </div>
+            <p class="hero-reassure">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5"></circle>
+                <path d="M5 8.2 7.2 10.4 11 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+              Preview first. Sign up only when it feels right.
+            </p>
+            <div class="hero-presets">
+              <p>Start from your profession:</p>
+              <div class="hero-pills">
+                {PRESET_PILLS.map((preset) => (
+                  <a href={`/wizard?preset=${preset.id}`} class="mh-chip">{preset.label}</a>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div class="hero-stage">
+            <ThemeShowcase client:visible />
+          </div>
+        </div>
+      </section>
+
+      <!-- Themes: legend for the live switcher above -->
+      <section id="themes" class="mh-section">
+        <div class="mh-shell">
+          <h2>Four themes. One form.</h2>
+          <p class="mh-lede">
+            Switch them live in the preview above. Two themes are free; Editorial Serif and
+            Warm Minimal come with Pro.
+          </p>
+          <div class="mh-theme-grid">
+            {THEME_LIST.map((theme) => (
+              <article class="mh-theme-card">
+                <div class="mh-theme-head">
+                  <h3>{theme.name}</h3>
+                  <span class={`mh-tier mh-tier--${theme.tier}`}>{theme.tier === "pro" ? "Pro" : "Free"}</span>
+                </div>
+                <p>{theme.tagline}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section id="how-it-works" class="mh-section mh-section--wash">
+        <div class="mh-shell">
+          <h2>How it works</h2>
+          <p class="mh-lede">
+            Three minutes, three steps — and you see a real preview before creating an account.
+          </p>
+          <div class="mh-steps">
+            {WORKFLOW_STEPS.map((step) => (
+              <article class="mh-step">
+                <span class="mh-step-num">Step {step.step}</span>
+                <h3>{step.title}</h3>
+                <p>{step.body}</p>
+              </article>
+            ))}
+          </div>
+          <a href="/wizard" class="mh-btn mh-btn--primary">Start the guided wizard</a>
+        </div>
+      </section>
+
+      <!-- Pricing -->
+      <section id="pricing" class="mh-section">
+        <div class="mh-shell">
+          <h2>Free vs. Pro</h2>
+          <p class="mh-lede">
+            Start free with a preview and a monogram subdomain. Upgrade when you want every
+            theme, more photos, your own domain, and a clean footer.
+          </p>
+          <div class="mh-plans">
+            <article class="plan-card">
+              <header>
+                <h3>Free</h3>
+                <p>Your name, live on monogram.cv.</p>
+              </header>
+              <dl>
+                {PRICING_ROWS.map((row) => (
+                  <div class="plan-row">
+                    <dt>{row.capability}</dt>
+                    <dd>{row.free}</dd>
+                  </div>
+                ))}
+              </dl>
+              <a href="/wizard" class="mh-btn mh-btn--ghost">Start free</a>
+            </article>
+            <article class="plan-card plan-card--pro">
+              <header>
+                <h3>Pro <span class="mh-tier mh-tier--pro">Paid</span></h3>
+                <p>Every theme, your own domain, a clean footer.</p>
+              </header>
+              <dl>
+                {PRICING_ROWS.map((row) => (
+                  <div class="plan-row">
+                    <dt>{row.capability}</dt>
+                    <dd>{row.pro}</dd>
+                  </div>
+                ))}
+              </dl>
+              <a href="/wizard" class="mh-btn mh-btn--primary">Upgrade to Pro</a>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mh-footer">
+      <div class="mh-shell mh-footer-row">
+        <p><strong>monogram.cv</strong> — your name, beautifully presented.</p>
+        <p>Zero-AI. No drag-and-drop. Just your work, well set.</p>
+      </div>
+    </footer>
+  </div>
+</BaseLayout>

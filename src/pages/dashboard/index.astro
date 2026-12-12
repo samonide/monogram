@@ -1,0 +1,45 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import ConsoleApp from "../../components/console/ConsoleApp";
+import { UserButton } from "@clerk/astro/components";
+
+export const prerender = false;
+
+// Server-side protection (middleware also enforces this fail-closed for
+// /dashboard/*; this guards direct rendering when middleware ran).
+const auth = Astro.locals.auth?.();
+if (!auth?.userId) {
+  return Astro.redirect(
+    `/sign-in?redirect_url=${encodeURIComponent("/dashboard")}`,
+  );
+}
+
+const runtimeEnv = (
+  Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
+).runtime?.env;
+const appHost = runtimeEnv?.APP_HOST ?? "monogram.cv";
+const publishableKey =
+  runtimeEnv?.PUBLIC_CLERK_PUBLISHABLE_KEY ??
+  import.meta.env.PUBLIC_CLERK_PUBLISHABLE_KEY;
+const hasClerk = Boolean(publishableKey);
+---
+<BaseLayout
+  title="Your console — monogram.cv"
+  description="Edit, preview, and publish your monogram.cv portfolio."
+>
+  <header class="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
+    <div class="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-4">
+      <a href="/" class="text-lg font-extrabold tracking-tight">
+        monogram<span class="text-slate-400">.cv</span>
+      </a>
+      <nav class="flex items-center gap-4 text-sm font-medium" aria-label="Console">
+        <a href="/wizard" class="hidden text-slate-600 hover:text-slate-900 sm:inline">Wizard</a>
+        <a href="/" class="hidden text-slate-600 hover:text-slate-900 sm:inline">Home</a>
+        {hasClerk && <UserButton />}
+      </nav>
+    </div>
+  </header>
+  <main class="bg-slate-50">
+    <ConsoleApp client:load appHost={appHost} />
+  </main>
+</BaseLayout>

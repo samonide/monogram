@@ -1,0 +1,83 @@
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type {
+  Plan,
+  PortfolioSchemaV1,
+  ThemeId,
+} from "../schema/portfolio";
+
+/**
+ * Drizzle D1 (SQLite) schema — DESIGN.md §6.
+ * JSON columns use mode "json" so rows come back as parsed
+ * PortfolioSchemaV1 objects; timestamps are unix-seconds integers
+ * surfaced as JS Dates via mode "timestamp".
+ */
+
+export type SubscriptionStatus = "none" | "active" | "past_due" | "canceled";
+export type BillingProvider = "polar" | "lenden";
+export type DomainStatus = "pending" | "verifying" | "active" | "suspended" | "error";
+export type DomainSslStatus = "pending" | "active" | "error";
+
+export const users = sqliteTable("users", {
+  id: text("id").primaryKey(), // Clerk userId ("user_...")
+  email: text("email").notNull(),
+  plan: text("plan").$type<Plan>().notNull().default("free"), // 'free' | 'pro'
+  billingProvider: text("billing_provider").$type<BillingProvider>(),
+  externalCustomerId: text("external_customer_id"),
+  externalSubscriptionId: text("external_subscription_id"),
+  subscriptionStatus: text("subscription_status")
+    .$type<SubscriptionStatus>()
+    .notNull()
+    .default("none"), // 'none' | 'active' | 'past_due' | 'canceled'
+  currentPeriodEnd: integer("current_period_end", { mode: "timestamp" }),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+});
+
+export const portfolios = sqliteTable(
+  "portfolios",
+  {
+    id: text("id").primaryKey(), // nanoid
+    userId: text("user_id")
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull().unique(), // ^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$
+    themeId: text("theme_id").$type<ThemeId>().notNull().default("clean-swiss"),
+    draftJson: text("draft_json", { mode: "json" }).$type<PortfolioSchemaV1>().notNull(),
+    publishedJson: text("published_json", { mode: "json" }).$type<PortfolioSchemaV1>(),
+    isPublished: integer("is_published", { mode: "boolean" }).notNull().default(false),
+    publishedAt: integer("published_at", { mode: "timestamp" }),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+  },
+  (table) => [index("idx_portfolios_slug").on(table.slug)],
+);
+
+export const domains = sqliteTable(
+  "domains",
+  {
+    id: text("id").primaryKey(), // nanoid
+    portfolioId: text("portfolio_id")
+      .notNull()
+      .unique()
+      .references(() => portfolios.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    hostname: text("hostname").notNull().unique(), // lowercase FQDN e.g. "drrahman.com"
+    cfCustomHostnameId: text("cf_custom_hostname_id"),
+    status: text("status").$type<DomainStatus>().notNull().default("pending"),
+    sslStatus: text("ssl_status").$type<DomainSslStatus>().notNull().default("pending"),
+    lastError: text("last_error"),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+  },
+  (table) => [index("idx_domains_hostname").on(table.hostname)],
+);
+
+export type UserRecord = typeof users.$inferSelect;
+export type PortfolioRecord = typeof portfolios.$inferSelect;
+export type DomainRecord = typeof domains.$inferSelect;
+export type NewUser = typeof users.$inferInsert;
+export type NewPortfolio = typeof portfolios.$inferInsert;
+export type NewDomain = typeof domains.$inferInsert;

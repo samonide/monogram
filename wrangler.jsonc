@@ -1,0 +1,38 @@
+{
+  // monogram.cv — single Astro SSR Worker (app plane + tenant plane).
+  "name": "monogram-cv",
+  "main": "dist/_worker.js/index.js",
+  "compatibility_date": "2025-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "APP_HOST": "monogram.cv",
+    "ASSETS_BASE_URL": "https://assets.monogram.cv"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "monogram-db",
+      // Placeholder id for local/dry-run use; replace with the real
+      // D1 database id (`wrangler d1 create monogram-db`) before deploy.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "drizzle/migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      // Placeholder id for local/dry-run use; replace before deploy.
+      "id": "00000000000000000000000000000000"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "R2",
+      "bucket_name": "monogram-assets"
+    }
+  ]
+}

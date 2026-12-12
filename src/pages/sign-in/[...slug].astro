@@ -1,0 +1,53 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { SignIn } from "@clerk/astro/components";
+
+export const prerender = false;
+
+const runtimeEnv = (
+  Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
+).runtime?.env;
+const publishableKey =
+  runtimeEnv?.PUBLIC_CLERK_PUBLISHABLE_KEY ??
+  import.meta.env.PUBLIC_CLERK_PUBLISHABLE_KEY;
+const hasClerk = Boolean(publishableKey);
+---
+<BaseLayout
+  title="Sign in — monogram.cv"
+  description="Sign in to your monogram.cv console to edit and publish your portfolio."
+>
+  <main class="mx-auto flex w-full max-w-xl flex-col items-center px-6 py-16 sm:py-24">
+    <a href="/" class="text-lg font-extrabold tracking-tight">
+      monogram<span class="text-slate-400">.cv</span>
+    </a>
+    <h1 class="mt-4 text-center text-3xl font-extrabold tracking-tight">Sign in to your console</h1>
+    <p class="mt-2 text-center text-slate-600">
+      Pick up your portfolio, preview, and publishing controls.
+    </p>
+    <div class="mt-8 w-full">
+      {
+        hasClerk ? (
+          <SignIn />
+        ) : (
+          <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-slate-700">
+            <p class="font-semibold">Sign-in isn&rsquo;t configured in this environment yet.</p>
+            <p class="mt-2 text-sm">
+              Set <code>PUBLIC_CLERK_PUBLISHABLE_KEY</code> and{" "}
+              <code>CLERK_SECRET_KEY</code> (see <code>.env.example</code>) to enable accounts.
+              You can still build and preview your portfolio without signing up.
+            </p>
+            <a
+              href="/wizard"
+              class="mt-4 inline-flex rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+            >
+              Build yours free →
+            </a>
+          </div>
+        )
+      }
+    </div>
+    <p class="mt-6 text-sm text-slate-500">
+      No account yet? <a href="/sign-up" class="font-semibold text-slate-900 underline">Create one</a>
+    </p>
+  </main>
+</BaseLayout>
