@@ -4,23 +4,23 @@
 
 ## Your name deserves more than a CV.
 
-**A guided, zero-AI portfolio website generator for doctors, researchers, consultants, freelancers, educators — and anyone whose work deserves better than a PDF.**
+**A guided, zero-AI portfolio studio for doctors, researchers, consultants, freelancers, educators — and anyone whose work deserves better than a PDF.**
 
-Answer a few role-adapted questions. See your finished site *before* you sign up.<br>
-Publish to `yourname.monogram.cv` — or bring your own domain.
+Answer a few role-adapted questions. Watch your site set itself in six gallery-grade themes.<br>
+Preview everything *before* you sign up. Publish to `yourname.monogram.cv` — or bring your own domain.
 
 ![Astro](https://img.shields.io/badge/Astro-5-FF5D01?logo=astro&logoColor=white)
-![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-standalone-339933?logo=nodedotjs&logoColor=white)
 ![Preact](https://img.shields.io/badge/Preact-10-673AB8?logo=preact&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38BDF8?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-388_passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-405_passing-brightgreen)
 
 <br>
 
-<img src="docs/assets/homepage-hero.png" alt="monogram.cv homepage — guided preview with live theme switcher" width="100%">
+<img src="docs/assets/monogram-v2-banner.png" alt="monogram.cv — six themes: Monograph, Obsidian, Atelier, Broadsheet, Galleria, Archival" width="100%">
 
-<sub><i>Preview first. Sign up only when it feels right.</i></sub>
+<sub><i>Six themes. One form. Preview before you sign up.</i></sub>
 
 </div>
 
@@ -32,75 +32,83 @@ A bio-link page is too thin for your real work. A drag-and-drop builder gives yo
 
 **monogram.cv takes the third path: deterministic craft.**
 
-Pick your profession. The wizard already knows the right headings, the right section order, and the right theme for a doctor vs. a researcher vs. a consultant. You bring the substance — name, headline, work, credentials, a way to reach you. Monogram brings the typography, the layout, and the server.
+Name, headline, work, credentials, a way to reach you — you bring the substance. Pick a profession and the wizard already knows the right headings and section order. Pick a theme and the typography, pacing, and finish do the rest.
 
-No blank canvas. No layout maze. No AI. Just your work, well set.
+No blank canvas. No layout maze. No AI. Just your work, well set — in a theme with a point of view.
 
-## ✨ Features
+## 🎨 Six themes, one form
 
-- **🎯 Preview before signup** — build the whole thing in the guided wizard, switch themes live, *then* claim your handle. Your draft waits in `localStorage` until you publish.
-- **🧑‍⚕️ Six profession presets** — Doctor, Researcher, Consultant, Freelancer, Educator, General. Each one reshapes labels, placeholders, section order, and the recommended theme.
-- **🎨 Four themes, one form** — Clean Swiss and Compact Showcase are free; Editorial Serif and Warm Minimal are Pro. Every theme renders the same unified schema.
-- **🅰️ The monogram badge** — no headshot? No problem. Your initials, set in a curated accent color, become an instant typographic identity.
-- **⚡ Zero-JS tenant pages** — published portfolios serve pure HTML/CSS from the edge (plus one tiny allowlisted enhancement script). No framework bloat, no Clerk on tenant hosts, readable with JS disabled.
-- **🖼️ Browser-to-R2 media** — avatars and thumbnails are compressed to WebP *in the browser*, then uploaded straight to R2 via presigned URLs. Zero image bytes flow through the Worker.
-- **🌐 Your own domain (Pro)** — one `CNAME` to `fallback.monogram.cv`, and Cloudflare for SaaS handles DNS validation and HTTPS automatically.
-- **▦ QR codes, client-side** — generate a scannable QR of your portfolio (SVG + PNG) right in the console. No server rendering.
+| Theme | Tier | Vibe |
+| :--- | :--- | :--- |
+| **Monograph** | Free | Swiss Architectural Ledger — gallery white, razor-sharp 1px rules, slide-over dossier drawer. |
+| **Obsidian** | Free | Dark Hardware Studio — matte obsidian bento surfaces, monospace telemetry, frosted lightbox. |
+| **Atelier** | Pro | Aman × Hermès Quiet Luxury — warm travertine, museum whitespace, full-bleed reading sheet. |
+| **Broadsheet** | Pro | New Yorker × Kinfolk — oversized serif masthead, drop-cap biography, pull quotes, multi-column spread. |
+| **Galleria** | Pro | Curated horizontal exhibition — wheel-to-pan gallery room, minimap scrubber, variable-ratio plates. |
+| **Archival** | Pro | Embossed stationery & dossier — cotton-paper grain, stamped monogram seal, folder-tab navigation. |
+
+### The surfaces
+
+| Surface | What it is |
+| :--- | :--- |
+| **`/` — Landing** | Anti-slop marketing: hero + sticky nav, an *interactive live 6-theme stage*, selling points & comparison, custom-domain card, pricing with annual toggle, FAQ accordion, closing conversion band. Zero SaaS purple. Every theme deep-links straight into the Studio. |
+| **`/studio` — Customer Studio** | Your creative workspace: Content inspector, Material Finish selector, **Monogram & QR** calling card, Plan & Usage, undo/redo, and a workspace switcher. Switch personas and themes by deep link — e.g. `/studio?theme=archival&persona=elena-vance`. |
+| **`/admin` — Owner Console** | The platform from the other side: overview & MRR, tenant directory, Custom Domains & DNS queue, theme & platform controls — and one-click *impersonate* to open any tenant's Studio exactly as they see it. |
+
+### Why it's different
+
+- **🎯 Preview before signup** — build the whole thing, switch all six themes live, *then* claim your handle. Your draft waits in `localStorage` until you publish.
+- **🧑‍⚕️ Six profession presets** — Doctor, Researcher, Consultant, Freelancer, Educator, General. Each reshapes labels, placeholders, section order, and the recommended theme.
+- **🅰️ The monogram badge** — no headshot? No problem. Your initials, set in a curated accent, become an instant typographic identity — seal, calling card, and all.
+- **⚡ Edge-fast tenant pages** — published portfolios serve from the frozen `published_json` snapshot, never touching Clerk. Host-first routing keeps the app plane and the tenant plane strictly apart.
+- **🖼️ Browser-to-R2 media** — avatars and thumbnails compressed to WebP *in the browser*, uploaded straight to R2 via presigned URLs. Zero image bytes flow through the server.
+- **🌐 Your own domain (Pro)** — one `CNAME` to `fallback.monogram.cv`, and Cloudflare for SaaS handles validation and HTTPS automatically. Verified, queued, and monitored from the owner console.
+- **▦ QR codes, client-side** — a scannable QR of your portfolio (SVG + PNG) generated in the browser. No server rendering.
 - **💳 Billing behind an interface** — Polar (production) or a local stub (dev), swapped behind one `BillingGateway`. Webhooks sync entitlements and enforce Free-tier downgrades automatically.
-- **🔒 Host-first routing** — `*.monogram.cv` and custom domains short-circuit before auth ever loads. Tenant traffic never touches the Clerk SDK.
 
 ## How it works
 
 | Step | What happens |
 | :--- | :--- |
 | **1 — Guided prompts** | Answer role-adapted questions. Your profession preset sets the headings, placeholders, and order. |
-| **2 — Deterministic craft** | A stepped reveal structures your profile, generates your monogram identity, and applies a theme. Preview it live — before signup. |
+| **2 — Pick a theme, watch it set** | Monograph to Archival, live on your content — with material finishes, demo personas, and a QR calling card in the Studio. |
 | **3 — Publish** | Claim `yourname.monogram.cv` in seconds. On Pro, point your own domain at us with one `CNAME`. |
 
-## 🎨 Themes
+## 💎 Pricing
 
-| Theme | Tier | Vibe |
-| :--- | :--- | :--- |
-| **Clean Swiss** | Free | Crisp grid, hairline rules, confident sans type. |
-| **Compact Showcase** | Free | Sticky profile rail beside a scannable content column. |
-| **Editorial Serif** | Pro | Serif display type and an indexed, bibliographic pace. |
-| **Warm Minimal** | Pro | Warm paper, soft cards, calm spacing. |
+| | Free | Pro | Team |
+| :--- | :--- | :--- | :--- |
+| **Price** | $0 — preview & publish to prove it | **$9/mo** or **$79/yr** (save 27%) | **$29/mo** or **$249/yr** (save 27%) |
+| Portfolio | 1 portfolio | 1 portfolio | Up to 10 portfolios / seats |
+| Hosting & HTTPS | `username.monogram.cv` | `username.monogram.cv` **+ 1 custom domain** | Custom domains per portfolio |
+| Themes | Monograph · Obsidian | All 6 themes | All 6 themes |
+| QR code (SVG + PNG) | ✅ Included | ✅ Included | ✅ Included |
+| Footer attribution | “Built with monogram.cv” | Optional to hide | Optional to hide |
 
-## Free vs. Pro
-
-| Capability | Free | Pro |
-| :--- | :--- | :--- |
-| Portfolio | 1 portfolio | 1 portfolio (V1) |
-| Hosting & HTTPS | `username.monogram.cv` | `username.monogram.cv` **+ 1 custom domain** |
-| Themes | 2 starter themes | All 4 themes |
-| Media uploads | Avatar + up to 4 thumbnails | Avatar + up to 8 thumbnails |
-| QR code (SVG + PNG) | ✅ Included | ✅ Included |
-| Footer attribution | “Built with monogram.cv” | Optional to hide |
-
-## 🛠️ Tech stack
+## 🛠️ Under the hood
 
 | Layer | Choice |
 | :--- | :--- |
 | Framework | [Astro 5](https://astro.build) (SSR) + [Preact](https://preactjs.com) islands |
-| Runtime | Cloudflare Workers (single Worker, app plane + tenant plane) |
+| Runtime | Node.js standalone adapter (port 3000) — app plane + tenant plane in one server |
 | Styling | Tailwind CSS 4, self-hosted `@fontsource` WOFF2 |
-| Auth | [Clerk](https://clerk.com) — app host only, never on tenant hosts |
-| Database | Cloudflare D1 (SQLite) via [Drizzle ORM](https://orm.drizzle.team) |
+| Auth | [Clerk](https://clerk.com) — registered only when a publishable key is present; app host only, never on tenant hosts |
+| Database | Cloudflare D1 (SQLite) via [Drizzle ORM](https://orm.drizzle.team), behind repository interfaces |
 | Edge cache | Workers KV — host → published payload, read-through with tombstones |
 | Media | Cloudflare R2 (`assets.monogram.cv`), presigned `PUT` via `aws4fetch` |
 | Custom domains | Cloudflare for SaaS (`fallback.monogram.cv`) |
 | Billing | [Polar](https://polar.sh) behind `BillingGateway` (stub for local dev) |
-| Validation | Zod — one `PortfolioSchemaV1` contract every theme consumes |
-| Tests | Vitest — 388 tests |
+| Validation | Zod — `PortfolioSchemaV1` (tenant) + studio/admin schemas |
+| Tests | Vitest — 405 passing |
 
 ### Architecture
 
 ```mermaid
 flowchart TB
-    Visitor["Visitor<br/>yourname.monogram.cv / custom domain"] --> Worker["Single Cloudflare Worker<br/>host router FIRST"]
+    Visitor["Visitor<br/>yourname.monogram.cv / custom domain"] --> Worker["Single Astro server<br/>Node standalone · host router FIRST"]
     User["Signed-in user<br/>monogram.cv/dashboard"] --> Worker
-    Worker -->|"tenant host → KV → D1"| Tenant["Zero-JS theme HTML<br/>published_json only"]
-    Worker -->|"app host → Clerk"| Console["Wizard · Preview · Console · API"]
+    Worker -->|"tenant host → KV → D1"| Tenant["Theme HTML<br/>served from published_json"]
+    Worker -->|"app host → Clerk (when configured)"| Console["Landing · Studio · Admin · Wizard · API"]
     Console --> D1[("D1<br/>draft_json / published_json")]
     Console -->|"presigned PUT (browser direct)"| R2[("R2<br/>assets.monogram.cv")]
     Console --> SaaS["Cloudflare for SaaS<br/>fallback.monogram.cv"]
@@ -110,7 +118,9 @@ flowchart TB
 
 The elegant bit: **KV stores structured JSON, not baked HTML.** Deploy a theme tweak and every live site picks it up instantly — no re-publishing. Drafts and published snapshots stay strictly separate, so editing never leaks to production until you hit publish.
 
-## 🚀 Quick start
+## 🚀 Quick start (this repo)
+
+> The V2 interface ships in this repo: the anti-slop **Landing** (`/`), the **Studio** (`/studio`) with demo personas + live theme switching, and the **Owner Console** (`/admin`) — all in [`MONOGRAM_V2_LOG.md`](MONOGRAM_V2_LOG.md). Runtime is now Node standalone on port 3000; D1/KV/R2 sit behind repository interfaces for the production tenant stack (see [`CODEBASE_AUDIT.md`](CODEBASE_AUDIT.md) and [`LAUNCH.md`](LAUNCH.md)). The Studio runs fully client-side (`localStorage` demo persistence) — no Clerk/Cloudflare keys needed to explore it.
 
 **Prerequisites:** Node.js 22+, [pnpm](https://pnpm.io)
 
@@ -130,10 +140,12 @@ pnpm db:seed:local        # dr-rahman (Free) + prof-nadia (Pro), both published
 pnpm dev
 ```
 
-Then open:
+Then open (dev server binds `0.0.0.0:3000`):
 
-- **App:** http://localhost:4321 — marketing home, `/wizard`, `/preview`
-- **Demo tenants:** `http://dr-rahman.localhost:4321` · `http://prof-nadia.localhost:4321`
+- **Landing:** http://localhost:3000 — live 6-theme stage, pricing, FAQ
+- **Studio:** http://localhost:3000/studio — try `/studio?theme=archival&persona=elena-vance`
+- **Owner Console:** http://localhost:3000/admin
+- **Demo tenants:** `http://dr-rahman.localhost:3000` · `http://prof-nadia.localhost:3000`
 
 Want a demo in *your* console? Sign in once at `/dashboard`, then claim one:
 
@@ -148,15 +160,16 @@ pnpm db:seed:local -- --claim-email=you@example.com --slug=prof-nadia
 
 | Command | What it does |
 | :--- | :--- |
-| `pnpm dev` | Astro dev server |
-| `pnpm build` | Production build |
+| `pnpm dev` | Astro dev server (`0.0.0.0:3000`) |
+| `pnpm build` | Production build (Node standalone) |
+| `pnpm start` | Serve the production build (`node ./dist/server/entry.mjs`) |
 | `pnpm preview` | Preview the production build |
 | `pnpm check` | `astro check` + `tsc --noEmit` |
 | `pnpm test` | Vitest suite |
 | `pnpm db:generate` | Generate Drizzle migrations |
 | `pnpm db:migrate:local` | Apply migrations to local D1 |
 | `pnpm db:seed:local` | Seed demo portfolios (idempotent) |
-| `pnpm dry-run` | Build + `wrangler deploy --dry-run` (bundle-size check) |
+| `pnpm dry-run` | Build + `wrangler deploy --dry-run` (legacy Cloudflare check) |
 
 ## Configuration
 
@@ -185,12 +198,16 @@ src/
 │   ├── db/schema.ts         # Drizzle D1 schema (users · portfolios · domains)
 │   ├── repos/               # Repository adapters (D1 · KV · R2 · billing)
 │   └── cloudflare/saas.ts   # Custom Hostnames API client
-├── themes/                  # 4 pure, stateless Preact themes + shared primitives
-├── components/              # Wizard & console Preact islands
-└── pages/                   # Marketing · wizard · dashboard · _tenant · api/
+├── schema/                  # Studio + admin schemas (themes catalog, personas, tenants)
+├── themes/
+│   ├── studio/              # 6 V2 themes: Monograph → Archival
+│   └── …                    # V1 tenant themes + shared primitives
+├── components/              # studio/ · admin/ · marketing/ · wizard/ · console/
+├── data/                    # Demo personas & admin store
+└── pages/                   # index (landing) · studio · admin · wizard · dashboard · _tenant · api/
 ```
 
-Deeper reading: [`DESIGN.md`](DESIGN.md) (architecture & product spec) · [`LAUNCH.md`](LAUNCH.md) (production runbook) · [`docs/superpowers/`](docs/superpowers/) (plans & specs).
+Deeper reading: [`DESIGN.md`](DESIGN.md) (architecture & product spec) · [`LAUNCH.md`](LAUNCH.md) (production runbook) · [`MONOGRAM_V2_LOG.md`](MONOGRAM_V2_LOG.md) (V2 UI build log) · [`CODEBASE_AUDIT.md`](CODEBASE_AUDIT.md) (audit & port plan) · [`docs/superpowers/`](docs/superpowers/) (plans & specs).
 
 ## 🚫 Deliberately not in V1
 
