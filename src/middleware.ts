@@ -212,11 +212,15 @@ export type SecurityHeaderPlane = "app" | "tenant";
  * `X-Frame-Options: DENY`; tenant responses get only the first two
  * (tenant pages may be framed by their owners).
  */
-export function withSecurityHeaders(response: Response, plane: SecurityHeaderPlane): Response {
+export function withSecurityHeaders(
+  response: Response,
+  plane: SecurityHeaderPlane,
+  options?: { allowFraming?: boolean },
+): Response {
   const headers = new Headers(response.headers);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  if (plane === "app") {
+  if (plane === "app" && !options?.allowFraming) {
     headers.set("X-Frame-Options", "DENY");
   }
   return new Response(response.body, {
@@ -269,6 +273,11 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
     const classification = classifyHost(context.request.headers.get("host"), appHost);
     const { pathname: rawPathname } = new URL(context.request.url);
     const pathname = normalizePathname(rawPathname);
+    const allowFraming =
+      classification.host === "localhost" ||
+      classification.host === "127.0.0.1" ||
+      classification.host === "::1" ||
+      classification.host.endsWith(".run.app");
 
     // --- App plane ---------------------------------------------------------
     if (classification.kind === "app") {
@@ -276,10 +285,10 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
         const url = new URL(context.request.url);
         url.protocol = "https:";
         url.host = new URL(classification.canonicalRedirect).host;
-        return withSecurityHeaders(Response.redirect(url.toString(), 301), "app");
+        return withSecurityHeaders(Response.redirect(url.toString(), 301), "app", { allowFraming });
       }
       if (isInternalTenantTarget(pathname)) {
-        return withSecurityHeaders(new Response("Not Found", { status: 404 }), "app");
+        return withSecurityHeaders(new Response("Not Found", { status: 404 }), "app", { allowFraming });
       }
       if (isProtectedAppRoute(pathname)) {
         // Fail closed when Clerk is not configured (local dry-run /
@@ -288,6 +297,7 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
           return withSecurityHeaders(
             await respondProtected(middlewareContext, middlewareNext, null),
             "app",
+            { allowFraming },
           );
         }
         try {
@@ -296,15 +306,17 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
               respondProtected(middlewareContext, innerNext, userId),
             ),
             "app",
+            { allowFraming },
           );
         } catch {
           return withSecurityHeaders(
             await respondProtected(middlewareContext, middlewareNext, null),
             "app",
+            { allowFraming },
           );
         }
       }
-      return withSecurityHeaders(await next(), "app");
+      return withSecurityHeaders(await next(), "app", { allowFraming });
     }
 
     if (classification.kind === "invalid") {

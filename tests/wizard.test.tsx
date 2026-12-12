@@ -780,36 +780,23 @@ describe("page contracts", () => {
     expect(layoutSource).toContain("/favicon.svg");
   });
 
-  it("index puts a sample portfolio in hero and preserves nav, workflow, pricing, and plan facts", () => {
+  it("index renders the upgraded luxury showcase and links directly to /studio and /wizard", () => {
     expect(indexSource).toContain("BaseLayout");
-    expect(indexSource).toContain("<ThemeShowcase client:visible />");
-    expect(indexSource).toContain('import "../styles/marketing.css"');
-    expect(indexSource).toContain('class="marketing-home"');
-    expect(indexSource).toContain("class=\"hero-copy\"");
-    expect(indexSource).toContain("class=\"plan-card plan-card--pro\"");
-    expect(indexSource.indexOf('class="hero-copy"')).toBeLessThan(indexSource.indexOf("<ThemeShowcase client:visible />"));
-    for (const token of ["#themes", "#how-it-works", "#pricing", "/sign-in", "/wizard", "dr-rahman.monogram.cv"]) {
-      expect(indexSource).toContain(token);
-    }
-    expect(indexSource).toContain("`/wizard?preset=${preset.id}`");
-    expect(indexSource).toContain("Preview first. Sign up only when it feels right.");
-    expect(indexSource).toContain('href="https://dr-rahman.monogram.cv"');
-    for (const preset of PRESETS) {
-      expect(indexSource).toContain(`id: "${preset}"`);
-    }
-    // DESIGN.md §1 entitlements.
+    expect(indexSource).toContain("<LuxuryShowcase client:load />");
     for (const token of [
-      "1 portfolio",
-      "username.monogram.cv",
-      "Clean Swiss",
-      "Editorial Serif",
-      "up to 4 project thumbnails",
-      "up to 8 project thumbnails",
-      "SVG + PNG",
-      "hide footer attribution",
+      "#themes",
+      "#how-it-works",
+      "#pricing",
+      "/studio",
+      "/wizard",
+      "/admin",
+      "SVG & PNG",
     ]) {
       expect(indexSource).toContain(token);
     }
+    expect(indexSource).toContain("STUDIO_THEME_LIST");
+    expect(indexSource).toContain("PricingSection");
+    expect(indexSource).toContain("FaqSection");
   });
 
   it("wizard.astro parses preset/step and hydrates WizardFlow", () => {

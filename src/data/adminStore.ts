@@ -1,0 +1,434 @@
+import {
+  type AdminPlatformState,
+  type AdminTenantRecord,
+} from "../schema/admin";
+import { STUDIO_THEME_LIST, type StudioThemeId } from "../schema/portfolio";
+
+export const ADMIN_STORAGE_KEY = "monogram:admin:v1";
+
+/**
+ * Typed repository boundary for the Platform Owner Console.
+ * In demo mode this persists cleanly in localStorage; in production it maps
+ * 1:1 to Cloudflare D1 (tenants/domains), KV (edge cache), and Clerk admin auth.
+ */
+export interface AdminRepository {
+  load(): AdminPlatformState;
+  save(state: AdminPlatformState): void;
+  reset(): AdminPlatformState;
+}
+
+export function createSeedAdminState(): AdminPlatformState {
+  return {
+    version: 1,
+    edgeCacheHitRate: 99.4,
+    avgTtfbMs: 38,
+    lastPurgedAt: "2026-12-12 04:15 UTC",
+    tenants: [
+      {
+        id: "arif-rahman",
+        personaId: "arif-rahman",
+        slug: "dr-arif-rahman",
+        customDomain: "dr-rahman.ch",
+        ownerName: "Dr. Arif Rahman",
+        email: "office@dr-arif-rahman.ch",
+        role: "Interventional Cardiologist",
+        rolePreset: "physician",
+        location: "Zurich & London",
+        themeId: "monograph",
+        plan: "pro",
+        status: "published",
+        updatedAt: "14m ago",
+        monthlyViews: 4280,
+        projectsCount: 3,
+        headline: "Interventional Cardiologist & Clinical Researcher",
+        monogramInitials: "AR",
+      },
+      {
+        id: "elena-vance",
+        personaId: "elena-vance",
+        slug: "elena-vance",
+        customDomain: "elenavance.studio",
+        ownerName: "Elena Vance",
+        email: "studio@elenavance.studio",
+        role: "Spatial Architect",
+        rolePreset: "architect",
+        location: "Milan & Kyoto",
+        themeId: "atelier",
+        plan: "pro",
+        status: "published",
+        updatedAt: "38m ago",
+        monthlyViews: 6140,
+        projectsCount: 3,
+        headline: "Principal Spatial Architect",
+        monogramInitials: "EV",
+      },
+      {
+        id: "nadia-karim",
+        personaId: "nadia-karim",
+        slug: "prof-nadia-karim",
+        customDomain: "nadiakarim.org",
+        ownerName: "Prof. Nadia Karim",
+        email: "n.karim@cortical-lab.edu",
+        role: "Neuroscience Lead",
+        rolePreset: "researcher",
+        location: "Cambridge & Boston",
+        themeId: "broadsheet",
+        plan: "pro",
+        status: "published",
+        updatedAt: "2h ago",
+        monthlyViews: 3910,
+        projectsCount: 3,
+        headline: "Computational Neuroscience Lead",
+        monogramInitials: "NK",
+      },
+      {
+        id: "marcus-thorne",
+        personaId: "marcus-thorne",
+        slug: "marcus-thorne",
+        customDomain: "thorneadvisory.co",
+        ownerName: "Marcus Thorne",
+        email: "m.thorne@thorneadvisory.co",
+        role: "Strategy & M&A Advisor",
+        rolePreset: "advisor",
+        location: "New York & Zurich",
+        themeId: "obsidian",
+        plan: "pro",
+        status: "published",
+        updatedAt: "4h ago",
+        monthlyViews: 2890,
+        projectsCount: 2,
+        headline: "Independent Strategy & M&A Advisor",
+        monogramInitials: "MT",
+      },
+      {
+        id: "hannah-lindqvist",
+        slug: "dr-hannah-lindqvist",
+        customDomain: "lindqvist-oncology.se",
+        ownerName: "Dr. Hannah Lindqvist",
+        email: "h.lindqvist@karolinska-fellow.se",
+        role: "Thoracic Oncologist",
+        rolePreset: "physician",
+        location: "Stockholm",
+        themeId: "archival",
+        plan: "pro",
+        status: "published",
+        updatedAt: "6h ago",
+        monthlyViews: 1940,
+        projectsCount: 4,
+        headline: "Lead Thoracic Oncologist & Trial Chair",
+        monogramInitials: "HL",
+      },
+      {
+        id: "kenji-takahashi",
+        slug: "kenji-takahashi",
+        customDomain: "takahashi-form.jp",
+        ownerName: "Kenji Takahashi",
+        email: "studio@takahashi-form.jp",
+        role: "Industrial Designer",
+        rolePreset: "designer",
+        location: "Tokyo & Basel",
+        themeId: "galleria",
+        plan: "pro",
+        status: "published",
+        updatedAt: "1d ago",
+        monthlyViews: 5320,
+        projectsCount: 5,
+        headline: "Principal Industrial & Acoustic Hardware Designer",
+        monogramInitials: "KT",
+      },
+      {
+        id: "claire-beaumont",
+        slug: "claire-beaumont",
+        ownerName: "Claire Beaumont",
+        email: "c.beaumont@arbitration-chambers.fr",
+        role: "International Arbitrator",
+        rolePreset: "advisor",
+        location: "Paris & Geneva",
+        themeId: "archival",
+        plan: "free",
+        status: "published",
+        updatedAt: "1d ago",
+        monthlyViews: 1180,
+        projectsCount: 3,
+        headline: "Independent Commercial & Treaty Arbitrator",
+        monogramInitials: "CB",
+      },
+      {
+        id: "samuel-osei",
+        slug: "dr-samuel-osei",
+        ownerName: "Dr. Samuel Osei",
+        email: "s.osei@climate-grid.ac.uk",
+        role: "Energy Systems Fellow",
+        rolePreset: "researcher",
+        location: "Oxford",
+        themeId: "monograph",
+        plan: "free",
+        status: "published",
+        updatedAt: "2d ago",
+        monthlyViews: 870,
+        projectsCount: 2,
+        headline: "Grid Decarbonization & Transmission Economist",
+        monogramInitials: "SO",
+      },
+      {
+        id: "matteo-conti",
+        slug: "prof-matteo-conti",
+        ownerName: "Prof. Matteo Conti",
+        email: "m.conti@polimi-urban.it",
+        role: "Civic Urbanist",
+        rolePreset: "architect",
+        location: "Milan",
+        themeId: "broadsheet",
+        plan: "free",
+        status: "draft",
+        updatedAt: "3d ago",
+        monthlyViews: 210,
+        projectsCount: 2,
+        headline: "Chair of Civic Infrastructure & Heritage Renewal",
+        monogramInitials: "MC",
+      },
+      {
+        id: "ingrid-solberg",
+        slug: "ingrid-solberg",
+        ownerName: "Ingrid Solberg",
+        email: "ingrid@solberg-quant.no",
+        role: "Quantitative Risk Advisor",
+        rolePreset: "advisor",
+        location: "Oslo & London",
+        themeId: "obsidian",
+        plan: "free",
+        status: "suspended",
+        updatedAt: "5d ago",
+        monthlyViews: 0,
+        projectsCount: 2,
+        headline: "Sovereign Liquidity & Derivatives Governance",
+        monogramInitials: "IS",
+      },
+    ],
+    domains: [
+      {
+        id: "dom-1",
+        tenantId: "elena-vance",
+        ownerName: "Elena Vance",
+        hostname: "elenavance.studio",
+        subdomain: "elena-vance.monogram.cv",
+        cnameTarget: "edge.monogram.cv",
+        cnameStatus: "verified",
+        txtStatus: "verified",
+        sslStatus: "active",
+        lastCheckedAt: "2m ago",
+      },
+      {
+        id: "dom-2",
+        tenantId: "arif-rahman",
+        ownerName: "Dr. Arif Rahman",
+        hostname: "dr-rahman.ch",
+        subdomain: "dr-arif-rahman.monogram.cv",
+        cnameTarget: "edge.monogram.cv",
+        cnameStatus: "verified",
+        txtStatus: "verified",
+        sslStatus: "active",
+        lastCheckedAt: "9m ago",
+      },
+      {
+        id: "dom-3",
+        tenantId: "marcus-thorne",
+        ownerName: "Marcus Thorne",
+        hostname: "thorneadvisory.co",
+        subdomain: "marcus-thorne.monogram.cv",
+        cnameTarget: "edge.monogram.cv",
+        cnameStatus: "verified",
+        txtStatus: "verified",
+        sslStatus: "active",
+        lastCheckedAt: "24m ago",
+      },
+      {
+        id: "dom-4",
+        tenantId: "nadia-karim",
+        ownerName: "Prof. Nadia Karim",
+        hostname: "nadiakarim.org",
+        subdomain: "prof-nadia-karim.monogram.cv",
+        cnameTarget: "edge.monogram.cv",
+        cnameStatus: "pending",
+        txtStatus: "verified",
+        sslStatus: "provisioning",
+        lastCheckedAt: "41m ago",
+      },
+      {
+        id: "dom-5",
+        tenantId: "hannah-lindqvist",
+        ownerName: "Dr. Hannah Lindqvist",
+        hostname: "lindqvist-oncology.se",
+        subdomain: "dr-hannah-lindqvist.monogram.cv",
+        cnameTarget: "edge.monogram.cv",
+        cnameStatus: "pending",
+        txtStatus: "pending",
+        sslStatus: "pending",
+        lastCheckedAt: "1h ago",
+      },
+      {
+        id: "dom-6",
+        tenantId: "kenji-takahashi",
+        ownerName: "Kenji Takahashi",
+        hostname: "takahashi-form.jp",
+        subdomain: "kenji-takahashi.monogram.cv",
+        cnameTarget: "edge.monogram.cv",
+        cnameStatus: "verified",
+        txtStatus: "verified",
+        sslStatus: "active",
+        lastCheckedAt: "18m ago",
+      },
+    ],
+    themeControls: STUDIO_THEME_LIST.map((t) => ({
+      themeId: t.id,
+      tier: t.tier,
+      featured: t.id === "atelier" || t.id === "broadsheet",
+    })),
+  };
+}
+
+export const localAdminRepository: AdminRepository = {
+  load(): AdminPlatformState {
+    if (typeof window === "undefined") {
+      return createSeedAdminState();
+    }
+    try {
+      const raw = window.localStorage.getItem(ADMIN_STORAGE_KEY);
+      if (!raw) return createSeedAdminState();
+      const parsed = JSON.parse(raw) as Partial<AdminPlatformState>;
+      if (
+        parsed.version !== 1 ||
+        !Array.isArray(parsed.tenants) ||
+        !Array.isArray(parsed.domains) ||
+        !Array.isArray(parsed.themeControls)
+      ) {
+        return createSeedAdminState();
+      }
+      return parsed as AdminPlatformState;
+    } catch {
+      return createSeedAdminState();
+    }
+  },
+
+  save(state: AdminPlatformState): void {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota issues in preview mode.
+    }
+  },
+
+  reset(): AdminPlatformState {
+    const fresh = createSeedAdminState();
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(fresh));
+      } catch {
+        // Ignore storage errors.
+      }
+    }
+    return fresh;
+  },
+};
+
+export function toggleTenantPlan(
+  state: AdminPlatformState,
+  tenantId: string,
+): AdminPlatformState {
+  return {
+    ...state,
+    tenants: state.tenants.map((t) =>
+      t.id === tenantId
+        ? {
+            ...t,
+            plan: t.plan === "pro" ? "free" : "pro",
+            updatedAt: "Just now",
+          }
+        : t,
+    ),
+  };
+}
+
+export function toggleTenantSuspended(
+  state: AdminPlatformState,
+  tenantId: string,
+): AdminPlatformState {
+  return {
+    ...state,
+    tenants: state.tenants.map((t) =>
+      t.id === tenantId
+        ? {
+            ...t,
+            status: t.status === "suspended" ? "published" : "suspended",
+            updatedAt: "Just now",
+          }
+        : t,
+    ),
+  };
+}
+
+export function verifyDomainRecord(
+  state: AdminPlatformState,
+  domainId: string,
+): AdminPlatformState {
+  return {
+    ...state,
+    domains: state.domains.map((d) =>
+      d.id === domainId
+        ? {
+            ...d,
+            cnameStatus: "verified",
+            txtStatus: "verified",
+            sslStatus: "active",
+            lastCheckedAt: "Just now",
+          }
+        : d,
+    ),
+  };
+}
+
+export function toggleThemeTier(
+  state: AdminPlatformState,
+  themeId: StudioThemeId,
+): AdminPlatformState {
+  return {
+    ...state,
+    themeControls: state.themeControls.map((c) =>
+      c.themeId === themeId
+        ? { ...c, tier: c.tier === "pro" ? "free" : "pro" }
+        : c,
+    ),
+  };
+}
+
+export function toggleThemeFeatured(
+  state: AdminPlatformState,
+  themeId: StudioThemeId,
+): AdminPlatformState {
+  return {
+    ...state,
+    themeControls: state.themeControls.map((c) =>
+      c.themeId === themeId ? { ...c, featured: !c.featured } : c,
+    ),
+  };
+}
+
+export function purgeEdgeCache(state: AdminPlatformState): AdminPlatformState {
+  const now = new Date();
+  const hh = String(now.getUTCHours()).padStart(2, "0");
+  const mm = String(now.getUTCMinutes()).padStart(2, "0");
+  return {
+    ...state,
+    edgeCacheHitRate: 99.6,
+    avgTtfbMs: 34,
+    lastPurgedAt: `Today ${hh}:${mm} UTC`,
+  };
+}
+
+export function findTenantById(
+  state: AdminPlatformState,
+  tenantId: string,
+): AdminTenantRecord | undefined {
+  return state.tenants.find((t) => t.id === tenantId);
+}

@@ -1,0 +1,13 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import StudioApp from "../components/studio/StudioApp";
+
+export const prerender = false;
+---
+<BaseLayout
+  title="Studio — monogram.cv"
+  description="Interactive zero-AI portfolio studio. Craft your Monograph, Obsidian, or Atelier dossier with live preview and calling card export."
+  bodyClass="bg-[#0B0C0F] text-[#F3F2EE] antialiased overflow-hidden"
+>
+  <StudioApp client:load />
+</BaseLayout>

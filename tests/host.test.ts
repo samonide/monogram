@@ -21,8 +21,14 @@ describe("classifyHost — app hosts", () => {
     expect(r.canonicalRedirect).toBe("https://monogram.cv");
   });
 
-  it("local dev hosts are app", () => {
-    for (const host of ["localhost", "127.0.0.1", "foo.workers.dev", "monogram-cv.someone.workers.dev"]) {
+  it("local dev and preview hosts are app", () => {
+    for (const host of [
+      "localhost",
+      "127.0.0.1",
+      "foo.workers.dev",
+      "monogram-cv.someone.workers.dev",
+      "ais-dev-example.asia-east1.run.app",
+    ]) {
       expect(classifyHost(host, APP).kind, host).toBe("app");
     }
     expect(classifyHost("localhost:4321", APP).kind).toBe("app");
