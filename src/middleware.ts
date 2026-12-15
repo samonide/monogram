@@ -217,17 +217,25 @@ export function withSecurityHeaders(
   plane: SecurityHeaderPlane,
   options?: { allowFraming?: boolean },
 ): Response {
-  const headers = new Headers(response.headers);
-  headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  if (plane === "app" && !options?.allowFraming) {
-    headers.set("X-Frame-Options", "DENY");
+  const apply = (target: Headers) => {
+    target.set("X-Content-Type-Options", "nosniff");
+    target.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    if (plane === "app" && !options?.allowFraming) {
+      target.set("X-Frame-Options", "DENY");
+    }
+  };
+  try {
+    apply(response.headers);
+    return response;
+  } catch {
+    const headers = new Headers(response.headers);
+    apply(headers);
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
   }
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
 }
 
 export const applySecurityHeaders = withSecurityHeaders;

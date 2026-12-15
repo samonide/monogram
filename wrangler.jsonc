@@ -1,38 +1,27 @@
 {
-  // monogram.cv — single Astro SSR Worker (app plane + tenant plane).
+  // monogram.cv — single Astro SSR Cloudflare Pages project (app plane + tenant plane).
   "name": "monogram-cv",
-  "main": "dist/_worker.js/index.js",
+  "pages_build_output_dir": "./dist",
   "compatibility_date": "2025-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS"
-  },
   "vars": {
-    "APP_HOST": "monogram.cv",
-    "ASSETS_BASE_URL": "https://assets.monogram.cv"
+    "APP_HOST": "monogram-cv.pages.dev",
+    "ASSETS_BASE_URL": "https://assets.monogram.cv",
+    "BILLING_PROVIDER": "stub",
+    "PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_cmVhbC1idXJyby0zNjc4LmNsZXJrLmFjY291bnRzLmRldiQ"
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "monogram-db",
-      // Placeholder id for local/dry-run use; replace with the real
-      // D1 database id (`wrangler d1 create monogram-db`) before deploy.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "f28342e7-341b-46ef-bbd5-401a56475487",
       "migrations_dir": "drizzle/migrations"
     }
   ],
   "kv_namespaces": [
     {
       "binding": "KV",
-      // Placeholder id for local/dry-run use; replace before deploy.
-      "id": "00000000000000000000000000000000"
-    }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "R2",
-      "bucket_name": "monogram-assets"
+      "id": "0c9ef59af0de4789916a47b4da149a34"
     }
   ]
 }

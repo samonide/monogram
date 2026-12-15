@@ -227,8 +227,14 @@ export function classifyHost(
     return make("subdomain", host, { slug });
   }
 
-  // Remaining local development and Cloud Run preview hosts serve the app plane.
-  if (isLocalDevHost(host) || host.endsWith(".run.app")) return make("app", host);
+  // Remaining local development, Cloud Run, and Pages preview hosts serve the app plane.
+  if (
+    isLocalDevHost(host) ||
+    host.endsWith(".run.app") ||
+    host.endsWith(".pages.dev")
+  ) {
+    return make("app", host);
+  }
 
   if (!isValidHostname(host)) {
     return make("invalid", host, { reason: "Malformed hostname" });

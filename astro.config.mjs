@@ -1,15 +1,16 @@
 import { defineConfig } from "astro/config";
-import node from "@astrojs/node";
+import cloudflare from "@astrojs/cloudflare";
 import preact from "@astrojs/preact";
 import tailwindcss from "@tailwindcss/vite";
 import clerk from "@clerk/astro";
 
-// output: "server" + Node standalone adapter for AI Studio runtime on port 3000.
+// output: "server" + Cloudflare adapter with passthrough images so `sharp`
+// is never pulled into the Worker bundle.
 // Host-first routing lives in src/middleware.ts; tenant pages render zero client JS.
 export default defineConfig({
   output: "server",
-  adapter: node({
-    mode: "standalone",
+  adapter: cloudflare({
+    imageService: "passthrough",
   }),
   server: {
     host: "0.0.0.0",
@@ -29,7 +30,24 @@ export default defineConfig({
     ...(process.env.PUBLIC_CLERK_PUBLISHABLE_KEY ? [clerk()] : []),
   ],
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [
+      tailwindcss(),
+      {
+        // Cloudflare Workers with nodejs_compat exposes a Node-like `process`
+        // (`[object process]`), which tricks Astro 5's `isNode` check into
+        // returning an AsyncIterable instead of a Web ReadableStream.
+        name: "cloudflare-force-web-streams",
+        apply: "build",
+        transform(code, id) {
+          if (id.includes("astro/dist/runtime/server/render/util.js")) {
+            return code.replace(
+              'Object.prototype.toString.call(process) === "[object process]"',
+              "false",
+            );
+          }
+        },
+      },
+    ],
     optimizeDeps: {
       include: ["uqr", "preact", "preact/hooks", "preact/jsx-runtime"],
     },
