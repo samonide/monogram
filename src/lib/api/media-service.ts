@@ -2,6 +2,7 @@ import {
   assertSafePathSegment,
   createR2PresignedUploadUrl,
 } from "../repos/r2-media-store";
+import { createKvSignedUploadUrl } from "../repos/kv-media-store";
 import type {
   CreateR2PresignedUploadUrlInput,
   PresignedUploadUrl,
@@ -39,9 +40,17 @@ export type PresignFn = (
   input: CreateR2PresignedUploadUrlInput,
 ) => Promise<PresignedUploadUrl>;
 
+export interface KvMediaFallbackConfig {
+  enabled: boolean;
+  origin: string;
+  signingSecret?: string;
+}
+
 export interface MediaServiceDeps {
-  /** R2 S3 credentials/config; empty means uploads are not configured. */
+  /** R2 S3 credentials/config; empty means R2 is not configured. */
   r2?: R2PresignConfig | null;
+  /** Free-tier Workers KV fallback when R2 is not configured. */
+  kvFallback?: KvMediaFallbackConfig | null;
   /** Convenience flat config (merged over `r2` when both are supplied). */
   assetsBaseUrl?: string;
   bucketName?: string;
@@ -185,10 +194,11 @@ export async function createMediaUploadUrl(
 
   const config = resolveConfig(deps);
   const presign = deps.presign ?? deps.createPresignedUploadUrl;
-  const configured =
+  const r2Configured =
     Boolean(presign) ||
     Boolean(config.accountId && config.accessKeyId && config.secretAccessKey);
-  if (!configured) {
+  const kvConfigured = Boolean(deps.kvFallback?.enabled && deps.kvFallback.origin);
+  if (!r2Configured && !kvConfigured) {
     return errorOutcome(
       503,
       "Media uploads are not configured",
@@ -197,6 +207,32 @@ export async function createMediaUploadUrl(
   }
 
   const nowValue = deps.now?.();
+  const resolvedNow = nowValue instanceof Date ? nowValue : undefined;
+  const resolvedVersion =
+    deps.version ??
+    (nowValue !== undefined ? (nowValue instanceof Date ? nowValue.getTime() : nowValue) : undefined);
+
+  if (!r2Configured && deps.kvFallback?.enabled) {
+    try {
+      const result = await createKvSignedUploadUrl({
+        origin: deps.kvFallback.origin,
+        userId,
+        kind: validated.value.kind,
+        itemId: validated.value.itemId,
+        signingSecret: deps.kvFallback.signingSecret,
+        version: resolvedVersion,
+        now: resolvedNow,
+      });
+      return { status: 200, body: result };
+    } catch (error) {
+      return errorOutcome(
+        400,
+        error instanceof Error ? error.message : "Could not create upload URL",
+        "INVALID_UPLOAD_REQUEST",
+      );
+    }
+  }
+
   const presignInput: CreateR2PresignedUploadUrlInput = {
     accountId: config.accountId ?? "",
     accessKeyId: config.accessKeyId ?? "",
@@ -206,8 +242,8 @@ export async function createMediaUploadUrl(
     userId,
     kind: validated.value.kind,
     itemId: validated.value.itemId,
-    version: deps.version ?? (nowValue !== undefined ? (nowValue instanceof Date ? nowValue.getTime() : nowValue) : undefined),
-    now: nowValue instanceof Date ? nowValue : undefined,
+    version: resolvedVersion,
+    now: resolvedNow,
   };
 
   try {

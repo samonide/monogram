@@ -19,6 +19,8 @@ import {
   R2_WEBP_CONTENT_TYPE,
 } from "../src/lib/repos/r2-media-store";
 import { POST as uploadUrlPOST } from "../src/pages/api/media/upload-url";
+import { PUT as uploadPUT } from "../src/pages/api/media/upload";
+import { GET as mediaFileGET } from "../src/pages/media/[...key]";
 import { makeValidProfile } from "./fixtures";
 
 const CREDS = {
@@ -613,5 +615,87 @@ describe("onboarding-claim pending avatar", () => {
     });
     expect(result.kind).toBe("existing");
     if (result.kind === "existing") expect(result.domain).toEqual(domain);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Free-tier Workers KV media fallback (no R2 / credit card required)
+// ---------------------------------------------------------------------------
+
+function makeMemoryKv() {
+  const store = new Map<string, ArrayBuffer>();
+  return {
+    store,
+    kv: {
+      put: vi.fn(async (key: string, value: ArrayBuffer) => {
+        store.set(key, value);
+      }),
+      get: vi.fn(async (key: string) => store.get(key) ?? null),
+    } as unknown as KVNamespace,
+  };
+}
+
+describe("Free-tier Workers KV media fallback", () => {
+  it("issues a signed /api/media/upload URL when KV is bound and R2 is unconfigured", async () => {
+    const { kv } = makeMemoryKv();
+    const res = await uploadUrlPOST(
+      routeContext(
+        { kind: "avatar", contentType: "image/webp", sizeBytes: 1200 },
+        {
+          auth: () => ({ userId: "user_kv1" }),
+          runtime: { env: { KV: kv, CLERK_SECRET_KEY: "test_secret" } },
+        },
+      ),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.key).toBe("users/user_kv1/avatar.webp");
+    expect(String(body.uploadUrl)).toContain("https://monogram.cv/api/media/upload?");
+    expect(String(body.publicUrl)).toContain("https://monogram.cv/media/users/user_kv1/avatar.webp?v=");
+
+    // Upload bytes via PUT /api/media/upload
+    const payload = new Uint8Array([82, 73, 70, 70, 1, 2, 3]).buffer;
+    const putRes = await uploadPUT({
+      request: new Request(String(body.uploadUrl), {
+        method: "PUT",
+        headers: body.requiredHeaders as Record<string, string>,
+        body: payload,
+      }),
+      locals: {
+        auth: () => ({ userId: "user_kv1" }),
+        runtime: { env: { KV: kv, CLERK_SECRET_KEY: "test_secret" } },
+      },
+    } as unknown as Parameters<typeof uploadPUT>[0]);
+    expect(putRes.status).toBe(200);
+
+    // Serve bytes publicly via GET /media/[...key]
+    const getRes = await mediaFileGET({
+      params: { key: "users/user_kv1/avatar.webp" },
+      locals: { runtime: { env: { KV: kv } } },
+    } as unknown as Parameters<typeof mediaFileGET>[0]);
+    expect(getRes.status).toBe(200);
+    expect(getRes.headers.get("Content-Type")).toBe("image/webp");
+    expect(getRes.headers.get("Cache-Control")).toBe(R2_IMMUTABLE_CACHE_CONTROL);
+    const served = new Uint8Array(await getRes.arrayBuffer());
+    expect(Array.from(served)).toEqual([82, 73, 70, 70, 1, 2, 3]);
+  });
+
+  it("rejects tampered HMAC signatures on PUT /api/media/upload", async () => {
+    const { kv } = makeMemoryKv();
+    const putRes = await uploadPUT({
+      request: new Request(
+        "https://monogram.cv/api/media/upload?key=users%2Fuser_kv1%2Favatar.webp&expires=9999999999999&sig=deadbeef",
+        {
+          method: "PUT",
+          headers: { "Content-Type": "image/webp" },
+          body: new Uint8Array([1, 2, 3]),
+        },
+      ),
+      locals: {
+        auth: () => ({ userId: "user_kv1" }),
+        runtime: { env: { KV: kv, CLERK_SECRET_KEY: "test_secret" } },
+      },
+    } as unknown as Parameters<typeof uploadPUT>[0]);
+    expect(putRes.status).toBe(403);
   });
 });

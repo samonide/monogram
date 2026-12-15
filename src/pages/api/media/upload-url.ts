@@ -23,7 +23,8 @@ export const POST: APIRoute = async (context) => {
     return Response.json({ error: "Invalid JSON body", code: "INVALID_JSON" }, { status: 400 });
   }
   try {
-    const outcome = await createMediaUploadUrl(buildMediaServiceDeps(context.locals), auth, {
+    const origin = new URL(context.request.url).origin;
+    const outcome = await createMediaUploadUrl(buildMediaServiceDeps(context.locals, origin), auth, {
       kind: parsed.body.kind,
       itemId: parsed.body.itemId,
       contentType: parsed.body.contentType,

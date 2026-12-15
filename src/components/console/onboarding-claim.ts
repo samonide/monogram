@@ -125,7 +125,13 @@ async function profileWithPendingAvatar(
 
   try {
     const uploadedUrl = await deps.uploadPendingAvatar(pendingDataUrl);
-    if (typeof uploadedUrl === "string" && uploadedUrl.startsWith("https://")) {
+    if (
+      typeof uploadedUrl === "string" &&
+      (uploadedUrl.startsWith("https://") ||
+        uploadedUrl.startsWith("http://localhost:") ||
+        uploadedUrl.startsWith("http://127.0.0.1:") ||
+        uploadedUrl.startsWith("/media/"))
+    ) {
       return {
         ...base,
         identity: {

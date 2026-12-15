@@ -96,13 +96,27 @@ export function getR2Config(env: RuntimeEnv): R2Config {
   };
 }
 
-/** Media service deps from `locals.runtime.env` (never null: 503s when unconfigured). */
-export function buildMediaServiceDeps(locals: App.Locals): MediaServiceDeps {
-  const config = getR2Config(runtimeEnv(locals));
+/** Media service deps from `locals.runtime.env` (uses KV free tier when R2 is unconfigured). */
+export function buildMediaServiceDeps(
+  locals: App.Locals,
+  requestOrigin?: string,
+): MediaServiceDeps {
+  const env = runtimeEnv(locals);
+  const config = getR2Config(env);
+  const hasKv = Boolean(env.KV);
   return {
     r2: config,
     bucketName: config.bucketName,
     assetsBaseUrl: config.assetsBaseUrl,
+    ...(hasKv
+      ? {
+          kvFallback: {
+            enabled: true,
+            origin: requestOrigin ?? `https://${getAppHost(env)}`,
+            signingSecret: env.CLERK_SECRET_KEY,
+          },
+        }
+      : {}),
   };
 }
 
