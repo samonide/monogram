@@ -1,9 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
 import type { DomainRecord, PortfolioRecord, UserRecord } from "../../lib/repos/types";
-import {
-  clearWizardDraft,
-  loadWizardDraft,
-} from "../../lib/wizard/draft-storage";
 import type {
   Plan,
   PortfolioSchemaV1 as PortfolioProfile,
@@ -12,9 +8,12 @@ import { buildTenantBaseUrl } from "../../lib/routing/host";
 import {
   claimDraftWithSlug,
   reconcileOnboardingClaim,
-  type OnboardingClaimDeps,
   type WizardDraftLike,
 } from "./onboarding-claim";
+import {
+  createOnboardingDeps,
+  fetchJson,
+} from "./onboarding-client";
 import { SectionEditor } from "./SectionEditor";
 import { BillingSettings, type BillingPeriodEnd } from "./BillingSettings";
 import { DomainSettings, type DomainSettingsDomain } from "./DomainSettings";
@@ -25,92 +24,6 @@ export interface ConsoleAppProps {
   appHost?: string;
 }
 
-interface ApiResponse {
-  status: number;
-  body: Record<string, unknown>;
-}
-
-/**
- * Upload the pre-signup WebP avatar (data: URL) straight to R2 via the
- * Phase 5 presigned flow. Returns the public URL, or null on any
- * failure so the claim falls back to the monogram badge.
- */
-async function uploadPendingAvatar(dataUrl: string): Promise<string | null> {
-  try {
-    const blob = await (await fetch(dataUrl)).blob();
-    if (!blob.size) return null;
-    const { status, body } = await fetchJson("/api/media/upload-url", {
-      method: "POST",
-      body: JSON.stringify({
-        kind: "avatar",
-        contentType: "image/webp",
-        sizeBytes: blob.size,
-      }),
-    });
-    if (status !== 200) return null;
-    const uploadUrl = body.uploadUrl;
-    const publicUrl = body.publicUrl;
-    const requiredHeaders = body.requiredHeaders;
-    if (typeof uploadUrl !== "string" || typeof publicUrl !== "string" || !requiredHeaders) {
-      return null;
-    }
-    const headers: Record<string, string> = {};
-    for (const [name, value] of Object.entries(requiredHeaders as Record<string, unknown>)) {
-      if (typeof value === "string") headers[name] = value;
-    }
-    const put = await fetch(uploadUrl, { method: "PUT", headers, body: blob });
-    if (!put.ok) return null;
-    return publicUrl;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchJson(url: string, init?: RequestInit): Promise<ApiResponse> {
-  const res = await fetch(url, {
-    headers: { "Content-Type": "application/json" },
-    ...init,
-  });
-  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  return { status: res.status, body };
-}
-
-function onboardingDeps(): OnboardingClaimDeps {
-  return {
-    fetchCurrent: async () => {
-      const { status, body } = await fetchJson("/api/portfolio");
-      return {
-        status,
-        body: {
-          portfolio: body.portfolio as never,
-          user: body.user as never,
-          domain: (body.domain ?? null) as never,
-          ...(typeof body.error === "string" ? { error: body.error } : {}),
-        },
-      };
-    },
-    createPortfolio: async (input) => {
-      const { status, body } = await fetchJson("/api/portfolio", {
-        method: "POST",
-        body: JSON.stringify(input),
-      });
-      return {
-        status,
-        body: {
-          portfolio: body.portfolio as never,
-          ...(Array.isArray(body.normalizedNotice)
-            ? { normalizedNotice: body.normalizedNotice as string[] }
-            : {}),
-          ...(typeof body.error === "string" ? { error: body.error } : {}),
-          ...(typeof body.code === "string" ? { code: body.code } : {}),
-        },
-      };
-    },
-    loadDraft: () => loadWizardDraft() as WizardDraftLike | null,
-    clearDraft: () => clearWizardDraft(),
-    uploadPendingAvatar,
-  };
-}
 
 type ConsoleStatus = "loading" | "ready" | "empty" | "conflict" | "error";
 
@@ -175,7 +88,7 @@ export function ConsoleApp({ appHost = "monogram.cv" }: ConsoleAppProps) {
   const load = async () => {
     setStatus("loading");
     setError(null);
-    const result = await reconcileOnboardingClaim(onboardingDeps());
+    const result = await reconcileOnboardingClaim(createOnboardingDeps());
     if (result.kind === "existing") {
       applyPortfolio(
         result.portfolio as PortfolioRecord,
@@ -359,7 +272,7 @@ export function ConsoleApp({ appHost = "monogram.cv" }: ConsoleAppProps) {
   const claimWithRetrySlug = () =>
     runAction(async () => {
       if (!conflict) return;
-      const result = await claimDraftWithSlug(onboardingDeps(), conflict.draft, retrySlug);
+      const result = await claimDraftWithSlug(createOnboardingDeps(), conflict.draft, retrySlug);
       if (result.kind === "claimed") {
         setConflict(null);
         if (result.normalizedNotice?.length) {
