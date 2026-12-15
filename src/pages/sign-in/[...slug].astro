@@ -27,7 +27,11 @@ const hasClerk = Boolean(publishableKey);
     <div class="mt-8 w-full">
       {
         hasClerk ? (
-          <SignIn />
+          <SignIn
+            path="/sign-in"
+            signUpUrl="/sign-up"
+            fallbackRedirectUrl="/dashboard"
+          />
         ) : (
           <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-slate-700">
             <p class="font-semibold">Sign-in isn&rsquo;t configured in this environment yet.</p>

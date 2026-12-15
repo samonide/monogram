@@ -94,8 +94,8 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
       new URL("../src/pages/sign-in/[...slug].astro", import.meta.url),
       "utf8",
     );
-    expect(signUpSrc).toContain('AuthFlow mode="sign-up"');
-    expect(signInSrc).toContain('AuthFlow mode="sign-in"');
+    expect(signUpSrc).toContain("<SignUp");
+    expect(signInSrc).toContain("<SignIn");
   });
 
   it("ships 3 attributable customer testimonials with outcomes and roles", () => {

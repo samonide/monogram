@@ -47,129 +47,137 @@ export function LuxuryShowcase() {
 
   return (
     <div class="flex min-w-0 flex-col" data-testid="live-theme-stage">
-      {/* Light SaaS Card Shell */}
-      <div class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {/* Row 1: 6 Real Themes Switcher + Viewport + Customize CTA */}
-        <div class="flex min-w-0 flex-col justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3.5 lg:flex-row lg:items-center lg:px-5">
-          <div class="flex min-w-0 items-center gap-3 overflow-x-auto pb-1 lg:pb-0">
-            <span class="shrink-0 text-[12px] font-semibold text-slate-500">
+      {/* Elevated Interactive Browser Stage */}
+      <div class="mk-stage-card min-w-0 overflow-hidden rounded-[24px] bg-white">
+        {/* Toolbar Row 1: Theme Switcher + Viewport + Primary Customize CTA */}
+        <div class="flex min-w-0 flex-col justify-between gap-3 border-b border-slate-200/80 bg-slate-50/90 px-4 py-3.5 lg:flex-row lg:items-center lg:px-5">
+          <div class="flex min-w-0 items-center gap-3">
+            <span class="hidden shrink-0 text-[12px] font-semibold uppercase tracking-[0.06em] text-slate-400 sm:inline">
               Theme
             </span>
-            <div
-              role="group"
-              aria-label="Select portfolio theme"
-              class="flex items-center gap-1 rounded-xl bg-slate-200/75 p-1"
-            >
-              {STUDIO_THEME_LIST.map((theme) => {
-                const active = theme.id === themeId;
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setThemeId(theme.id)}
-                    class={`marketing-press whitespace-nowrap shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors duration-150 ${
-                      active
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    <span>{theme.name}</span>
-                    {theme.tier === "pro" && (
-                      <span
-                        class={`ml-1.5 text-[11px] font-semibold ${
-                          active ? "text-blue-600" : "text-slate-500"
-                        }`}
-                      >
-                        Pro
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+            <div class="mk-scroll-x min-w-0 flex-1 py-0.5">
+              <div
+                role="group"
+                aria-label="Select portfolio theme"
+                class="mk-seg"
+              >
+                {STUDIO_THEME_LIST.map((theme) => {
+                  const active = theme.id === themeId;
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setThemeId(theme.id)}
+                      class="mk-seg__btn !px-2.5 !text-[12.5px]"
+                    >
+                      <span>{theme.name}</span>
+                      {theme.tier === "pro" && (
+                        <span
+                          class={`rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            active
+                              ? "bg-blue-50 text-blue-700"
+                              : "bg-slate-200/80 text-slate-500"
+                          }`}
+                        >
+                          Pro
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200 pt-2.5 lg:flex-nowrap lg:border-t-0 lg:pt-0">
-            {/* Desktop / Mobile Viewport Toggle */}
+          <div class="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200/70 pt-3 lg:flex-nowrap lg:border-t-0 lg:pt-0">
             <div
               role="group"
               aria-label="Preview viewport size"
-              class="inline-flex shrink-0 items-center rounded-lg bg-slate-200/75 p-0.5"
+              class="mk-seg shrink-0"
             >
               <button
                 type="button"
                 aria-pressed={viewport === "desktop"}
                 onClick={() => setViewport("desktop")}
-                class={`marketing-press whitespace-nowrap rounded-md px-3 py-1.5 text-[12px] font-semibold transition-colors ${
-                  viewport === "desktop"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                class="mk-seg__btn"
               >
-                Desktop
+                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" class="h-3.5 w-3.5">
+                  <rect x="1.5" y="2.5" width="13" height="9" rx="1.5" stroke="currentColor" stroke-width="1.4" />
+                  <path d="M5.5 14h5M8 11.5V14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                </svg>
+                <span>Desktop</span>
               </button>
               <button
                 type="button"
                 aria-pressed={viewport === "mobile"}
                 onClick={() => setViewport("mobile")}
-                class={`marketing-press whitespace-nowrap rounded-md px-3 py-1.5 text-[12px] font-semibold transition-colors ${
-                  viewport === "mobile"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                class="mk-seg__btn"
               >
-                Mobile
+                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" class="h-3.5 w-3.5">
+                  <rect x="4" y="1.5" width="8" height="13" rx="1.75" stroke="currentColor" stroke-width="1.4" />
+                  <path d="M7 12h2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                </svg>
+                <span>Mobile</span>
               </button>
             </div>
 
             <a
               href={customizeHref}
-              class="marketing-press whitespace-nowrap shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-blue-700"
+              class="mk-btn mk-btn--primary mk-btn--sm"
             >
-              Customize this theme →
+              Use {themeMeta.name}
+              <span class="mk-btn__arrow" aria-hidden="true">→</span>
             </a>
           </div>
         </div>
 
-        {/* Row 2: 4 Realistic Personas + Live URL Bar */}
-        <div class="flex min-w-0 flex-col justify-between gap-2.5 border-b border-slate-200 bg-white px-4 py-2.5 sm:flex-row sm:items-center lg:px-5">
-          <div class="flex min-w-0 items-center gap-2.5 overflow-x-auto pb-1 sm:pb-0">
-            <span class="shrink-0 text-[12px] font-semibold text-slate-500">
+        {/* Toolbar Row 2: Personas + Live URL Pill */}
+        <div class="flex min-w-0 flex-col justify-between gap-2.5 border-b border-slate-200/70 bg-white px-4 py-2.5 sm:flex-row sm:items-center lg:px-5">
+          <div class="flex min-w-0 items-center gap-2.5">
+            <span class="hidden shrink-0 text-[12px] font-semibold uppercase tracking-[0.06em] text-slate-400 sm:inline">
               Profile
             </span>
-            <div
-              role="group"
-              aria-label="Select demo persona"
-              class="flex items-center gap-1"
-            >
-              {DEMO_PERSONAS.map((persona) => {
-                const active = persona.id === personaId;
-                return (
-                  <button
-                    key={persona.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setPersonaId(persona.id)}
-                    class={`marketing-press whitespace-nowrap shrink-0 rounded-lg px-3 py-1 text-[12.5px] font-medium transition-colors ${
-                      active
-                        ? "bg-slate-900 text-white"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    }`}
-                  >
-                    {persona.identity.name}
-                  </button>
-                );
-              })}
+            <div class="mk-scroll-x min-w-0 flex-1 py-0.5">
+              <div
+                role="group"
+                aria-label="Select demo persona"
+                class="inline-flex items-center gap-1"
+              >
+                {DEMO_PERSONAS.map((persona) => {
+                  const active = persona.id === personaId;
+                  return (
+                    <button
+                      key={persona.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setPersonaId(persona.id)}
+                      class={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-all duration-150 active:scale-[0.97] ${
+                        active
+                          ? "bg-slate-900 text-white shadow-xs"
+                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      }`}
+                    >
+                      {persona.identity.name}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          <div class="flex items-center justify-between gap-2.5 font-mono text-[12px] text-slate-500 studio-tabular sm:justify-end">
-            <span class="truncate">{activeDoc.slug}.monogram.cv</span>
-            <span aria-hidden="true" class="text-slate-300">
-              ·
+          <div class="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 font-mono text-[11.5px] text-slate-600 studio-tabular">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span class="truncate">{activeDoc.slug}.monogram.cv</span>
             </span>
-            <span class="shrink-0 font-sans text-[12px] font-semibold text-blue-700">
+            <span
+              class={`shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${
+                themeMeta.tier === "pro"
+                  ? "bg-blue-50 text-blue-700"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
               {themeMeta.tier === "pro" ? "Pro Theme" : "Free Theme"}
             </span>
           </div>
@@ -177,39 +185,39 @@ export function LuxuryShowcase() {
 
         {/* Live Rendered Theme Specimen Viewport */}
         <div
-          class={`bg-slate-100 ${
-            viewport === "mobile" ? "flex justify-center px-4 py-6" : ""
+          class={`transition-colors duration-300 ${
+            viewport === "mobile"
+              ? "flex justify-center bg-slate-100/90 px-4 py-7"
+              : "bg-slate-100"
           }`}
         >
           <div
             ref={scrollFrameRef}
             data-stage-viewport={viewport}
-            class={`studio-scroll overflow-y-auto overflow-x-hidden transition-[width] duration-200 ${
+            class={`studio-scroll overflow-y-auto overflow-x-hidden transition-[max-width,border-radius,box-shadow] duration-300 ease-out ${
               viewport === "mobile"
-                ? "h-[600px] w-full max-w-[390px] rounded-2xl border border-slate-300 bg-white shadow-sm"
-                : "h-[600px] w-full bg-white"
+                ? "h-[600px] w-full max-w-[390px] rounded-[28px] bg-white shadow-[0_0_0_8px_#0f172a,0_24px_50px_-20px_rgb(15_23_42/0.45)]"
+                : "h-[620px] w-full max-w-full bg-white"
             }`}
           >
-            <ThemeComponent doc={activeDoc} viewportMode={viewport} />
+            <div key={`${themeId}-${personaId}`} class="studio-popover-in">
+              <ThemeComponent doc={activeDoc} viewportMode={viewport} />
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Clean Spec Footer Row */}
-      <div class="mt-3.5 flex flex-col justify-between gap-2 text-[13px] text-slate-600 sm:flex-row sm:items-center">
-        <div>
+      {/* Spec Footer Row */}
+      <div class="mt-4 flex flex-col justify-between gap-2 px-1 text-[13px] text-slate-600 sm:flex-row sm:items-center">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span class="font-semibold text-slate-900">{themeMeta.name}</span>
-          <span aria-hidden="true" class="mx-2 text-slate-300">
-            ·
-          </span>
+          <span aria-hidden="true" class="text-slate-300">·</span>
           <span>{themeMeta.subtitle}</span>
-          <span aria-hidden="true" class="mx-2 text-slate-300">
-            ·
-          </span>
+          <span aria-hidden="true" class="text-slate-300">·</span>
           <span>{themeMeta.caseStudyKind}</span>
         </div>
         <span class="text-[12.5px] font-medium text-slate-500">
-          Interactive preview · Click any project inside the frame to open the reader
+          Interactive preview — click any project inside the frame to inspect
         </span>
       </div>
     </div>

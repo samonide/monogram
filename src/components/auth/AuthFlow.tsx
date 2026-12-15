@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import {
+  checkHandleAvailability,
   deriveHandleFromName,
   getProPricingDisplay,
   normalizeHandleInput,
@@ -23,27 +24,45 @@ interface DemoAccountRecord {
   createdAt: string;
 }
 
-const FREE_PERKS = [
-  "Monograph & Obsidian architectural themes",
-  "Instant subdomain at yourname.monogram.cv",
-  "Structured dossier & case study viewers",
-  "Geometric monogram + QR calling card (SVG & PNG)",
-] as const;
-
-const PRO_PERKS = [
-  "All 6 themes: unlocks Atelier, Broadsheet, Galleria & Archival",
-  "Custom domain (CNAME / A) with automatic TLS 1.3 SSL",
-  "2 GB high-resolution media & project galleries",
-  "Remove Monogram.cv footer attribution completely",
-  "Priority edge refresh & custom domain QR routing",
-] as const;
-
-const TEAM_PERKS = [
-  "Everything in Pro for up to 10 member portfolios",
-  "Shared clinic, studio, or research lab directory",
-  "Centralized Owner Console for domains & seat billing",
-  "Consistent typography & monogram rules across members",
-] as const;
+const PLAN_OPTIONS: Array<{
+  id: SignupPlanId;
+  name: string;
+  badge?: string;
+  tagline: string;
+  perks: readonly string[];
+}> = [
+  {
+    id: "free",
+    name: "Free",
+    tagline: "Publish on a monogram.cv subdomain with core themes.",
+    perks: [
+      "Monograph & Obsidian themes",
+      "yourname.monogram.cv + automatic HTTPS",
+      "Geometric monogram & QR calling card",
+    ],
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    badge: "Recommended",
+    tagline: "All 6 themes, custom domain SSL, and zero footer branding.",
+    perks: [
+      "All 6 themes (Atelier, Broadsheet, Galleria, Archival)",
+      "Custom domain (CNAME / A) with auto TLS 1.3",
+      "2 GB media galleries & unbranded footer",
+    ],
+  },
+  {
+    id: "team",
+    name: "Team",
+    tagline: "Up to 10 member portfolios with centralized domain controls.",
+    perks: [
+      "Everything in Pro for up to 10 seats",
+      "Shared clinic, studio, or lab directory",
+      "Centralized Owner Console & DNS support",
+    ],
+  },
+];
 
 function CheckIcon({ accent }: { accent?: boolean }) {
   return (
@@ -56,7 +75,7 @@ function CheckIcon({ accent }: { accent?: boolean }) {
       <path
         d="M3.5 8.5L6.5 11.5L12.5 4.75"
         stroke="currentColor"
-        stroke-width="1.8"
+        stroke-width="2"
         stroke-linecap="round"
         stroke-linejoin="round"
       />
@@ -101,25 +120,33 @@ function formatPlanLabel(plan: SignupPlanId, cycle: BillingCycle): string {
   return `Team (${pricing.teamPrice}${pricing.teamUnit})`;
 }
 
+function passwordStrength(password: string): { score: number; label: string; color: string } {
+  if (!password) return { score: 0, label: "", color: "bg-slate-200" };
+  let score = 1;
+  if (password.length >= 8) score += 1;
+  if (password.length >= 12 && /[A-Z]/.test(password) && /[0-9]/.test(password)) score += 1;
+  if (score === 1) return { score: 1, label: "Too short (min 8 chars)", color: "bg-amber-400" };
+  if (score === 2) return { score: 2, label: "Good password", color: "bg-blue-500" };
+  return { score: 3, label: "Strong password", color: "bg-emerald-500" };
+}
+
 export interface AuthFlowProps {
   mode: "sign-up" | "sign-in";
 }
 
 export function AuthFlow({ mode }: AuthFlowProps) {
-  // Shared auth field state
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  // Signup funnel state
   const [claimedHandle, setClaimedHandle] = useState("");
+  const [editingHandle, setEditingHandle] = useState(false);
   const [preferredPlan, setPreferredPlan] = useState<SignupPlanId>("pro");
   const [cycle, setCycle] = useState<BillingCycle>("annual");
   const [step, setStep] = useState<"account" | "plan" | "ready">("account");
   const [account, setAccount] = useState<DemoAccountRecord | null>(null);
 
-  // Validation error maps
   const [signupErrors, setSignupErrors] = useState<
     Partial<Record<keyof AccountSignupInput, string>>
   >({});
@@ -127,10 +154,7 @@ export function AuthFlow({ mode }: AuthFlowProps) {
     Partial<Record<keyof AccountLoginInput, string>>
   >({});
 
-  // Login confirmation state
-  const [signedInAccount, setSignedInAccount] = useState<DemoAccountRecord | null>(
-    null,
-  );
+  const [signedInAccount, setSignedInAccount] = useState<DemoAccountRecord | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -169,7 +193,12 @@ export function AuthFlow({ mode }: AuthFlowProps) {
     }
 
     setSignupErrors({});
-    const resolvedHandle = claimedHandle || deriveHandleFromName(fullName);
+    const checkedHandle = checkHandleAvailability(claimedHandle);
+    const resolvedHandle =
+      checkedHandle.status === "available"
+        ? checkedHandle.normalized
+        : deriveHandleFromName(fullName);
+
     const nextRecord: DemoAccountRecord = {
       fullName: fullName.trim(),
       email: email.trim(),
@@ -188,7 +217,7 @@ export function AuthFlow({ mode }: AuthFlowProps) {
     }
   };
 
-  const handleSelectPlan = (selectedPlan: SignupPlanId) => {
+  const handleConfirmPlan = (selectedPlan: SignupPlanId) => {
     if (!account) return;
     const updated: DemoAccountRecord = {
       ...account,
@@ -247,10 +276,7 @@ export function AuthFlow({ mode }: AuthFlowProps) {
         <div class="mx-auto w-full max-w-[440px]">
           <div class="studio-popover-in rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
             <p class="text-[13px] font-semibold text-emerald-700">Signed in</p>
-            <h1
-              class="mt-2 text-[28px] font-extrabold leading-[1.12] tracking-[-0.03em] text-slate-900"
-              style={{ fontFamily: "'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif" }}
-            >
+            <h1 class="mk-display mt-2 text-[28px] font-extrabold leading-[1.12] tracking-[-0.03em] text-slate-900">
               Welcome back, {signedInAccount.fullName}.
             </h1>
             <p class="mt-2 text-[14.5px] leading-[1.55] text-slate-600">
@@ -285,10 +311,7 @@ export function AuthFlow({ mode }: AuthFlowProps) {
       <div class="mx-auto w-full max-w-[440px]">
         <div class="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-8">
           <div>
-            <h1
-              class="text-[28px] font-extrabold leading-[1.12] tracking-[-0.03em] text-slate-900"
-              style={{ fontFamily: "'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif" }}
-            >
+            <h1 class="mk-display text-[28px] font-extrabold leading-[1.12] tracking-[-0.03em] text-slate-900">
               Log in to Monogram.cv
             </h1>
             <p class="mt-1.5 text-[14.5px] leading-[1.55] text-slate-600">
@@ -380,38 +403,37 @@ export function AuthFlow({ mode }: AuthFlowProps) {
             </a>
           </div>
         </div>
-
-        <p class="mt-5 text-center text-[13px] text-slate-500">
-          Just browsing?{" "}
-          <a
-            href="/studio"
-            class="font-medium text-slate-700 underline underline-offset-4 hover:text-slate-900"
-          >
-            Open Studio in Demo Mode
-          </a>
-        </p>
       </div>
     );
   }
 
   // =========================================================================
-  // SIGN UP — STEP 3: WORKSPACE READY (/sign-up after choosing plan)
+  // SIGN UP — STEP 3: WORKSPACE READY
   // =========================================================================
   const pricing = getProPricingDisplay(cycle);
 
   if (step === "ready" && account) {
     return (
-      <div class="mx-auto w-full max-w-[480px]">
-        <div class="studio-popover-in rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-          <p class="text-[13px] font-semibold text-emerald-700">
+      <div class="w-full max-w-[480px]">
+        <div class="mk-card studio-popover-in p-7 sm:p-9">
+          <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/80">
+            <svg viewBox="0 0 20 20" fill="none" class="h-5 w-5" aria-hidden="true">
+              <path
+                d="M4.5 10.5 8 14l7.5-8"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+
+          <p class="mt-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-emerald-700">
             Workspace ready
           </p>
-          <h1
-            class="mt-2 text-[30px] font-extrabold leading-[1.1] tracking-[-0.03em] text-slate-900"
-            style={{ fontFamily: "'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif" }}
-          >
+          <h2 class="mk-display mt-1.5 text-[30px] font-extrabold leading-[1.08] tracking-[-0.03em] text-slate-900">
             You&rsquo;re all set, {account.fullName}.
-          </h1>
+          </h2>
           <p class="mt-2.5 text-[14.5px] leading-[1.6] text-slate-600">
             {account.plan === "pro"
               ? "Your Pro workspace is unlocked with all 6 themes, custom domain SSL, and attribution-free publishing."
@@ -420,7 +442,7 @@ export function AuthFlow({ mode }: AuthFlowProps) {
                 : "Your Free workspace is active. You can upgrade to Pro anytime from Studio."}
           </p>
 
-          <div class="mt-6 space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-[13.5px]">
+          <div class="mt-6 space-y-2.5 rounded-2xl bg-slate-50 p-4 text-[13.5px] shadow-[0_0_0_1px_rgb(15_23_42/0.06)]">
             <div class="flex items-center justify-between gap-3">
               <span class="text-slate-500">Portfolio address</span>
               <span class="truncate font-mono font-semibold text-blue-700">
@@ -441,16 +463,17 @@ export function AuthFlow({ mode }: AuthFlowProps) {
 
           <a
             href={`/studio?plan=${account.plan}`}
-            class="marketing-press mt-6 flex w-full items-center justify-center rounded-xl bg-blue-600 px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-xs transition-colors hover:bg-blue-700"
+            class="mk-btn mk-btn--primary mk-btn--lg mk-btn--block mt-6"
           >
-            Launch Studio →
+            Launch Studio
+            <span class="mk-btn__arrow" aria-hidden="true">→</span>
           </a>
 
-          <div class="mt-4 flex items-center justify-between text-[13px] text-slate-500">
+          <div class="mt-5 flex items-center justify-between text-[13px] text-slate-500">
             <button
               type="button"
               onClick={() => setStep("plan")}
-              class="font-medium text-slate-600 underline underline-offset-4 hover:text-slate-900"
+              class="cursor-pointer font-medium text-slate-600 underline underline-offset-4 hover:text-slate-900"
             >
               Change plan
             </button>
@@ -464,291 +487,229 @@ export function AuthFlow({ mode }: AuthFlowProps) {
   }
 
   // =========================================================================
-  // SIGN UP — STEP 2: POST-SIGNUP PLAN SELECTION (SUGGESTING PRO)
+  // SIGN UP — STEP 2: INTERACTIVE PLAN PICKER (RADIO CARDS + BILLING TOGGLE)
   // =========================================================================
   if (step === "plan" && account) {
+    const planPrice = (id: SignupPlanId) => {
+      if (id === "free") return { amount: "$0", unit: "/forever" };
+      if (id === "pro") return { amount: pricing.proPrice, unit: pricing.proUnit };
+      return { amount: pricing.teamPrice, unit: pricing.teamUnit };
+    };
+
+    const ctaLabel =
+      preferredPlan === "free"
+        ? "Continue on Free"
+        : preferredPlan === "pro"
+          ? "Continue with Pro"
+          : "Continue with Team";
+
     return (
-      <div class="mx-auto w-full max-w-[1060px] studio-popover-in">
-        {/* Clean 2-step indicator */}
-        <div class="mb-8 flex items-center justify-center gap-3 text-[13px] font-medium">
+      <div class="studio-popover-in w-full max-w-[540px]">
+        {/* 2-Step Progress Pill */}
+        <div class="mb-6 flex items-center justify-center gap-3 text-[12.5px] font-medium">
           <span class="inline-flex items-center gap-1.5 text-slate-500">
             <span class="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-bold text-emerald-700">
               ✓
             </span>
-            1. Create account
+            Account
           </span>
-          <span aria-hidden="true" class="text-slate-300">/</span>
+          <span class="h-px w-6 bg-slate-300" aria-hidden="true" />
           <span class="inline-flex items-center gap-1.5 font-semibold text-slate-900">
             <span class="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white">
               2
             </span>
-            2. Choose plan
+            Choose plan
           </span>
         </div>
 
-        {/* Heading + Billing Cycle Switcher */}
-        <div class="flex flex-col items-center text-center">
-          <p class="text-[13.5px] font-semibold text-emerald-700">
-            Account created for {account.email} · {account.handle}.monogram.cv reserved
-          </p>
-          <h1
-            class="mt-2.5 max-w-[24ch] text-[32px] font-extrabold leading-[1.08] tracking-[-0.03em] text-slate-900 [text-wrap:balance] sm:text-[42px]"
-            style={{ fontFamily: "'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif" }}
-          >
-            Choose your plan to launch your portfolio.
-          </h1>
-          <p class="mt-3 max-w-[54ch] text-[15px] leading-[1.6] text-slate-600">
-            Most members start with <strong class="font-semibold text-slate-900">Pro</strong> to unlock all six editorial themes, connect a custom domain with automatic SSL, and publish without footer branding.
-          </p>
-
-          <div
-            role="group"
-            aria-label="Billing cycle"
-            class="mt-6 inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs"
-          >
-            <button
-              type="button"
-              aria-pressed={cycle === "monthly"}
-              onClick={() => setCycle("monthly")}
-              class={`marketing-press whitespace-nowrap rounded-lg px-4 py-2 text-[13px] font-semibold transition-colors ${
-                cycle === "monthly"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Monthly
-            </button>
-            <button
-              type="button"
-              aria-pressed={cycle === "annual"}
-              onClick={() => setCycle("annual")}
-              class={`marketing-press whitespace-nowrap rounded-lg px-4 py-2 text-[13px] font-semibold transition-colors ${
-                cycle === "annual"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Annual · Save {pricing.annualSavingsPct}%
-            </button>
-          </div>
-        </div>
-
-        {/* 3-Card Plan Selection Grid — Pro Recommended Centerpiece */}
-        <div class="mt-9 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-3">
-          {/* Free Tier */}
-          <article class="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-7 shadow-xs">
+        <div class="mk-card p-6 sm:p-8">
+          <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <div class="border-b border-slate-100 pb-5">
-                <div class="flex items-center justify-between gap-3">
-                  <h2
-                    class="text-[20px] font-bold tracking-[-0.02em] text-slate-900"
-                    style={{ fontFamily: "'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif" }}
-                  >
-                    Free
-                  </h2>
-                  <span class="text-[12.5px] font-medium text-slate-500">Starter</span>
-                </div>
-                <p class="mt-1.5 text-[13.5px] leading-[1.55] text-slate-600">
-                  Publish immediately on a monogram.cv subdomain with core themes.
-                </p>
-
-                <div class="mt-5 flex items-baseline gap-1.5 studio-tabular">
-                  <span class="font-mono text-[38px] font-bold leading-none tracking-[-0.03em] text-slate-900">
-                    $0
-                  </span>
-                  <span class="text-[13.5px] font-medium text-slate-500">/forever</span>
-                </div>
-                <p class="mt-1.5 text-[12.5px] text-slate-500">No credit card needed</p>
-              </div>
-
-              <ul class="mt-5 space-y-2.5 text-[13.5px] leading-[1.5] text-slate-700">
-                {FREE_PERKS.map((perk) => (
-                  <li key={perk} class="flex items-start gap-2.5">
-                    <CheckIcon />
-                    <span>{perk}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div class="mt-7 pt-2">
-              <button
-                type="button"
-                onClick={() => handleSelectPlan("free")}
-                class="marketing-press flex w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-[14px] font-semibold text-slate-900 transition-colors hover:border-slate-900 hover:bg-slate-50"
-              >
-                Start on Free
-              </button>
-            </div>
-          </article>
-
-          {/* Pro Tier — Recommended Premium Upsell */}
-          <article class="flex flex-col justify-between overflow-hidden rounded-2xl border-2 border-blue-600 bg-white shadow-md">
-            <div>
-              <div class="bg-blue-600 px-7 py-2.5 text-[12.5px] font-semibold text-white whitespace-nowrap">
-                Recommended · Most popular
-              </div>
-
-              <div class="p-7">
-                <div class="border-b border-slate-100 pb-5">
-                  <div class="flex items-center justify-between gap-3">
-                    <h2
-                      class="text-[22px] font-bold tracking-[-0.02em] text-slate-900"
-                      style={{ fontFamily: "'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif" }}
-                    >
-                      Pro
-                    </h2>
-                    <span class="text-[12.5px] font-semibold text-blue-700">
-                      {cycle === "annual" ? "Save 27%" : "Cancel anytime"}
-                    </span>
-                  </div>
-                  <p class="mt-1.5 text-[13.5px] leading-[1.55] text-slate-600">
-                    All six publication-grade themes, your own custom domain, and zero footer branding.
-                  </p>
-
-                  <div class="mt-5 flex items-baseline gap-1.5 studio-tabular">
-                    <span
-                      data-testid="plan-picker-pro-price"
-                      class="font-mono text-[42px] font-bold leading-none tracking-[-0.03em] text-slate-900"
-                    >
-                      {pricing.proPrice}
-                    </span>
-                    <span class="text-[14px] font-medium text-slate-500">{pricing.proUnit}</span>
-                  </div>
-                  <p class="mt-1.5 text-[12.5px] font-medium text-blue-700 studio-tabular">
-                    {pricing.proSubtext}
-                  </p>
-                </div>
-
-                <ul class="mt-5 space-y-2.5 text-[13.5px] leading-[1.5] text-slate-800">
-                  {PRO_PERKS.map((perk) => (
-                    <li key={perk} class="flex items-start gap-2.5">
-                      <CheckIcon accent />
-                      <span>{perk}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            <div class="px-7 pb-7">
-              <button
-                type="button"
-                onClick={() => handleSelectPlan("pro")}
-                class="marketing-press flex w-full items-center justify-center rounded-xl bg-blue-600 px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-xs transition-colors hover:bg-blue-700"
-              >
-                Continue with Pro →
-              </button>
-              <p class="mt-2.5 text-center text-[12px] text-slate-500">
-                14-day money-back guarantee · Switch or cancel in one click
+              <p class="text-[12.5px] font-semibold text-emerald-700">
+                {account.handle}.monogram.cv reserved
               </p>
-            </div>
-          </article>
-
-          {/* Team Tier */}
-          <article class="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-7 shadow-xs">
-            <div>
-              <div class="border-b border-slate-100 pb-5">
-                <div class="flex items-center justify-between gap-3">
-                  <h2
-                    class="text-[20px] font-bold tracking-[-0.02em] text-slate-900"
-                    style={{ fontFamily: "'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif" }}
-                  >
-                    Team
-                  </h2>
-                  <span class="text-[12.5px] font-medium text-slate-500">Practices &amp; labs</span>
-                </div>
-                <p class="mt-1.5 text-[13.5px] leading-[1.55] text-slate-600">
-                  Unified portfolios and domain controls for clinics, studios, and research labs.
-                </p>
-
-                <div class="mt-5 flex items-baseline gap-1.5 studio-tabular">
-                  <span class="font-mono text-[38px] font-bold leading-none tracking-[-0.03em] text-slate-900">
-                    {pricing.teamPrice}
-                  </span>
-                  <span class="text-[13.5px] font-medium text-slate-500">{pricing.teamUnit}</span>
-                </div>
-                <p class="mt-1.5 text-[12.5px] text-slate-500 studio-tabular">
-                  {pricing.teamSubtext}
-                </p>
-              </div>
-
-              <ul class="mt-5 space-y-2.5 text-[13.5px] leading-[1.5] text-slate-700">
-                {TEAM_PERKS.map((perk) => (
-                  <li key={perk} class="flex items-start gap-2.5">
-                    <CheckIcon />
-                    <span>{perk}</span>
-                  </li>
-                ))}
-              </ul>
+              <h2 class="mk-display mt-1 text-[26px] font-extrabold leading-[1.1] tracking-[-0.03em] text-slate-900">
+                Pick your plan
+              </h2>
             </div>
 
-            <div class="mt-7 pt-2">
+            <div role="group" aria-label="Billing cycle" class="mk-seg self-start">
               <button
                 type="button"
-                onClick={() => handleSelectPlan("team")}
-                class="marketing-press flex w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-[14px] font-semibold text-slate-900 transition-colors hover:border-slate-900 hover:bg-slate-50"
+                aria-pressed={cycle === "monthly"}
+                onClick={() => setCycle("monthly")}
+                class="mk-seg__btn"
               >
-                Continue with Team
+                Monthly
+              </button>
+              <button
+                type="button"
+                aria-pressed={cycle === "annual"}
+                onClick={() => setCycle("annual")}
+                class="mk-seg__btn"
+              >
+                Annual -{pricing.annualSavingsPct}%
               </button>
             </div>
-          </article>
-        </div>
+          </div>
 
-        <div class="mt-8 text-center">
-          <button
-            type="button"
-            onClick={() => handleSelectPlan("free")}
-            class="text-[13.5px] font-medium text-slate-500 underline underline-offset-4 transition-colors hover:text-slate-900"
-          >
-            Not sure yet? Skip for now and continue on Free →
-          </button>
+          <div role="radiogroup" aria-label="Select a plan" class="mt-6 space-y-3">
+            {PLAN_OPTIONS.map((opt) => {
+              const selected = preferredPlan === opt.id;
+              const price = planPrice(opt.id);
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setPreferredPlan(opt.id)}
+                  class="mk-choice"
+                >
+                  <span class="mk-choice__radio" aria-hidden="true" />
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-baseline justify-between gap-3">
+                      <div class="flex items-center gap-2">
+                        <span class="mk-display text-[17px] font-bold text-slate-900">
+                          {opt.name}
+                        </span>
+                        {opt.badge && (
+                          <span class="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                            {opt.badge}
+                          </span>
+                        )}
+                      </div>
+                      <div key={`${opt.id}-${cycle}`} class="mk-price-swap shrink-0 studio-tabular">
+                        <span
+                          data-testid={opt.id === "pro" ? "plan-picker-pro-price" : undefined}
+                          class="mk-display text-[20px] font-extrabold text-slate-900"
+                        >
+                          {price.amount}
+                        </span>
+                        <span class="text-[12px] font-medium text-slate-500">{price.unit}</span>
+                      </div>
+                    </div>
+                    <p class="mt-1 text-[13px] text-slate-600">{opt.tagline}</p>
+                    {selected && (
+                      <ul class="mt-3 space-y-1.5 border-t border-blue-100 pt-3 text-[12.5px] text-slate-700">
+                        {opt.perks.map((perk) => (
+                          <li key={perk} class="flex items-start gap-2">
+                            <CheckIcon accent />
+                            <span>{perk}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div class="mt-6 space-y-3">
+            <button
+              type="button"
+              onClick={() => handleConfirmPlan(preferredPlan)}
+              class="mk-btn mk-btn--primary mk-btn--lg mk-btn--block"
+            >
+              {ctaLabel}
+              <span class="mk-btn__arrow" aria-hidden="true">→</span>
+            </button>
+            <div class="flex items-center justify-between text-[12.5px] text-slate-500">
+              <span>14-day money-back guarantee</span>
+              <button
+                type="button"
+                onClick={() => handleConfirmPlan("free")}
+                class="cursor-pointer font-medium text-slate-600 underline underline-offset-4 hover:text-slate-900"
+              >
+                Skip and use Free
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     );
   }
 
   // =========================================================================
-  // SIGN UP — STEP 1: CLEAN CLASSIC ACCOUNT CREATION CARD (/sign-up)
+  // SIGN UP — STEP 1: CLEAN ACCOUNT CREATION CARD
   // =========================================================================
+  const strength = passwordStrength(password);
+  const handleStatus = claimedHandle ? checkHandleAvailability(claimedHandle) : null;
+
   return (
-    <div class="mx-auto w-full max-w-[440px]">
-      {/* Clean 2-step indicator */}
-      <div class="mb-6 flex items-center justify-center gap-3 text-[13px] font-medium">
+    <div class="mk-enter w-full max-w-[460px]">
+      {/* 2-Step Progress Pill */}
+      <div class="mb-6 flex items-center justify-center gap-3 text-[12.5px] font-medium">
         <span class="inline-flex items-center gap-1.5 font-semibold text-slate-900">
           <span class="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white">
             1
           </span>
-          1. Create account
+          Create account
         </span>
-        <span aria-hidden="true" class="text-slate-300">/</span>
+        <span class="h-px w-6 bg-slate-300" aria-hidden="true" />
         <span class="inline-flex items-center gap-1.5 text-slate-500">
           <span class="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[11px] font-bold text-slate-600">
             2
           </span>
-          2. Choose plan
+          Choose plan
         </span>
       </div>
 
-      <div class="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-8">
+      <div class="mk-card p-7 sm:p-9">
         <div>
-          <h1
-            class="text-[28px] font-extrabold leading-[1.12] tracking-[-0.03em] text-slate-900"
-            style={{ fontFamily: "'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif" }}
-          >
+          <h2 class="mk-display text-[28px] font-extrabold leading-[1.1] tracking-[-0.03em] text-slate-900">
             Create your account
-          </h1>
+          </h2>
           <p class="mt-1.5 text-[14.5px] leading-[1.55] text-slate-600">
             Start building your portfolio in minutes. You&rsquo;ll pick your plan next.
           </p>
         </div>
 
-        {claimedHandle && (
-          <div class="mt-4 flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-[13px]">
-            <span class="text-slate-600">Reserving</span>
-            <span class="truncate font-mono font-semibold text-blue-700">
-              {claimedHandle}.monogram.cv
-            </span>
+        {/* Live Handle Reservation Pill (Editable) */}
+        {(claimedHandle || editingHandle) && (
+          <div class="mt-5 rounded-xl bg-blue-50/80 px-3.5 py-2.5 ring-1 ring-blue-200/80">
+            {editingHandle ? (
+              <div class="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={claimedHandle}
+                  onInput={(e) => setClaimedHandle((e.currentTarget as HTMLInputElement).value)}
+                  placeholder="your-name"
+                  aria-label="Portfolio handle"
+                  class="min-w-0 flex-1 bg-transparent font-mono text-[13px] font-semibold text-slate-900 focus:outline-none"
+                />
+                <span class="font-mono text-[12px] text-slate-500">.monogram.cv</span>
+                <button
+                  type="button"
+                  onClick={() => setEditingHandle(false)}
+                  class="cursor-pointer rounded-full bg-white px-2.5 py-1 text-[11.5px] font-semibold text-blue-700 shadow-xs"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <div class="flex items-center justify-between gap-2 text-[13px]">
+                <span class="flex min-w-0 items-center gap-2">
+                  <span
+                    class={`h-2 w-2 shrink-0 rounded-full ${
+                      handleStatus?.status === "available" ? "bg-emerald-500" : "bg-amber-500"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span class="truncate font-mono font-semibold text-blue-800">
+                    {handleStatus?.normalized || claimedHandle}.monogram.cv
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEditingHandle(true)}
+                  class="shrink-0 cursor-pointer text-[12px] font-semibold text-blue-700 hover:underline"
+                >
+                  Edit
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -762,6 +723,7 @@ export function AuthFlow({ mode }: AuthFlowProps) {
               type="text"
               autocomplete="name"
               value={fullName}
+              aria-invalid={signupErrors.fullName ? "true" : undefined}
               onInput={(e) => {
                 setFullName((e.currentTarget as HTMLInputElement).value);
                 if (signupErrors.fullName) {
@@ -769,14 +731,10 @@ export function AuthFlow({ mode }: AuthFlowProps) {
                 }
               }}
               placeholder="Dr. Maya Chen"
-              class={`mt-1.5 w-full rounded-xl border bg-white px-3.5 py-2.5 text-[14.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
-                signupErrors.fullName
-                  ? "border-red-400 focus:border-red-500 focus:ring-red-500/15"
-                  : "border-slate-300 focus:border-blue-600 focus:ring-blue-600/15"
-              }`}
+              class="mk-input mt-1.5"
             />
             {signupErrors.fullName && (
-              <p role="alert" class="mt-1 text-[12.5px] font-medium text-red-600">
+              <p role="alert" class="mt-1.5 text-[12.5px] font-medium text-red-600">
                 {signupErrors.fullName}
               </p>
             )}
@@ -784,13 +742,14 @@ export function AuthFlow({ mode }: AuthFlowProps) {
 
           <div>
             <label for="signup-email" class="block text-[13px] font-semibold text-slate-700">
-              Email address
+              Work or institutional email
             </label>
             <input
               id="signup-email"
               type="email"
               autocomplete="email"
               value={email}
+              aria-invalid={signupErrors.email ? "true" : undefined}
               onInput={(e) => {
                 setEmail((e.currentTarget as HTMLInputElement).value);
                 if (signupErrors.email) {
@@ -798,14 +757,10 @@ export function AuthFlow({ mode }: AuthFlowProps) {
                 }
               }}
               placeholder="maya.chen@clinic.org"
-              class={`mt-1.5 w-full rounded-xl border bg-white px-3.5 py-2.5 text-[14.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
-                signupErrors.email
-                  ? "border-red-400 focus:border-red-500 focus:ring-red-500/15"
-                  : "border-slate-300 focus:border-blue-600 focus:ring-blue-600/15"
-              }`}
+              class="mk-input mt-1.5"
             />
             {signupErrors.email && (
-              <p role="alert" class="mt-1 text-[12.5px] font-medium text-red-600">
+              <p role="alert" class="mt-1.5 text-[12.5px] font-medium text-red-600">
                 {signupErrors.email}
               </p>
             )}
@@ -819,7 +774,7 @@ export function AuthFlow({ mode }: AuthFlowProps) {
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                class="text-[12.5px] font-medium text-slate-500 hover:text-slate-900"
+                class="cursor-pointer text-[12.5px] font-semibold text-slate-500 transition-colors hover:text-slate-900"
               >
                 {showPassword ? "Hide" : "Show"}
               </button>
@@ -829,6 +784,7 @@ export function AuthFlow({ mode }: AuthFlowProps) {
               type={showPassword ? "text" : "password"}
               autocomplete="new-password"
               value={password}
+              aria-invalid={signupErrors.password ? "true" : undefined}
               onInput={(e) => {
                 setPassword((e.currentTarget as HTMLInputElement).value);
                 if (signupErrors.password) {
@@ -836,14 +792,25 @@ export function AuthFlow({ mode }: AuthFlowProps) {
                 }
               }}
               placeholder="At least 8 characters"
-              class={`mt-1.5 w-full rounded-xl border bg-white px-3.5 py-2.5 text-[14.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
-                signupErrors.password
-                  ? "border-red-400 focus:border-red-500 focus:ring-red-500/15"
-                  : "border-slate-300 focus:border-blue-600 focus:ring-blue-600/15"
-              }`}
+              class="mk-input mt-1.5"
             />
+            {password.length > 0 && !signupErrors.password && (
+              <div class="mt-2 flex items-center gap-2">
+                <div class="grid flex-1 grid-cols-3 gap-1">
+                  {[1, 2, 3].map((bar) => (
+                    <span
+                      key={bar}
+                      class={`h-1 rounded-full transition-colors ${
+                        strength.score >= bar ? strength.color : "bg-slate-200"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span class="text-[11.5px] font-medium text-slate-500">{strength.label}</span>
+              </div>
+            )}
             {signupErrors.password && (
-              <p role="alert" class="mt-1 text-[12.5px] font-medium text-red-600">
+              <p role="alert" class="mt-1.5 text-[12.5px] font-medium text-red-600">
                 {signupErrors.password}
               </p>
             )}
@@ -851,9 +818,10 @@ export function AuthFlow({ mode }: AuthFlowProps) {
 
           <button
             type="submit"
-            class="marketing-press mt-2 flex w-full items-center justify-center rounded-xl bg-blue-600 px-5 py-3 text-[14.5px] font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            class="mk-btn mk-btn--primary mk-btn--lg mk-btn--block mt-2"
           >
-            Create account →
+            Create account
+            <span class="mk-btn__arrow" aria-hidden="true">→</span>
           </button>
 
           <p class="text-center text-[12.5px] text-slate-500">
@@ -862,25 +830,15 @@ export function AuthFlow({ mode }: AuthFlowProps) {
         </form>
 
         <div class="mt-6 border-t border-slate-100 pt-5 text-center text-[13.5px] text-slate-600">
-          Already have an account?{" "}
+          Want to try before signing up?{" "}
           <a
-            href="/sign-in"
+            href="/studio"
             class="font-semibold text-blue-600 hover:text-blue-700 hover:underline underline-offset-4"
           >
-            Log in
+            Open Studio Demo →
           </a>
         </div>
       </div>
-
-      <p class="mt-5 text-center text-[13px] text-slate-500">
-        Want to test first?{" "}
-        <a
-          href="/studio"
-          class="font-medium text-slate-700 underline underline-offset-4 hover:text-slate-900"
-        >
-          Open Studio in Demo Mode
-        </a>
-      </p>
     </div>
   );
 }
