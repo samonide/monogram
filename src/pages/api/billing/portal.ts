@@ -3,7 +3,9 @@ import { openBillingPortalForUser } from "../../../lib/api/billing-service";
 import {
   authenticatedUser,
   buildBillingServiceDeps,
+  isBillingConfigured,
   readOptionalJsonBody,
+  runtimeEnv,
   resolveSameOriginReturnUrl,
   serviceUnavailableJson,
   unauthorizedJson,
@@ -17,6 +19,12 @@ export const POST: APIRoute = async (context) => {
   if (!auth) return unauthorizedJson();
   const deps = buildBillingServiceDeps(context.locals);
   if (!deps) return serviceUnavailableJson();
+  if (!isBillingConfigured(runtimeEnv(context.locals))) {
+    return Response.json(
+      { error: "Paid plans are coming soon.", code: "BILLING_COMING_SOON" },
+      { status: 503 },
+    );
+  }
   const parsed = await readOptionalJsonBody(context.request);
   if (!parsed.ok) {
     return Response.json({ error: "Invalid JSON body", code: "INVALID_JSON" }, { status: 400 });

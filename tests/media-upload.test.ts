@@ -18,10 +18,12 @@ import {
 } from "../src/lib/media/client-webp";
 import {
   createR2PresignedUploadUrl,
+  DEFAULT_ASSETS_BASE_URL,
   projectGalleryObjectKey,
   R2_IMMUTABLE_CACHE_CONTROL,
   R2_WEBP_CONTENT_TYPE,
 } from "../src/lib/repos/r2-media-store";
+import { getAssetsBaseUrl } from "../src/lib/api/runtime";
 import { POST as uploadUrlPOST } from "../src/pages/api/media/upload-url";
 import { PUT as uploadPUT } from "../src/pages/api/media/upload";
 import { GET as mediaFileGET } from "../src/pages/media/[...key]";
@@ -32,8 +34,21 @@ const CREDS = {
   accessKeyId: "AKIAEXAMPLE",
   secretAccessKey: "secretsecretsecret",
   bucketName: "monogram-assets",
-  assetsBaseUrl: "https://assets.monogram.cv",
+  assetsBaseUrl: "https://monogram-cv.pages.dev/media",
 };
+
+describe("media assets base configuration", () => {
+  it("defaults to the Pages host /media path and honors overrides", () => {
+    expect(DEFAULT_ASSETS_BASE_URL).toBe("https://monogram-cv.pages.dev/media");
+    expect(getAssetsBaseUrl({})).toBe("https://monogram-cv.pages.dev/media");
+    expect(getAssetsBaseUrl({ APP_HOST: "custom.example.com" })).toBe(
+      "https://custom.example.com/media",
+    );
+    expect(getAssetsBaseUrl({ ASSETS_BASE_URL: " https://cdn.example.com/assets/ " })).toBe(
+      "https://cdn.example.com/assets",
+    );
+  });
+});
 
 function fakeSigner() {
   const calls: Array<{ url: string; method: string; headers: Record<string, string> }> = [];
@@ -68,7 +83,7 @@ describe("createR2PresignedUploadUrl — signature & deterministic keys", () => 
 
     expect(result.key).toBe("users/user_123/avatar.webp");
     expect(result.expiresInSeconds).toBe(60);
-    expect(result.publicUrl).toBe("https://assets.monogram.cv/users/user_123/avatar.webp?v=v42");
+    expect(result.publicUrl).toBe("https://monogram-cv.pages.dev/media/users/user_123/avatar.webp?v=v42");
     expect(result.requiredHeaders).toEqual({
       "Content-Type": R2_WEBP_CONTENT_TYPE,
       "Cache-Control": R2_IMMUTABLE_CACHE_CONTROL,
@@ -97,7 +112,7 @@ describe("createR2PresignedUploadUrl — signature & deterministic keys", () => 
     });
     expect(result.key).toBe("users/user_123/projects/w1.webp");
     expect(result.publicUrl).toBe(
-      "https://assets.monogram.cv/users/user_123/projects/w1.webp?v=7",
+      "https://monogram-cv.pages.dev/media/users/user_123/projects/w1.webp?v=7",
     );
   });
 
@@ -117,7 +132,7 @@ describe("createR2PresignedUploadUrl — signature & deterministic keys", () => 
     });
     expect(result.key).toBe("users/user_123/projects/w1/gabc123.webp");
     expect(result.publicUrl).toBe(
-      "https://assets.monogram.cv/users/user_123/projects/w1/gabc123.webp?v=9",
+      "https://monogram-cv.pages.dev/media/users/user_123/projects/w1/gabc123.webp?v=9",
     );
     const overridden = await createR2PresignedUploadUrl({
       ...CREDS,
@@ -177,7 +192,7 @@ describe("createR2PresignedUploadUrl — signature & deterministic keys", () => 
       userId: "user_9",
       kind: "avatar",
     });
-    expect(result.publicUrl).toMatch(/^https:\/\/assets\.monogram\.cv\/users\/user_9\/avatar\.webp\?v=\d+$/);
+    expect(result.publicUrl).toMatch(/^https:\/\/monogram-cv\.pages\.dev\/media\/users\/user_9\/avatar\.webp\?v=\d+$/);
   });
 
   it("rejects path traversal in userId/itemId and foreign key overrides", async () => {
@@ -224,7 +239,7 @@ describe("createR2PresignedUploadUrl — signature & deterministic keys", () => 
 function fakePresign() {
   return vi.fn(async (_input: Parameters<typeof createR2PresignedUploadUrl>[0]) => ({
     uploadUrl: "https://acct123.r2.cloudflarestorage.com/monogram-assets/x?X-Amz-Signature=s",
-    publicUrl: `https://assets.monogram.cv/users/fake/avatar.webp?v=1`,
+    publicUrl: `https://monogram-cv.pages.dev/media/users/fake/avatar.webp?v=1`,
     key: "users/fake/avatar.webp",
     expiresInSeconds: 60,
     requiredHeaders: {
@@ -313,7 +328,7 @@ describe("createMediaUploadUrl — validation & status codes", () => {
 
   it("builds signed gallery upload URLs under the work item folder", async () => {
     const result = await createKvSignedUploadUrl({
-      origin: "https://monogram.cv",
+      origin: "https://monogram-cv.pages.dev",
       userId: "user_kv1",
       kind: "gallery",
       itemId: "w1",
@@ -322,11 +337,11 @@ describe("createMediaUploadUrl — validation & status codes", () => {
     });
     expect(result.key).toBe("users/user_kv1/projects/w1/g1.webp");
     expect(result.publicUrl).toBe(
-      "https://monogram.cv/media/users/user_kv1/projects/w1/g1.webp?v=v1",
+      "https://monogram-cv.pages.dev/media/users/user_kv1/projects/w1/g1.webp?v=v1",
     );
     await expect(
       createKvSignedUploadUrl({
-        origin: "https://monogram.cv",
+        origin: "https://monogram-cv.pages.dev",
         userId: "user_kv1",
         kind: "gallery",
         itemId: "w1",
@@ -334,7 +349,7 @@ describe("createMediaUploadUrl — validation & status codes", () => {
     ).rejects.toThrow(/imageId/);
     await expect(
       createKvSignedUploadUrl({
-        origin: "https://monogram.cv",
+        origin: "https://monogram-cv.pages.dev",
         userId: "user_kv1",
         kind: "gallery",
         imageId: "g1",
@@ -388,7 +403,7 @@ describe("createMediaUploadUrl — validation & status codes", () => {
 
 function routeContext(body: unknown, locals: Record<string, unknown>) {
   return {
-    request: new Request("https://monogram.cv/api/media/upload-url", {
+    request: new Request("https://monogram-cv.pages.dev/api/media/upload-url", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
@@ -474,12 +489,12 @@ describe("POST /api/media/upload-url route", () => {
     expect(body.key).toBe("users/user_123/projects/w1/g1.webp");
     expect(String(body.publicUrl)).toContain("users/user_123/projects/w1/g1.webp?v=");
     expect(
-      isAllowedAssetUrl(String(body.publicUrl), "https://assets.monogram.cv", "user_123"),
+      isAllowedAssetUrl(String(body.publicUrl), "https://monogram-cv.pages.dev/media", "user_123"),
     ).toBe(true);
     expect(
       isAllowedAssetUrl(
         String(body.publicUrl),
-        "https://assets.monogram.cv",
+        "https://monogram-cv.pages.dev/media",
         "user_other",
       ),
     ).toBe(false);
@@ -656,7 +671,7 @@ describe("uploadCompressedWebp", () => {
           JSON.stringify({
             uploadUrl: "https://upload.example/put",
             publicUrl:
-              "https://assets.monogram.cv/users/user_123/projects/w1/g1.webp?v=1",
+              "https://monogram-cv.pages.dev/media/users/user_123/projects/w1/g1.webp?v=1",
             requiredHeaders: {
               "Content-Type": R2_WEBP_CONTENT_TYPE,
               "Cache-Control": R2_IMMUTABLE_CACHE_CONTROL,
@@ -672,7 +687,7 @@ describe("uploadCompressedWebp", () => {
       const blob = new Blob(["webp-bytes"], { type: "image/webp" });
       const publicUrl = await uploadCompressedWebp(blob, "gallery", "w1", "g1");
       expect(publicUrl).toBe(
-        "https://assets.monogram.cv/users/user_123/projects/w1/g1.webp?v=1",
+        "https://monogram-cv.pages.dev/media/users/user_123/projects/w1/g1.webp?v=1",
       );
       expect(fetchMock).toHaveBeenCalledTimes(2);
       const [firstUrl, firstInit] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -733,7 +748,7 @@ describe("onboarding-claim pending avatar", () => {
   it("uploads the pending avatar and claims with the https R2 URL", async () => {
     const captured: { draftJson?: never } = {};
     const uploadPendingAvatar = vi.fn(async (_dataUrl: string) =>
-      "https://assets.monogram.cv/users/user_jane/avatar.webp?v=123",
+      "https://monogram-cv.pages.dev/media/users/user_jane/avatar.webp?v=123",
     );
     const { deps } = depsWith({ uploadPendingAvatar }, captured);
     const draft = {
@@ -750,7 +765,7 @@ describe("onboarding-claim pending avatar", () => {
     const claimed = captured.draftJson as unknown as ReturnType<typeof makeValidProfile>;
     expect(claimed.identity.avatar.mode).toBe("image");
     expect(claimed.identity.avatar.imageUrl).toBe(
-      "https://assets.monogram.cv/users/user_jane/avatar.webp?v=123",
+      "https://monogram-cv.pages.dev/media/users/user_jane/avatar.webp?v=123",
     );
   });
 
@@ -806,7 +821,7 @@ describe("onboarding-claim pending avatar", () => {
 
   it("does not call the uploader when there is no pending avatar", async () => {
     const captured: { draftJson?: never } = {};
-    const uploadPendingAvatar = vi.fn(async () => "https://assets.monogram.cv/x.webp");
+    const uploadPendingAvatar = vi.fn(async () => "https://monogram-cv.pages.dev/media/x.webp");
     const { deps } = depsWith({ uploadPendingAvatar }, captured);
     const draft = { slug: "jane-doe", profile: makeValidProfile() };
     const result = await reconcileOnboardingClaim({ ...deps, loadDraft: () => draft });
@@ -864,8 +879,8 @@ describe("Free-tier Workers KV media fallback", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.key).toBe("users/user_kv1/avatar.webp");
-    expect(String(body.uploadUrl)).toContain("https://monogram.cv/api/media/upload?");
-    expect(String(body.publicUrl)).toContain("https://monogram.cv/media/users/user_kv1/avatar.webp?v=");
+    expect(String(body.uploadUrl)).toContain("https://monogram-cv.pages.dev/api/media/upload?");
+    expect(String(body.publicUrl)).toContain("https://monogram-cv.pages.dev/media/users/user_kv1/avatar.webp?v=");
 
     // Upload bytes via PUT /api/media/upload
     const payload = new Uint8Array([82, 73, 70, 70, 1, 2, 3]).buffer;
@@ -914,9 +929,9 @@ describe("Free-tier Workers KV media fallback", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.key).toBe("users/user_kv1/projects/w1/g1.webp");
-    expect(String(body.uploadUrl)).toContain("https://monogram.cv/api/media/upload?");
+    expect(String(body.uploadUrl)).toContain("https://monogram-cv.pages.dev/api/media/upload?");
     expect(String(body.publicUrl)).toContain(
-      "https://monogram.cv/media/users/user_kv1/projects/w1/g1.webp?v=",
+      "https://monogram-cv.pages.dev/media/users/user_kv1/projects/w1/g1.webp?v=",
     );
     const payload = new Uint8Array([82, 73, 70, 70, 9, 8, 7]).buffer;
     const putRes = await uploadPUT({
@@ -943,7 +958,7 @@ describe("Free-tier Workers KV media fallback", () => {
   it("signs avatar, project, and gallery uploads whose publicUrls pass the production app-host allowlist", async () => {
     const origin = "https://monogram-cv.pages.dev";
     const appHost = "monogram-cv.pages.dev";
-    const assets = "https://assets.monogram.cv";
+    const assets = "https://cdn.example.com/media";
     const userId = "user_kv1";
     const deps = {
       kvFallback: {
@@ -1001,7 +1016,7 @@ describe("Free-tier Workers KV media fallback", () => {
     const { kv } = makeMemoryKv();
     const putRes = await uploadPUT({
       request: new Request(
-        "https://monogram.cv/api/media/upload?key=users%2Fuser_kv1%2Favatar.webp&expires=9999999999999&sig=deadbeef",
+        "https://monogram-cv.pages.dev/api/media/upload?key=users%2Fuser_kv1%2Favatar.webp&expires=9999999999999&sig=deadbeef",
         {
           method: "PUT",
           headers: { "Content-Type": "image/webp" },

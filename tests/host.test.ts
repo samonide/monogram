@@ -1,24 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildPortfolioPath,
+  buildPortfolioUrl,
   buildTenantBaseUrl,
   classifyHost,
+  DEFAULT_APP_HOST,
   normalizeHost,
 } from "../src/lib/routing/host";
 
-const APP = "monogram.cv";
+const APP = "monogram-cv.pages.dev";
 
 describe("classifyHost — app hosts", () => {
   it("apex app host is app with no redirect", () => {
-    const r = classifyHost("monogram.cv", APP);
+    const r = classifyHost("monogram-cv.pages.dev", APP);
     expect(r.kind).toBe("app");
     expect(r.type).toBe("app");
     expect(r.canonicalRedirect).toBeUndefined();
   });
 
-  it("www redirects canonically to https://monogram.cv", () => {
-    const r = classifyHost("www.monogram.cv", APP);
+  it("www redirects canonically to https://monogram-cv.pages.dev", () => {
+    const r = classifyHost("www.monogram-cv.pages.dev", APP);
     expect(r.kind).toBe("app");
-    expect(r.canonicalRedirect).toBe("https://monogram.cv");
+    expect(r.canonicalRedirect).toBe("https://monogram-cv.pages.dev");
   });
 
   it("local dev and preview hosts are app", () => {
@@ -36,26 +39,26 @@ describe("classifyHost — app hosts", () => {
   });
 
   it("normalizes case, port and trailing dot", () => {
-    expect(normalizeHost("Monogram.CV:443")).toBe("monogram.cv");
+    expect(normalizeHost("Monogram-CV.Pages.Dev:443")).toBe("monogram-cv.pages.dev");
     expect(normalizeHost(" example.com. ")).toBe("example.com");
-    expect(classifyHost("WWW.MONOGRAM.CV", APP).canonicalRedirect).toBe("https://monogram.cv");
-    expect(classifyHost("jane.monogram.cv:443", APP).kind).toBe("subdomain");
+    expect(classifyHost("WWW.MONOGRAM-CV.PAGES.DEV", APP).canonicalRedirect).toBe("https://monogram-cv.pages.dev");
+    expect(classifyHost("jane.monogram-cv.pages.dev:443", APP).kind).toBe("subdomain");
   });
 });
 
 describe("classifyHost — subdomains", () => {
   it("single-label subdomains of the app host are tenant subdomains", () => {
-    const r = classifyHost("dr-rahman.monogram.cv", APP);
+    const r = classifyHost("dr-rahman.monogram-cv.pages.dev", APP);
     expect(r.kind).toBe("subdomain");
     expect(r.slug).toBe("dr-rahman");
-    expect(classifyHost("ab.monogram.cv", APP).slug).toBe("ab");
-    expect(classifyHost("a.monogram.cv", APP).slug).toBe("a");
+    expect(classifyHost("ab.monogram-cv.pages.dev", APP).slug).toBe("ab");
+    expect(classifyHost("a.monogram-cv.pages.dev", APP).slug).toBe("a");
   });
 
   it("multi-level or malformed subdomains are invalid", () => {
-    expect(classifyHost("foo.bar.monogram.cv", APP).kind).toBe("invalid");
-    expect(classifyHost("-bad.monogram.cv", APP).kind).toBe("invalid");
-    expect(classifyHost("bad-.monogram.cv", APP).kind).toBe("invalid");
+    expect(classifyHost("foo.bar.monogram-cv.pages.dev", APP).kind).toBe("invalid");
+    expect(classifyHost("-bad.monogram-cv.pages.dev", APP).kind).toBe("invalid");
+    expect(classifyHost("bad-.monogram-cv.pages.dev", APP).kind).toBe("invalid");
   });
 });
 
@@ -69,8 +72,8 @@ describe("classifyHost — custom domains", () => {
   });
 
   it("lookalike hosts under other domains are NOT subdomains", () => {
-    expect(classifyHost("monogram.cv.evil.com", APP).kind).toBe("custom_domain");
-    expect(classifyHost("fakemonogram.cv", APP).kind).toBe("custom_domain");
+    expect(classifyHost("monogram-cv.pages.dev.evil.com", APP).kind).toBe("custom_domain");
+    expect(classifyHost("fakemonogram-cv.com", APP).kind).toBe("custom_domain");
   });
 });
 
@@ -106,7 +109,7 @@ describe("classifyHost — respects a custom APP_HOST", () => {
     const sub = classifyHost("jane.example.com", "example.com");
     expect(sub.kind).toBe("subdomain");
     expect(sub.slug).toBe("jane");
-    expect(classifyHost("jane.monogram.cv", "example.com").kind).toBe("custom_domain");
+    expect(classifyHost("jane.other-domain.com", "example.com").kind).toBe("custom_domain");
   });
 
   it("routes *.localhost to tenant subdomains when APP_HOST is localhost", () => {
@@ -128,8 +131,25 @@ describe("classifyHost — respects a custom APP_HOST", () => {
   });
 
   it("builds http URLs (with optional dev port) for local tenant hosts", () => {
-    expect(buildTenantBaseUrl("dr-rahman.monogram.cv")).toBe("https://dr-rahman.monogram.cv");
+    expect(buildTenantBaseUrl("dr-rahman.monogram-cv.pages.dev")).toBe("https://dr-rahman.monogram-cv.pages.dev");
     expect(buildTenantBaseUrl("dr-rahman.localhost", "4321")).toBe("http://dr-rahman.localhost:4321");
     expect(buildTenantBaseUrl("dr-rahman.localhost")).toBe("http://dr-rahman.localhost");
+  });
+});
+
+describe("path-based portfolio URLs on the Pages host", () => {
+  it("uses monogram-cv.pages.dev by default", () => {
+    expect(DEFAULT_APP_HOST).toBe("monogram-cv.pages.dev");
+    expect(buildPortfolioPath("jane-doe")).toBe("/p/jane-doe");
+    expect(buildPortfolioUrl("jane-doe")).toBe("https://monogram-cv.pages.dev/p/jane-doe");
+  });
+
+  it("uses http for localhost/127 with optional port and https otherwise", () => {
+    expect(buildPortfolioUrl("jane-doe", "localhost", "4321")).toBe("http://localhost:4321/p/jane-doe");
+    expect(buildPortfolioUrl("jane-doe", "127.0.0.1:4321")).toBe("http://127.0.0.1:4321/p/jane-doe");
+    expect(buildPortfolioUrl("jane-doe", "https://monogram-cv.pages.dev")).toBe(
+      "https://monogram-cv.pages.dev/p/jane-doe",
+    );
+    expect(buildPortfolioUrl("jane-doe", "drjane.com")).toBe("https://drjane.com/p/jane-doe");
   });
 });

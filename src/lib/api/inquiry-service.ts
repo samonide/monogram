@@ -2,6 +2,7 @@ import { z } from "zod";
 import { E164_RE, isHttpsUrl, safeParsePortfolio, type PortfolioSchemaV1 } from "../schema/portfolio";
 import type { InquiryRecord, InquiryStatus, PortfolioRecord } from "../db/schema";
 import type { PortfolioRepo } from "../repos/types";
+import { buildPortfolioPath, buildPortfolioUrl, DEFAULT_APP_HOST, normalizeHost as normalizeHostname } from "../routing/host";
 
 export const INQUIRY_BODY_LIMIT_BYTES = 16_000;
 export const INQUIRY_HARD_BODY_LIMIT_BYTES = 256_000;
@@ -103,16 +104,33 @@ export interface InquiryOutcome {
 }
 
 function appHostOf(deps: InquiryServiceDeps): string {
-  return deps.appHost.trim().toLowerCase().replace(/\.$/, "") || "monogram.cv";
+  const raw = deps.appHost
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .split("/")[0]
+    .replace(/\.$/, "");
+  return raw || DEFAULT_APP_HOST;
 }
 
-function normalizeHost(value: string): string {
-  return value.trim().toLowerCase().replace(/\.$/, "");
+function hostnameWithoutPort(host: string): string {
+  const colon = host.indexOf(":");
+  if (colon !== -1 && host.indexOf(":", colon + 1) === -1) return host.slice(0, colon);
+  return host;
+}
+
+function isLocalHostname(host: string): boolean {
+  const hostname = hostnameWithoutPort(host.trim().toLowerCase().replace(/\.$/, ""));
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname.endsWith(".localhost");
+}
+
+function isLocalAppHost(appHost: string): boolean {
+  return isLocalHostname(appHost);
 }
 
 function expectedTenantHosts(portfolio: PortfolioRecord, deps: InquiryServiceDeps, extra: string[]): string[] {
   const appHost = appHostOf(deps);
-  return [`${portfolio.slug}.${appHost}`, appHost, ...extra.map(normalizeHost)];
+  return [`${portfolio.slug}.${appHost}`, appHost, ...extra.map(normalizeHostname)];
 }
 
 /** Validate the Origin/Referer against the app host and this portfolio's tenant hosts. */
@@ -123,9 +141,11 @@ export function isAllowedInquiryOrigin(input: {
   deps: InquiryServiceDeps;
   domainHosts?: string[];
 }): { ok: boolean; origin: string | null } {
+  const appHost = appHostOf(input.deps);
+  const localDev = Boolean(input.deps.isLocalHost) || isLocalAppHost(appHost);
   const raw = input.originHeader ?? input.refererHeader;
   if (!raw) {
-    return { ok: Boolean(input.deps.isLocalHost), origin: null };
+    return { ok: localDev, origin: null };
   }
   let url: URL;
   try {
@@ -133,18 +153,33 @@ export function isAllowedInquiryOrigin(input: {
   } catch {
     return { ok: false, origin: null };
   }
-  if (url.protocol !== "https:" && !(input.deps.isLocalHost && url.protocol === "http:")) {
+  if (url.protocol !== "https:" && !(localDev && url.protocol === "http:")) {
     return { ok: false, origin: null };
   }
-  const host = normalizeHost(url.host);
-  const allowed = expectedTenantHosts(input.portfolio, input.deps, input.domainHosts ?? []);
-  if (!allowed.includes(host)) return { ok: false, origin: null };
+  const host = normalizeHostname(url.host);
+  const allowed = expectedTenantHosts(input.portfolio, input.deps, input.domainHosts ?? []).map(
+    normalizeHostname,
+  );
+  const localOrigin = localDev && isLocalHostname(host);
+  if (!allowed.includes(host) && !localOrigin) return { ok: false, origin: null };
   return { ok: true, origin: url.origin };
 }
 
-function redirectFor(origin: string, params: Record<string, string>): string {
+function redirectBaseForOrigin(origin: string, slug: string, appHost: string): string {
+  try {
+    const url = new URL(origin);
+    if (normalizeHostname(url.host) === normalizeHostname(appHost)) {
+      return `${url.origin}${buildPortfolioPath(slug)}`;
+    }
+  } catch {
+    // Malformed origins never reach here (already allowlisted); fall back to root.
+  }
+  return `${origin}/`;
+}
+
+function redirectFor(baseUrl: string, params: Record<string, string>): string {
   const qs = new URLSearchParams(params).toString();
-  return `${origin}/?${qs}#inquiry`;
+  return `${baseUrl}?${qs}#inquiry`;
 }
 
 function defaultId(): string {
@@ -294,7 +329,10 @@ export async function submitInquiry(
   if (!originCheck.ok) {
     return { status: 403, json: { error: "Origin not allowed", code: "ORIGIN_NOT_ALLOWED" } };
   }
-  const origin = originCheck.origin ?? `https://${portfolio.slug}.${appHostOf(deps)}`;
+  const appHost = appHostOf(deps);
+  const redirectBase = originCheck.origin
+    ? redirectBaseForOrigin(originCheck.origin, portfolio.slug, appHost)
+    : buildPortfolioUrl(portfolio.slug, appHost);
 
   if (profile.inquiry?.enabled !== true) {
     return { status: 403, json: { error: "Inquiry form is not enabled for this portfolio", code: "INQUIRY_DISABLED" } };
@@ -302,11 +340,11 @@ export async function submitInquiry(
 
   // Honeypot: bots fill every field. Return a neutral redirect so they learn nothing.
   if ((form.website ?? "").trim() !== "") {
-    return { status: 303, redirect: redirectFor(origin, { inquiry: "error", field: "form" }) };
+    return { status: 303, redirect: redirectFor(redirectBase, { inquiry: "error", field: "form" }) };
   }
   const startedAt = Number(form.startedAt ?? "");
   if (!Number.isFinite(startedAt) || startedAt <= 0 || now - startedAt < INQUIRY_MIN_FILL_MS) {
-    return { status: 303, redirect: redirectFor(origin, { inquiry: "error", field: "form" }) };
+    return { status: 303, redirect: redirectFor(redirectBase, { inquiry: "error", field: "form" }) };
   }
 
   const consent = (form.consent ?? "").trim().toLowerCase();
@@ -325,10 +363,10 @@ export async function submitInquiry(
       await deps.draftStore.put(token, { values: baseValues, field, message });
       return {
         status: 303,
-        redirect: redirectFor(origin, { inquiry: "error", field, token }),
+        redirect: redirectFor(redirectBase, { inquiry: "error", field, token }),
       };
     }
-    return { status: 303, redirect: redirectFor(origin, { inquiry: "error", field }) };
+    return { status: 303, redirect: redirectFor(redirectBase, { inquiry: "error", field }) };
   };
 
   if (consent !== "on" && consent !== "yes" && consent !== "true" && consent !== "1") {
@@ -374,7 +412,7 @@ export async function submitInquiry(
   if (!rate.allowed) {
     return {
       status: 303,
-      redirect: redirectFor(origin, {
+      redirect: redirectFor(redirectBase, {
         inquiry: "rate",
         ...(rate.retryAfterSeconds ? { retry: String(rate.retryAfterSeconds) } : {}),
       }),
@@ -394,7 +432,7 @@ export async function submitInquiry(
     message: input.message,
   });
   const reference = id.slice(0, 8).toUpperCase();
-  return { status: 303, redirect: redirectFor(origin, { inquiry: "sent", ref: reference }) };
+  return { status: 303, redirect: redirectFor(redirectBase, { inquiry: "sent", ref: reference }) };
 }
 
 /** Extract the server-rendered form state from tenant query params + draft store. */

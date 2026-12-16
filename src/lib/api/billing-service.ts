@@ -1,4 +1,5 @@
 import { syncPublishedPortfolioToCache } from "../cache/tenant-resolver";
+import { DEFAULT_APP_HOST } from "../routing/host";
 import type { PortfolioRecord, UserRecord } from "../db/schema";
 import { WebhookVerificationError } from "../repos/polar-billing-gateway";
 
@@ -42,7 +43,7 @@ export interface BillingServiceDeps {
 }
 
 function appHostOf(deps: BillingServiceDeps): string {
-  return deps.appHost?.trim().toLowerCase().replace(/\.$/, "") || "monogram.cv";
+  return deps.appHost?.trim().toLowerCase().replace(/\.$/, "") || DEFAULT_APP_HOST;
 }
 
 function gatewayOf(deps: BillingServiceDeps): BillingGateway {

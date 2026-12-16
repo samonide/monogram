@@ -11,12 +11,12 @@ export function FooterBadge({ showBadge, class: cls, className }: FooterBadgePro
   return (
     <footer class={cls ?? className ?? "mt-14 text-center text-sm text-slate-500"}>
       <a
-        href="https://monogram.cv"
+        href="https://monogram-cv.pages.dev"
         target="_blank"
         rel="noopener noreferrer"
         class="hover:underline"
       >
-        Built with monogram.cv
+        Built with monogram-cv.pages.dev
       </a>
     </footer>
   );

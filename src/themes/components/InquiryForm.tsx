@@ -1,5 +1,6 @@
 import type { PortfolioSchemaV1 } from "../../lib/schema/portfolio";
 import type { InquiryFormState } from "../../lib/api/inquiry-service";
+import { DEFAULT_APP_HOST } from "../../lib/routing/host";
 
 export interface InquiryFormProps {
   profile: PortfolioSchemaV1;
@@ -8,6 +9,15 @@ export interface InquiryFormProps {
   portfolioSlug?: string;
   state?: InquiryFormState;
   idPrefix?: string;
+}
+
+function inquiryActionUrl(appHost: string): string {
+  const raw = appHost.trim().replace(/\/+$/, "") || DEFAULT_APP_HOST;
+  const authority = raw.replace(/^https?:\/\//i, "").split("/")[0] || DEFAULT_APP_HOST;
+  const hostname = authority.replace(/:\d+$/, "").toLowerCase();
+  const local =
+    hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "127.0.0.1";
+  return `${local ? "http" : "https"}://${authority}/api/inquiries`;
 }
 
 function retryLabel(seconds?: number): string | null {
@@ -19,7 +29,7 @@ function retryLabel(seconds?: number): string | null {
 
 export function InquiryForm({
   profile,
-  appHost = "monogram.cv",
+  appHost = DEFAULT_APP_HOST,
   portfolioId = "",
   portfolioSlug = "",
   state = { status: "idle" },
@@ -32,8 +42,7 @@ export function InquiryForm({
   const allowPhone = config.allowPhone === true;
   const allowOrganisation = config.allowOrganisation === true;
   const values = state.values ?? {};
-  const actionHost = appHost.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "") || "monogram.cv";
-  const action = `https://${actionHost}/api/inquiries`;
+  const action = inquiryActionUrl(appHost);
   const formError =
     state.status === "error" && (!state.field || state.field === "form")
       ? state.message ?? "Please check the form and try again."

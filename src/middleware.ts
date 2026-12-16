@@ -1,11 +1,15 @@
 import { defineMiddleware } from "astro:middleware";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
-import { resolveTenantByHost, type TenantResolution } from "./lib/cache/tenant-resolver";
+import {
+  resolveTenantByHost,
+  resolveTenantBySlug,
+  type TenantResolution,
+} from "./lib/cache/tenant-resolver";
 import * as schema from "./lib/db/schema";
 import { D1DomainRepo } from "./lib/repos/d1-domain-repo";
 import { D1PortfolioRepo } from "./lib/repos/d1-portfolio-repo";
 import { KvCacheStore } from "./lib/repos/kv-cache-store";
-import { classifyHost } from "./lib/routing/host";
+import { classifyHost, DEFAULT_APP_HOST } from "./lib/routing/host";
 
 /**
  * Host-first middleware (DESIGN.md §3).
@@ -288,7 +292,8 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
     const middlewareContext = context as unknown as MiddlewareContextLike;
     const middlewareNext = next as unknown as MiddlewareNext;
     const runtime = runtimeOf(middlewareContext.locals);
-    const appHost = runtime.env?.APP_HOST ?? "monogram.cv";
+    const appHost =
+      runtime.env?.APP_HOST?.trim().toLowerCase().replace(/\.$/, "") || DEFAULT_APP_HOST;
     // INVARIANT: host classification runs FIRST, before any Clerk code.
     const classification = classifyHost(context.request.headers.get("host"), appHost);
     const requestUrl = new URL(context.request.url);
@@ -309,6 +314,48 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
       }
       if (isInternalTenantTarget(pathname)) {
         return withSecurityHeaders(new Response("Not Found", { status: 404 }), "app", { allowFraming });
+      }
+      // Path-based public portfolios on the single Pages host: GET/HEAD
+      // /p/<slug> (optional trailing slash). Handled before any auth/Clerk.
+      if (pathname === "/p" || pathname.startsWith("/p/")) {
+        if (context.request.method !== "GET" && context.request.method !== "HEAD") {
+          return withSecurityHeaders(new Response("Method Not Allowed", {
+            status: 405,
+            headers: { Allow: "GET, HEAD" },
+          }), "tenant");
+        }
+        const match = pathname.match(/^\/p\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\/?$/);
+        if (!match) {
+          return withSecurityHeaders(new Response("Not Found", { status: 404 }), "tenant");
+        }
+        const slug = match[1];
+        const host = classification.host;
+        const env = runtime.env;
+        let resolution: TenantResolution = { status: "not_found", source: "d1", hostname: host, slug };
+        if (env?.DB && env?.KV) {
+          try {
+            const db = drizzle(env.DB as D1Database) as unknown as DrizzleD1Database<typeof schema>;
+            const waitUntil = runtime.ctx?.waitUntil?.bind(runtime.ctx);
+            const portfolioRepo = new D1PortfolioRepo(db);
+            resolution = await resolveTenantBySlug({
+              slug,
+              cache: new KvCacheStore(env.KV as KVNamespace),
+              portfolioRepo,
+              userRepo: portfolioRepo,
+              domainRepo: new D1DomainRepo(db),
+              appHost,
+              waitUntil,
+            });
+          } catch {
+            resolution = { status: "not_found", source: "d1", hostname: host, slug };
+          }
+        }
+        if (resolution.status === "found") {
+          resolution = { ...resolution, canonicalUrl: `${requestUrl.origin}/p/${slug}` };
+        }
+        middlewareContext.locals.tenant = resolution;
+        const tenantResponse = await next(`/tenant${requestUrl.search}`);
+        return withSecurityHeaders(await stripTenantScriptTags(tenantResponse), "tenant");
       }
       if (isProtectedAppRoute(pathname)) {
         // Fail closed when Clerk is not configured (local dry-run /

@@ -19,7 +19,7 @@ describe("PortfolioSchemaV1 — valid payloads", () => {
       mode: "image",
       initials: "JD",
       accentColor: "#14532D",
-      imageUrl: "https://assets.monogram.cv/users/u1/avatar.webp",
+      imageUrl: "https://monogram-cv.pages.dev/media/users/u1/avatar.webp",
     };
     expect(PortfolioSchemaV1.safeParse(profile).success).toBe(true);
   });
@@ -106,7 +106,7 @@ describe("safeHttpsUrlSchema — unsafe URLs rejected everywhere", () => {
 
   it("accepts ordinary https URLs", () => {
     expect(safeHttpsUrlSchema.safeParse("https://example.com/a?b=1#frag").success).toBe(true);
-    expect(isHttpsUrl("https://assets.monogram.cv/users/u/avatar.webp")).toBe(true);
+    expect(isHttpsUrl("https://monogram-cv.pages.dev/media/users/u/avatar.webp")).toBe(true);
   });
 
   it("rejects unsafe work.url, thumbnailUrl, avatar imageUrl and contact links", () => {
@@ -115,7 +115,7 @@ describe("safeHttpsUrlSchema — unsafe URLs rejected everywhere", () => {
     expect(PortfolioSchemaV1.safeParse(workUrl).success).toBe(false);
 
     const thumb = makeValidProfile();
-    thumb.work.items[0].thumbnailUrl = "http://assets.monogram.cv/x.webp";
+    thumb.work.items[0].thumbnailUrl = "http://monogram-cv.pages.dev/media/x.webp";
     expect(PortfolioSchemaV1.safeParse(thumb).success).toBe(false);
 
     const avatar = makeValidProfile();
@@ -235,43 +235,43 @@ describe("isAllowedAssetUrl — R2 asset origin pinning", () => {
   it("allows valid R2 user asset URLs", () => {
     expect(
       isAllowedAssetUrl(
-        "https://assets.monogram.cv/users/user_123/avatar.webp",
-        "https://assets.monogram.cv",
+        "https://monogram-cv.pages.dev/media/users/user_123/avatar.webp",
+        "https://monogram-cv.pages.dev/media",
         "user_123",
       ),
     ).toBe(true);
     expect(
       isAllowedAssetUrl(
-        "https://assets.monogram.cv/users/user_123/projects/w1.webp",
-        "https://assets.monogram.cv/",
+        "https://monogram-cv.pages.dev/media/users/user_123/projects/w1.webp",
+        "https://monogram-cv.pages.dev/media/",
       ),
     ).toBe(true);
   });
 
   it("rejects external domains, mismatched userIds, userinfo, and non-https", () => {
     expect(
-      isAllowedAssetUrl("https://evil.com/users/user_123/avatar.webp", "https://assets.monogram.cv"),
+      isAllowedAssetUrl("https://evil.com/users/user_123/avatar.webp", "https://monogram-cv.pages.dev/media"),
     ).toBe(false);
     expect(
       isAllowedAssetUrl(
-        "https://assets.monogram.cv/users/other_user/avatar.webp",
-        "https://assets.monogram.cv",
+        "https://monogram-cv.pages.dev/media/users/other_user/avatar.webp",
+        "https://monogram-cv.pages.dev/media",
         "user_123",
       ),
     ).toBe(false);
     expect(
       isAllowedAssetUrl(
-        "https://u:p@assets.monogram.cv/users/user_123/avatar.webp",
-        "https://assets.monogram.cv",
+        "https://u:p@monogram-cv.pages.dev/media/users/user_123/avatar.webp",
+        "https://monogram-cv.pages.dev/media",
       ),
     ).toBe(false);
     expect(
-      isAllowedAssetUrl("http://assets.monogram.cv/users/user_123/avatar.webp", "https://assets.monogram.cv"),
+      isAllowedAssetUrl("http://monogram-cv.pages.dev/media/users/user_123/avatar.webp", "https://monogram-cv.pages.dev/media"),
     ).toBe(false);
   });
 
   it("allows KV /media/users/<userId>/... URLs on the https app host", () => {
-    const assets = "https://assets.monogram.cv";
+    const assets = "https://cdn.example.com/media";
     const appHost = "monogram-cv.pages.dev";
     expect(
       isAllowedAssetUrl(
@@ -340,7 +340,7 @@ describe("isAllowedAssetUrl — R2 asset origin pinning", () => {
     // R2 URLs keep working when the app host is supplied too.
     expect(
       isAllowedAssetUrl(
-        "https://assets.monogram.cv/users/user_123/avatar.webp",
+        "https://monogram-cv.pages.dev/media/users/user_123/avatar.webp",
         assets,
         "user_123",
         appHost,

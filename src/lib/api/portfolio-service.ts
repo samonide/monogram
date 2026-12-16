@@ -17,7 +17,7 @@ import {
   validateSlug,
   type PortfolioSchemaV1 as PortfolioProfile,
 } from "../schema/portfolio";
-import { buildTenantBaseUrl } from "../routing/host";
+import { buildPortfolioUrl, buildTenantBaseUrl, DEFAULT_APP_HOST } from "../routing/host";
 import type {
   DomainRecord,
   PortfolioRecord,
@@ -39,7 +39,7 @@ export interface PortfolioServiceDeps {
   cache: CacheStore;
   appHost?: string;
   /**
-   * R2 CDN base (e.g. `https://assets.monogram.cv`). When supplied,
+   * R2 CDN base (e.g. `https://monogram-cv.pages.dev/media`). When supplied,
    * avatar/thumbnail URLs must live under this origin scoped to the
    * owner's `users/<userId>/` tree. Optional so existing tests/callers
    * without media wiring keep working; production routes always pass it.
@@ -64,7 +64,7 @@ export interface ServiceOutcome<TBody = Record<string, unknown>> {
 }
 
 function appHostOf(deps: PortfolioServiceDeps): string {
-  return deps.appHost?.trim().toLowerCase() || "monogram.cv";
+  return deps.appHost?.trim().toLowerCase().replace(/\.$/, "") || DEFAULT_APP_HOST;
 }
 
 async function resolveEmail(input: AuthenticatedUserInput): Promise<string | null> {
@@ -390,11 +390,18 @@ export async function publishPortfolioForUser(
     portfolio: published,
   });
 
+  const domain = await deps.domainRepo.getByPortfolioId(published.id);
+  const activeCustomDomain =
+    domain && domain.status === "active" && domain.sslStatus === "active" ? domain : null;
+  const liveUrl = activeCustomDomain
+    ? `${buildTenantBaseUrl(activeCustomDomain.hostname)}/`
+    : buildPortfolioUrl(published.slug, appHostOf(deps));
+
   return {
     status: 200,
     body: {
       portfolio: published,
-      liveUrl: buildTenantBaseUrl(`${published.slug}.${appHostOf(deps)}`),
+      liveUrl,
     },
   };
 }

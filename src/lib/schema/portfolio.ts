@@ -404,7 +404,7 @@ export interface SlugValidationResult {
 }
 
 /**
- * Validate a candidate handle for `<slug>.monogram.cv`.
+ * Validate a candidate handle for a portfolio path (`/p/<slug>`).
  * Normalizes surrounding whitespace and case before checking format
  * (`^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$`) and the reserved blocklist.
  */
@@ -567,7 +567,7 @@ function isAllowedKvMediaUrl(url: URL, appHost: string | undefined, userId?: str
 
 /**
  * Verify that an image URL belongs to our R2 CDN (`assetsBaseUrl`, e.g.
- * `https://assets.monogram.cv`), optionally scoped to `users/<userId>/`,
+ * `https://monogram-cv.pages.dev/media`), optionally scoped to `users/<userId>/`,
  * or to the KV media fallback served from the app host at
  * `https://<appHost>/media/users/<userId>/...webp`.
  * Publish-time validation and renderers use this to prevent external

@@ -11,7 +11,7 @@ import type {
   PortfolioRepo,
   UserRepo,
 } from "../repos/types";
-import { isValidExternalDomain } from "../routing/host";
+import { DEFAULT_APP_HOST, isValidExternalDomain } from "../routing/host";
 import {
   ensureAuthenticatedUser,
   type AuthenticatedUserInput,
@@ -44,7 +44,7 @@ export interface DomainServiceDeps {
 }
 
 function appHostOf(deps: DomainServiceDeps): string {
-  return deps.appHost?.trim().toLowerCase().replace(/\.$/, "") || "monogram.cv";
+  return deps.appHost?.trim().toLowerCase().replace(/\.$/, "") || DEFAULT_APP_HOST;
 }
 
 function errorOutcome(status: number, error: string, extra: Record<string, unknown> = {}): ServiceOutcome {

@@ -12,6 +12,8 @@ import {
   verifyDomainForUser,
   type DomainServiceDeps,
 } from "../src/lib/api/domain-service";
+import { POST as checkoutPOST } from "../src/pages/api/billing/checkout";
+import { POST as portalPOST } from "../src/pages/api/billing/portal";
 import {
   handleBillingWebhook,
   openBillingPortalForUser,
@@ -271,7 +273,7 @@ function makeWorld() {
     portfolioRepo,
     domainRepo,
     cache,
-    appHost: "monogram.cv",
+    appHost: "monogram-cv.pages.dev",
     createId,
   };
   const saas: CloudflareSaasClient = {
@@ -302,7 +304,7 @@ function makeWorld() {
     domainRepo,
     cache,
     saas,
-    appHost: "monogram.cv",
+    appHost: "monogram-cv.pages.dev",
     createId,
   };
   const billingDeps: BillingServiceDeps = {
@@ -310,7 +312,7 @@ function makeWorld() {
     portfolioRepo,
     domainRepo,
     cache,
-    appHost: "monogram.cv",
+    appHost: "monogram-cv.pages.dev",
   };
   return { userRepo, portfolioRepo, domainRepo, cache, saas, portfolioDeps, domainDeps, billingDeps };
 }
@@ -365,7 +367,7 @@ async function seedProPublished(world: ReturnType<typeof makeWorld>) {
     cache: world.cache,
     domainRepo: world.domainRepo,
     userRepo: world.userRepo,
-    appHost: "monogram.cv",
+    appHost: "monogram-cv.pages.dev",
     portfolio,
   });
   return portfolio;
@@ -401,7 +403,7 @@ describe("PolarBillingGateway checkout + portal", () => {
     const url = await gateway.createCheckoutUrl({
       userId: "user_jane",
       email: "jane@example.com",
-      returnUrl: "https://monogram.cv/dashboard?billing=success",
+      returnUrl: "https://monogram-cv.pages.dev/dashboard?billing=success",
     });
 
     expect(url).toBe("https://checkout.polar.sh/chk_1");
@@ -416,7 +418,7 @@ describe("PolarBillingGateway checkout + portal", () => {
       external_customer_id: "user_jane",
       customer_email: "jane@example.com",
       metadata: { user_id: "user_jane" },
-      success_url: "https://monogram.cv/dashboard?billing=success",
+      success_url: "https://monogram-cv.pages.dev/dashboard?billing=success",
     });
   });
 
@@ -430,7 +432,7 @@ describe("PolarBillingGateway checkout + portal", () => {
 
     const url = await gateway.createPortalUrl({
       externalCustomerId: "cus_123",
-      returnUrl: "https://monogram.cv/dashboard",
+      returnUrl: "https://monogram-cv.pages.dev/dashboard",
     });
 
     expect(url).toBe("https://polar.sh/portal/session_1");
@@ -438,7 +440,7 @@ describe("PolarBillingGateway checkout + portal", () => {
     expect(calls[0].init?.method).toBe("POST");
     expect(JSON.parse(String(calls[0].init?.body))).toEqual({
       customer_id: "cus_123",
-      return_url: "https://monogram.cv/dashboard",
+      return_url: "https://monogram-cv.pages.dev/dashboard",
     });
   });
 
@@ -457,7 +459,7 @@ describe("PolarBillingGateway checkout + portal", () => {
 
     const url = await gateway.createPortalUrl({
       externalCustomerId: "cus_9",
-      returnUrl: "https://monogram.cv/dashboard",
+      returnUrl: "https://monogram-cv.pages.dev/dashboard",
     });
 
     expect(url).toBe("https://polar.sh/portal/fallback");
@@ -517,7 +519,7 @@ async function signedWebhookRequest(options: SignedWebhookOptions): Promise<Requ
   const signature =
     options.signatureHeader ??
     `v1,${await hmacBase64(options.keyBytes, `${id}.${timestamp}.${options.body}`)}`;
-  return new Request("https://monogram.cv/api/webhooks/billing", {
+  return new Request("https://monogram-cv.pages.dev/api/webhooks/billing", {
     method: "POST",
     headers: {
       "webhook-id": id,
@@ -639,7 +641,7 @@ describe("PolarBillingGateway.parseWebhook — Standard Webhooks verification", 
 
   it("rejects missing/invalid headers", async () => {
     const gateway = whsecGateway(keyBytes);
-    const noHeaders = new Request("https://monogram.cv/api/webhooks/billing", {
+    const noHeaders = new Request("https://monogram-cv.pages.dev/api/webhooks/billing", {
       method: "POST",
       body: subscriptionBody("subscription.active"),
     });
@@ -654,7 +656,7 @@ describe("PolarBillingGateway.parseWebhook — Standard Webhooks verification", 
     // NaN header stringifies to "NaN" via String(timestamp) in the helper's
     // caller path is avoided above; instead assert garbage timestamps reject:
     void badTimestamp;
-    const garbage = new Request("https://monogram.cv/api/webhooks/billing", {
+    const garbage = new Request("https://monogram-cv.pages.dev/api/webhooks/billing", {
       method: "POST",
       headers: {
         "webhook-id": "msg_1",
@@ -772,10 +774,10 @@ describe("syncUserEntitlements", () => {
       cache: world.cache,
       domainRepo: world.domainRepo,
       userRepo: world.userRepo,
-      appHost: "monogram.cv",
+      appHost: "monogram-cv.pages.dev",
       portfolio: published,
     });
-    const before = (await world.cache.get("jane-doe.monogram.cv")) as PublishedSitePayload;
+    const before = (await world.cache.get("jane-doe.monogram-cv.pages.dev")) as PublishedSitePayload;
     expect(before.plan).toBe("free");
     expect(before.showBadge).toBe(true);
 
@@ -786,7 +788,7 @@ describe("syncUserEntitlements", () => {
     expect(updated?.externalCustomerId).toBe("cus_123");
     expect(updated?.currentPeriodEnd).toEqual(new Date(1893456000 * 1000));
 
-    for (const host of ["jane-doe.monogram.cv", "drjane.com"]) {
+    for (const host of ["jane-doe.monogram-cv.pages.dev", "drjane.com"]) {
       const entry = (await world.cache.get(host)) as PublishedSitePayload;
       expect(entry.status, host).toBe("published");
       expect(entry.plan, host).toBe("pro");
@@ -825,7 +827,7 @@ describe("syncUserEntitlements", () => {
     expect(stored?.draftJson.work.items).toHaveLength(6);
 
     // KV subdomain payload is the clamped Free payload.
-    const subdomain = (await world.cache.get("jane-doe.monogram.cv")) as PublishedSitePayload;
+    const subdomain = (await world.cache.get("jane-doe.monogram-cv.pages.dev")) as PublishedSitePayload;
     expect(subdomain.status).toBe("published");
     expect(subdomain.plan).toBe("free");
     expect(subdomain.showBadge).toBe(true);
@@ -858,7 +860,7 @@ describe("billing service entry points", () => {
     const deps = { ...world.billingDeps, gateway };
 
     const outcome = await startBillingCheckoutForUser(deps, AUTH, {
-      returnUrl: "https://monogram.cv/dashboard?billing=success",
+      returnUrl: "https://monogram-cv.pages.dev/dashboard?billing=success",
     });
 
     expect(outcome.status).toBe(200);
@@ -878,7 +880,7 @@ describe("billing service entry points", () => {
     } satisfies BillingGateway };
 
     const outcome = await openBillingPortalForUser(deps, AUTH, {
-      returnUrl: "https://monogram.cv/dashboard",
+      returnUrl: "https://monogram-cv.pages.dev/dashboard",
     });
 
     expect(outcome.status).toBe(400);
@@ -905,21 +907,21 @@ describe("billing service entry points", () => {
     } satisfies BillingGateway };
 
     const outcome = await openBillingPortalForUser(deps, AUTH, {
-      returnUrl: "https://monogram.cv/dashboard",
+      returnUrl: "https://monogram-cv.pages.dev/dashboard",
     });
 
     expect(outcome.status).toBe(200);
     expect(outcome.body.url).toBe("https://portal.example/cus_123");
     expect(createPortalUrl).toHaveBeenCalledWith({
       externalCustomerId: "cus_123",
-      returnUrl: "https://monogram.cv/dashboard",
+      returnUrl: "https://monogram-cv.pages.dev/dashboard",
     });
   });
 
   it("handleBillingWebhook: null parse -> 200 ignored; verification error -> 401; unknown user -> 200 ignored/user_not_found; known user -> 200 synced", async () => {
     const world = makeWorld();
     await world.userRepo.upsertUser({ id: AUTH.userId, email: AUTH.email });
-    const request = () => new Request("https://monogram.cv/api/webhooks/billing", { method: "POST", body: "{}" });
+    const request = () => new Request("https://monogram-cv.pages.dev/api/webhooks/billing", { method: "POST", body: "{}" });
 
     const nullGateway: BillingGateway = {
       createCheckoutUrl: vi.fn(async () => ""),
@@ -1010,7 +1012,7 @@ describe("billing lifecycle (claim -> publish -> upgrade -> domain -> downgrade 
     expect(claimed.status).toBe(201);
     const publishedFree = await publishPortfolioForUser(world.portfolioDeps, AUTH);
     expect(publishedFree.status).toBe(200);
-    expect((await world.cache.get("jane-doe.monogram.cv"))?.status).toBe("published");
+    expect((await world.cache.get("jane-doe.monogram-cv.pages.dev"))?.status).toBe("published");
 
     // 2. Pro upgrade via webhook entitlement sync.
     await syncUserEntitlements(world.billingDeps, proUpdate());
@@ -1043,7 +1045,7 @@ describe("billing lifecycle (claim -> publish -> upgrade -> domain -> downgrade 
     expect(await world.cache.get("drjane.com")).toBeNull();
     expect(await world.domainRepo.getActiveByHostname("drjane.com")).toBeNull();
 
-    const clampedSub = (await world.cache.get("jane-doe.monogram.cv")) as PublishedSitePayload;
+    const clampedSub = (await world.cache.get("jane-doe.monogram-cv.pages.dev")) as PublishedSitePayload;
     expect(clampedSub.plan).toBe("free");
     expect(clampedSub.showBadge).toBe(true);
     expect(clampedSub.profile.theme.id).toBe("precision-index");
@@ -1079,5 +1081,49 @@ describe("billing lifecycle (claim -> publish -> upgrade -> domain -> downgrade 
     expect(restored.profile.theme.id).toBe("editorial-profile");
     expect(restored.profile.work.items).toHaveLength(6);
     expect(restored.showBadge).toBe(false);
+  });
+});
+
+describe("billing API routes — graceful disable", () => {
+  function routeContext(path: string) {
+    const env = {
+      DB: {} as D1Database,
+      KV: {} as KVNamespace,
+      APP_HOST: "monogram-cv.pages.dev",
+      BILLING_PROVIDER: "stub",
+      // Credentials are present but provider=stub must still disable paid APIs.
+      POLAR_ACCESS_TOKEN: "polar_token",
+      POLAR_PRO_PRODUCT_ID: "prod_123",
+      POLAR_WEBHOOK_SECRET: "whsec_test",
+    };
+    return {
+      request: new Request(`https://monogram-cv.pages.dev${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      }),
+      locals: {
+        auth: () => ({ userId: "user_jane" }),
+        runtime: { env },
+      },
+    } as unknown as Parameters<typeof checkoutPOST>[0];
+  }
+
+  it("checkout returns 503 BILLING_COMING_SOON when the billing provider is stub", async () => {
+    const res = await checkoutPOST(routeContext("/api/billing/checkout"));
+    expect(res.status).toBe(503);
+    await expect(res.json()).resolves.toEqual({
+      error: "Paid plans are coming soon.",
+      code: "BILLING_COMING_SOON",
+    });
+  });
+
+  it("portal returns 503 BILLING_COMING_SOON when the billing provider is stub", async () => {
+    const res = await portalPOST(routeContext("/api/billing/portal"));
+    expect(res.status).toBe(503);
+    await expect(res.json()).resolves.toEqual({
+      error: "Paid plans are coming soon.",
+      code: "BILLING_COMING_SOON",
+    });
   });
 });

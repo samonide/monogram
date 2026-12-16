@@ -242,7 +242,7 @@ function makeDeps() {
     portfolioRepo,
     domainRepo,
     cache,
-    appHost: "monogram.cv",
+    appHost: "monogram-cv.pages.dev",
     createId: () => `pf_${++seq}`,
   };
   return { deps, userRepo, portfolioRepo, domainRepo, cache };
@@ -438,7 +438,7 @@ describe("createPortfolioForUser", () => {
     expect(outcome.status).toBe(201);
     const portfolio = outcome.body.portfolio as PortfolioRecord;
     expect(portfolio.isPublished).toBe(true);
-    const entry = await cache.get("jane-doe.monogram.cv");
+    const entry = await cache.get("jane-doe.monogram-cv.pages.dev");
     expect(entry?.status).toBe("published");
   });
 });
@@ -481,7 +481,7 @@ describe("getPortfolioForUser", () => {
 
   it("rejects gallery URLs outside the assets allowlist", async () => {
     const { deps, userRepo } = makeDeps();
-    deps.assetsBaseUrl = "https://assets.monogram.cv";
+    deps.assetsBaseUrl = "https://monogram-cv.pages.dev/media";
     const auth = { userId: "user_jane", email: "jane@example.com" };
     const base = makeValidProfile();
     const external = makeValidProfile({
@@ -505,7 +505,7 @@ describe("getPortfolioForUser", () => {
         items: [
           {
             ...base.work.items[0],
-            gallery: [{ url: "https://assets.monogram.cv/users/user_jane/projects/g1.webp" }],
+            gallery: [{ url: "https://monogram-cv.pages.dev/media/users/user_jane/projects/g1.webp" }],
           },
         ],
       },
@@ -518,7 +518,7 @@ describe("getPortfolioForUser", () => {
   it("accepts KV app-host /media/users/<userId>/ URLs for avatar, thumbnail, and gallery on create, update, and publish", async () => {
     const { deps } = makeDeps();
     deps.appHost = "monogram-cv.pages.dev";
-    deps.assetsBaseUrl = "https://assets.monogram.cv";
+    deps.assetsBaseUrl = "https://monogram-cv.pages.dev/media";
     const auth = { userId: "user_jane", email: "jane@example.com" };
     const origin = "https://monogram-cv.pages.dev";
     const base = makeValidProfile();
@@ -580,7 +580,7 @@ describe("getPortfolioForUser", () => {
   it("still rejects external origins, other users, traversal, and http KV media URLs", async () => {
     const { deps } = makeDeps();
     deps.appHost = "monogram-cv.pages.dev";
-    deps.assetsBaseUrl = "https://assets.monogram.cv";
+    deps.assetsBaseUrl = "https://monogram-cv.pages.dev/media";
     const auth = { userId: "user_jane", email: "jane@example.com" };
     const base = makeValidProfile();
     const withGallery = (url: string) =>
@@ -625,7 +625,7 @@ describe("getPortfolioForUser", () => {
           mode: "image",
           initials: "JD",
           accentColor: "#0F172A",
-          imageUrl: "https://assets.monogram.cv/users/user_jane/avatar.webp",
+          imageUrl: "https://monogram-cv.pages.dev/media/users/user_jane/avatar.webp",
         },
       },
       work: {
@@ -633,9 +633,9 @@ describe("getPortfolioForUser", () => {
         items: [
           {
             ...base.work.items[0],
-            thumbnailUrl: "https://assets.monogram.cv/users/user_jane/projects/w1.webp",
+            thumbnailUrl: "https://monogram-cv.pages.dev/media/users/user_jane/projects/w1.webp",
             gallery: [
-              { url: "https://assets.monogram.cv/users/user_jane/projects/w1/g1.webp" },
+              { url: "https://monogram-cv.pages.dev/media/users/user_jane/projects/w1/g1.webp" },
             ],
           },
         ],
@@ -725,7 +725,7 @@ describe("updatePortfolioForUser", () => {
 
   it("on slug rename while published: purges old KV key and syncs new slug + active custom domain", async () => {
     const { deps, cache, auth } = await seedPublished();
-    expect(await cache.get("jane-doe.monogram.cv")).toMatchObject({ status: "published" });
+    expect(await cache.get("jane-doe.monogram-cv.pages.dev")).toMatchObject({ status: "published" });
     expect(await cache.get("drjane.com")).toMatchObject({ status: "published" });
 
     const outcome = await updatePortfolioForUser(deps, auth, { slug: "jane-md" });
@@ -734,10 +734,10 @@ describe("updatePortfolioForUser", () => {
     expect(updated.slug).toBe("jane-md");
     expect(updated.isPublished).toBe(true);
 
-    expect(cache.deleted).toContain("jane-doe.monogram.cv");
-    expect(await cache.get("jane-doe.monogram.cv")).toBeNull();
+    expect(cache.deleted).toContain("jane-doe.monogram-cv.pages.dev");
+    expect(await cache.get("jane-doe.monogram-cv.pages.dev")).toBeNull();
 
-    const newEntry = await cache.get("jane-md.monogram.cv");
+    const newEntry = await cache.get("jane-md.monogram-cv.pages.dev");
     expect(newEntry?.status).toBe("published");
     if (newEntry?.status === "published") expect(newEntry.slug).toBe("jane-md");
 
@@ -767,12 +767,26 @@ describe("publish / unpublish", () => {
     // seedPublished already published once; publish again to assert the outcome shape.
     const outcome = await publishPortfolioForUser(deps, auth);
     expect(outcome.status).toBe(200);
-    expect(outcome.body.liveUrl).toBe("https://jane-doe.monogram.cv");
+    expect(outcome.body.liveUrl).toBe("https://drjane.com/");
     const portfolio = outcome.body.portfolio as PortfolioRecord;
     expect(portfolio.isPublished).toBe(true);
     expect(portfolio.publishedJson).not.toBeNull();
-    expect((await cache.get("jane-doe.monogram.cv"))?.status).toBe("published");
+    expect((await cache.get("jane-doe.monogram-cv.pages.dev"))?.status).toBe("published");
     expect((await cache.get("drjane.com"))?.status).toBe("published");
+  });
+
+  it("publish returns the path-based Pages URL when there is no active custom domain", async () => {
+    const { deps } = makeDeps();
+    const auth = { userId: "user_jane", email: "jane@example.com" };
+    const created = await createPortfolioForUser(deps, auth, {
+      slug: "jane-doe",
+      draftJson: makeValidProfile(),
+    });
+    expect(created.status).toBe(201);
+
+    const outcome = await publishPortfolioForUser(deps, auth);
+    expect(outcome.status).toBe(200);
+    expect(outcome.body.liveUrl).toBe("https://monogram-cv.pages.dev/p/jane-doe");
   });
 
   it("publish 403s when the stored draft violates plan entitlements", async () => {
@@ -810,9 +824,9 @@ describe("publish / unpublish", () => {
     const portfolio = outcome.body.portfolio as PortfolioRecord;
     expect(portfolio.isPublished).toBe(false);
     expect((await portfolioRepo.getByUserId("user_jane"))?.isPublished).toBe(false);
-    expect(cache.deleted).toContain("jane-doe.monogram.cv");
+    expect(cache.deleted).toContain("jane-doe.monogram-cv.pages.dev");
     expect(cache.deleted).toContain("drjane.com");
-    expect(await cache.get("jane-doe.monogram.cv")).toBeNull();
+    expect(await cache.get("jane-doe.monogram-cv.pages.dev")).toBeNull();
     expect(await cache.get("drjane.com")).toBeNull();
   });
 });
