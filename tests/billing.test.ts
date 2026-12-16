@@ -319,7 +319,7 @@ const AUTH = { userId: "user_jane", email: "jane@example.com" };
 
 function proProfile() {
   const profile = makeValidProfile({
-    theme: { id: "editorial-serif", accentColor: "#0F172A", hideFooterBadge: true },
+    theme: { id: "editorial-profile", accentColor: "#0F172A", hideFooterBadge: true },
     work: { enabled: true, items: makeWorkItems(6) },
   });
   return profile;
@@ -817,11 +817,11 @@ describe("syncUserEntitlements", () => {
 
     // Published profile clamped + persisted; draft untouched.
     const stored = await world.portfolioRepo.getByUserId(AUTH.userId);
-    expect(stored?.publishedJson?.theme.id).toBe("clean-swiss");
+    expect(stored?.publishedJson?.theme.id).toBe("precision-index");
     expect(stored?.publishedJson?.theme.hideFooterBadge).toBe(false);
     expect(stored?.publishedJson?.work.items).toHaveLength(4);
     expect(stored?.draftJson).toEqual(draftBefore);
-    expect(stored?.draftJson.theme.id).toBe("editorial-serif");
+    expect(stored?.draftJson.theme.id).toBe("editorial-profile");
     expect(stored?.draftJson.work.items).toHaveLength(6);
 
     // KV subdomain payload is the clamped Free payload.
@@ -829,7 +829,7 @@ describe("syncUserEntitlements", () => {
     expect(subdomain.status).toBe("published");
     expect(subdomain.plan).toBe("free");
     expect(subdomain.showBadge).toBe(true);
-    expect(subdomain.profile.theme.id).toBe("clean-swiss");
+    expect(subdomain.profile.theme.id).toBe("precision-index");
     expect(subdomain.profile.theme.hideFooterBadge).toBe(false);
     expect(subdomain.profile.work.items).toHaveLength(4);
   });
@@ -1046,12 +1046,12 @@ describe("billing lifecycle (claim -> publish -> upgrade -> domain -> downgrade 
     const clampedSub = (await world.cache.get("jane-doe.monogram.cv")) as PublishedSitePayload;
     expect(clampedSub.plan).toBe("free");
     expect(clampedSub.showBadge).toBe(true);
-    expect(clampedSub.profile.theme.id).toBe("clean-swiss");
+    expect(clampedSub.profile.theme.id).toBe("precision-index");
     expect(clampedSub.profile.work.items).toHaveLength(4);
 
     // Draft still holds the full Pro profile.
     const afterDowngrade = await world.portfolioRepo.getByUserId(AUTH.userId);
-    expect(afterDowngrade?.draftJson.theme.id).toBe("editorial-serif");
+    expect(afterDowngrade?.draftJson.theme.id).toBe("editorial-profile");
     expect(afterDowngrade?.draftJson.work.items).toHaveLength(6);
     expect(afterDowngrade?.draftJson.theme.hideFooterBadge).toBe(true);
 
@@ -1076,7 +1076,7 @@ describe("billing lifecycle (claim -> publish -> upgrade -> domain -> downgrade 
     // 7. Re-publishing the intact Pro draft restores Pro presentation everywhere.
     expect((await publishPortfolioForUser(world.portfolioDeps, AUTH)).status).toBe(200);
     const restored = (await world.cache.get("drjane.com")) as PublishedSitePayload;
-    expect(restored.profile.theme.id).toBe("editorial-serif");
+    expect(restored.profile.theme.id).toBe("editorial-profile");
     expect(restored.profile.work.items).toHaveLength(6);
     expect(restored.showBadge).toBe(false);
   });

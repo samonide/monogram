@@ -100,6 +100,18 @@ export function isProtectedAppRoute(pathname: string): boolean {
   );
 }
 
+/**
+ * Owner inbox routes under /api/inquiries. The POST collection endpoint is
+ * public (tenant forms post cross-origin), while GET/PATCH/DELETE need Clerk
+ * session context populated into locals.auth. They are therefore not in
+ * PROTECTED_PREFIXES (which would 401 the public POST); middleware runs Clerk
+ * for non-POST requests on this prefix and the route handlers enforce 401.
+ */
+export function isOwnerInquiryRoute(pathname: string): boolean {
+  const path = normalizePathname(pathname);
+  return path === "/api/inquiries" || path.startsWith("/api/inquiries/");
+}
+
 export type ProtectedAccessDecision =
   | { kind: "allow" }
   | { kind: "redirect"; location: string }
@@ -279,8 +291,8 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
     const appHost = runtime.env?.APP_HOST ?? "monogram.cv";
     // INVARIANT: host classification runs FIRST, before any Clerk code.
     const classification = classifyHost(context.request.headers.get("host"), appHost);
-    const { pathname: rawPathname } = new URL(context.request.url);
-    const pathname = normalizePathname(rawPathname);
+    const requestUrl = new URL(context.request.url);
+    const pathname = normalizePathname(requestUrl.pathname);
     const allowFraming =
       classification.host === "localhost" ||
       classification.host === "127.0.0.1" ||
@@ -322,6 +334,22 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
             "app",
             { allowFraming },
           );
+        }
+      }
+      if (isOwnerInquiryRoute(pathname) && context.request.method !== "POST") {
+        if (!isClerkConfigured(runtime)) {
+          return withSecurityHeaders(await next(), "app", { allowFraming });
+        }
+        try {
+          return withSecurityHeaders(
+            await runClerkMiddleware(middlewareContext, middlewareNext, ({ next: innerNext }) =>
+              innerNext(),
+            ),
+            "app",
+            { allowFraming },
+          );
+        } catch {
+          return withSecurityHeaders(await next(), "app", { allowFraming });
         }
       }
       return withSecurityHeaders(await next(), "app", { allowFraming });
@@ -381,7 +409,9 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
     // context (locals preserved) without re-running middleware, which
     // would 404 on the non-root "/tenant" pathname. (context.rewrite()
     // re-enters middleware and hits exactly that rule.)
-    const tenantResponse = await next("/tenant");
+    // Preserve the full query string so tenant query params (inquiry=sent,
+    // inquiry=error&token, inquiry=rate, UTM params) reach _tenant.astro.
+    const tenantResponse = await next(`/tenant${requestUrl.search}`);
     return withSecurityHeaders(await stripTenantScriptTags(tenantResponse), "tenant");
   });
 }

@@ -180,14 +180,14 @@ describe("enforcePlanEntitlements — Free vs Pro", () => {
     expect(result.profile).toEqual(profile);
   });
 
-  it("Free rejects Pro themes and normalizes to clean-swiss", () => {
-    for (const themeId of ["editorial-serif", "warm-minimal"] as const) {
+  it("Free rejects Pro themes and normalizes to precision-index", () => {
+    for (const themeId of ["editorial-profile", "gallery-room"] as const) {
       const profile = makeValidProfile();
       profile.theme.id = themeId;
       const result = enforcePlanEntitlements(profile, "free");
       expect(result.ok).toBe(false);
       expect(result.errors[0]).toMatch(/requires Pro/);
-      expect(result.profile.theme.id).toBe("clean-swiss");
+      expect(result.profile.theme.id).toBe("precision-index");
       // Input untouched.
       expect(profile.theme.id).toBe(themeId);
     }
@@ -213,7 +213,7 @@ describe("enforcePlanEntitlements — Free vs Pro", () => {
 
   it("Pro allows all themes, 8 work items and hidden badge", () => {
     const profile = makeValidProfile();
-    profile.theme = { id: "editorial-serif", accentColor: "#0F172A", hideFooterBadge: true };
+    profile.theme = { id: "editorial-profile", accentColor: "#0F172A", hideFooterBadge: true };
     profile.work.items = makeWorkItems(8);
     const result = enforcePlanEntitlements(profile, "pro");
     expect(result.ok).toBe(true);
@@ -224,7 +224,7 @@ describe("enforcePlanEntitlements — Free vs Pro", () => {
 
   it("normalized Free profile still passes PortfolioSchemaV1", () => {
     const profile = makeValidProfile();
-    profile.theme = { id: "warm-minimal", accentColor: "#9A3412", hideFooterBadge: true };
+    profile.theme = { id: "gallery-room", accentColor: "#9A3412", hideFooterBadge: true };
     profile.work.items = makeWorkItems(8);
     const { profile: normalized } = enforcePlanEntitlements(profile, "free");
     expect(PortfolioSchemaV1.safeParse(normalized).success).toBe(true);
@@ -268,5 +268,83 @@ describe("isAllowedAssetUrl — R2 asset origin pinning", () => {
     expect(
       isAllowedAssetUrl("http://assets.monogram.cv/users/user_123/avatar.webp", "https://assets.monogram.cv"),
     ).toBe(false);
+  });
+
+  it("allows KV /media/users/<userId>/... URLs on the https app host", () => {
+    const assets = "https://assets.monogram.cv";
+    const appHost = "monogram-cv.pages.dev";
+    expect(
+      isAllowedAssetUrl(
+        "https://monogram-cv.pages.dev/media/users/user_123/avatar.webp?v=1",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedAssetUrl(
+        "https://monogram-cv.pages.dev/media/users/user_123/projects/w1/g1.webp",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedAssetUrl(
+        "https://monogram-cv.pages.dev/media/users/other_user/avatar.webp",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedAssetUrl(
+        "https://evil.example/media/users/user_123/avatar.webp",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedAssetUrl(
+        "https://monogram-cv.pages.dev/media/users/user_123/../other_user/avatar.webp",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedAssetUrl(
+        "https://monogram-cv.pages.dev/media/users/user_123/%2e%2e/other_user/avatar.webp",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedAssetUrl(
+        "http://monogram-cv.pages.dev/media/users/user_123/avatar.webp",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedAssetUrl(
+        "https://monogram-cv.pages.dev/media/users/user_123/avatar.webp",
+        assets,
+        "user_123",
+        "other-app.pages.dev",
+      ),
+    ).toBe(false);
+    // R2 URLs keep working when the app host is supplied too.
+    expect(
+      isAllowedAssetUrl(
+        "https://assets.monogram.cv/users/user_123/avatar.webp",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(true);
   });
 });

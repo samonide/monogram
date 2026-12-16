@@ -5,6 +5,7 @@ import {
   type CloudflareSaasClient,
 } from "../cloudflare/saas";
 import { D1DomainRepo } from "../repos/d1-domain-repo";
+import { D1InquiryRepo } from "../repos/d1-inquiry-repo";
 import { D1PortfolioRepo } from "../repos/d1-portfolio-repo";
 import { KvCacheStore } from "../repos/kv-cache-store";
 import { PolarBillingGateway } from "../repos/polar-billing-gateway";
@@ -16,6 +17,8 @@ import {
 } from "../repos/r2-media-store";
 import type { BillingServiceDeps } from "./billing-service";
 import type { DomainServiceDeps } from "./domain-service";
+import type { InquiryServiceDeps } from "./inquiry-service";
+import { KvInquiryDraftStore, KvInquiryRateLimiter, MemoryInquiryRateLimiter } from "./kv-inquiry-store";
 import type { MediaServiceDeps, R2PresignConfig } from "./media-service";
 import type { PortfolioServiceDeps, AuthenticatedUserInput } from "./portfolio-service";
 
@@ -298,4 +301,69 @@ export async function readOptionalJsonBody(
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// ---------------------------------------------------------------------------
+// Inquiry plumbing (public tenant form → app-host POST /api/inquiries)
+// ---------------------------------------------------------------------------
+
+interface KvLike {
+  get(key: string, type?: "text" | "json"): Promise<unknown>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+}
+
+function domainHostsFromRepo(domainRepo: D1DomainRepo) {
+  return async (portfolioId: string): Promise<string[]> => {
+    try {
+      const domain = await domainRepo.getByPortfolioId(portfolioId);
+      if (domain && domain.status === "active" && domain.sslStatus === "active") {
+        return [domain.hostname];
+      }
+    } catch {
+      // Domain lookup is best-effort; the app host is always allowed.
+    }
+    return [];
+  };
+}
+
+export function buildInquiryServiceDeps(locals: App.Locals): InquiryServiceDeps | null {
+  const env = runtimeEnv(locals);
+  if (!env.DB) return null;
+  try {
+    const db = drizzle(env.DB as D1Database) as unknown as DrizzleD1Database<typeof schema>;
+    const portfolioRepo = new D1PortfolioRepo(db);
+    const inquiryRepo = new D1InquiryRepo(db);
+    const domainRepo = new D1DomainRepo(db);
+    const kv = env.KV as unknown as KvLike | undefined;
+    const appHost = getAppHost(env);
+    return {
+      portfolioRepo,
+      inquiryRepo,
+      rateLimiter: kv ? new KvInquiryRateLimiter(kv) : new MemoryInquiryRateLimiter(),
+      draftStore: kv ? new KvInquiryDraftStore(kv) : undefined,
+      appHost,
+      isLocalHost: appHost === "localhost" || appHost === "127.0.0.1",
+      domainHostsForPortfolio: domainHostsFromRepo(domainRepo),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Authenticated owner inbox for Dashboard → Inquiries. */
+export function buildOwnedInquiryService(
+  locals: App.Locals,
+): { portfolioRepo: D1PortfolioRepo; inquiryRepo: D1InquiryRepo; appHost: string } | null {
+  const env = runtimeEnv(locals);
+  if (!env.DB) return null;
+  try {
+    const db = drizzle(env.DB as D1Database) as unknown as DrizzleD1Database<typeof schema>;
+    return {
+      portfolioRepo: new D1PortfolioRepo(db),
+      inquiryRepo: new D1InquiryRepo(db),
+      appHost: getAppHost(env),
+    };
+  } catch {
+    return null;
+  }
 }

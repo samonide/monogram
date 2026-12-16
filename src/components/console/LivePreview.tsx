@@ -37,7 +37,7 @@ export function LivePreview({ profile, plan, onChange, onUpgrade }: LivePreviewP
   const selectTheme = (themeId: PortfolioProfile["theme"]["id"], tier: Plan) => {
     if (plan === "free" && tier === "pro") {
       const name = THEME_REGISTRY[themeId].name;
-      setUpgradeNotice(`${name} is a Pro theme. Upgrade to use it — Free includes Clean Swiss and Compact Showcase.`);
+      setUpgradeNotice(`${name} is a Pro theme. Upgrade to use it — Free includes Precision Index and Field Notes.`);
       return;
     }
     setUpgradeNotice(null);
@@ -77,7 +77,7 @@ export function LivePreview({ profile, plan, onChange, onUpgrade }: LivePreviewP
                 type="button"
                 aria-pressed={selected}
                 onClick={() => selectTheme(theme.id, theme.tier)}
-                class={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold ${
+                class={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
                   selected ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                 }`}
               >
@@ -104,7 +104,7 @@ export function LivePreview({ profile, plan, onChange, onUpgrade }: LivePreviewP
                 type="button"
                 aria-pressed={viewport === mode}
                 onClick={() => setViewport(mode)}
-                class={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${
+                class={`min-h-[40px] rounded-full px-3.5 py-1.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
                   viewport === mode ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"
                 }`}
               >
@@ -115,8 +115,8 @@ export function LivePreview({ profile, plan, onChange, onUpgrade }: LivePreviewP
           <label class="inline-flex items-center gap-2 text-sm text-slate-700">
             <input
               type="checkbox"
+              class="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
               checked={profile.theme.hideFooterBadge}
-              disabled={plan !== "pro"}
               aria-label="Hide footer badge"
               onChange={(e) => toggleBadge((e.target as HTMLInputElement).checked)}
             />
@@ -135,13 +135,10 @@ export function LivePreview({ profile, plan, onChange, onUpgrade }: LivePreviewP
               <button
                 type="button"
                 onClick={handleUpgrade}
-                class="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+                class="min-h-[44px] rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
               >
                 Upgrade to Pro
               </button>
-              <a href="/#pricing" class="font-semibold underline">
-                See Pro pricing →
-              </a>
             </span>
           </div>
         )}

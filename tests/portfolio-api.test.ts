@@ -376,7 +376,7 @@ describe("createPortfolioForUser", () => {
   it("returns 403 PLAN_UPGRADE_REQUIRED for a Free user with a Pro theme", async () => {
     const { deps, portfolioRepo } = makeDeps();
     const proProfile = makeValidProfile({
-      theme: { id: "editorial-serif", accentColor: "#0F172A", hideFooterBadge: false },
+      theme: { id: "editorial-profile", accentColor: "#0F172A", hideFooterBadge: false },
     });
     const outcome = await createPortfolioForUser(
       deps,
@@ -392,7 +392,7 @@ describe("createPortfolioForUser", () => {
   it("with normalizeForPlan:true persists the normalized profile + notice", async () => {
     const { deps, portfolioRepo } = makeDeps();
     const proProfile = makeValidProfile({
-      theme: { id: "warm-minimal", accentColor: "#0F172A", hideFooterBadge: true },
+      theme: { id: "gallery-room", accentColor: "#0F172A", hideFooterBadge: true },
       work: { enabled: true, items: makeWorkItems(6) },
     });
     const outcome = await createPortfolioForUser(
@@ -404,7 +404,7 @@ describe("createPortfolioForUser", () => {
     const notices = outcome.body.normalizedNotice as string[];
     expect(notices.length).toBeGreaterThanOrEqual(2);
     const stored = await portfolioRepo.getByUserId("user_free");
-    expect(stored?.draftJson.theme.id).toBe("clean-swiss");
+    expect(stored?.draftJson.theme.id).toBe("precision-index");
     expect(stored?.draftJson.theme.hideFooterBadge).toBe(false);
     expect(stored?.draftJson.work.items).toHaveLength(4);
   });
@@ -413,7 +413,7 @@ describe("createPortfolioForUser", () => {
     const { deps, userRepo } = makeDeps();
     await userRepo.upsertUser({ id: "user_pro", email: "pro@example.com", plan: "pro" });
     const proProfile = makeValidProfile({
-      theme: { id: "editorial-serif", accentColor: "#172554", hideFooterBadge: true },
+      theme: { id: "editorial-profile", accentColor: "#172554", hideFooterBadge: true },
       work: { enabled: true, items: makeWorkItems(6) },
     });
     const outcome = await createPortfolioForUser(
@@ -424,7 +424,7 @@ describe("createPortfolioForUser", () => {
     expect(outcome.status).toBe(201);
     expect(outcome.body.normalizedNotice).toBeUndefined();
     const portfolio = outcome.body.portfolio as PortfolioRecord;
-    expect(portfolio.draftJson.theme.id).toBe("editorial-serif");
+    expect(portfolio.draftJson.theme.id).toBe("editorial-profile");
     expect(portfolio.draftJson.work.items).toHaveLength(6);
   });
 
@@ -459,6 +459,211 @@ describe("getPortfolioForUser", () => {
     expect(outcome.body.portfolio).toBeNull();
     expect(outcome.body.domain).toBeNull();
   });
+
+  it("clamps a migrated Pro theme and excess work items for Free users on load", async () => {
+    const { deps, portfolioRepo } = makeDeps();
+    const auth = { userId: "user_jane", email: "jane@example.com" };
+    await createPortfolioForUser(deps, auth, { slug: "jane-doe", draftJson: makeValidProfile() });
+    const row = [...portfolioRepo.rows.values()][0];
+    const legacyProfile = {
+      ...row.draftJson,
+      theme: { ...row.draftJson.theme, id: "editorial-serif" },
+      work: { ...row.draftJson.work, items: makeWorkItems(6) },
+    };
+    portfolioRepo.rows.set(row.id, { ...row, themeId: "editorial-serif" as never, draftJson: legacyProfile as never });
+
+    const outcome = await getPortfolioForUser(deps, auth);
+    expect(outcome.status).toBe(200);
+    expect(outcome.body.portfolio?.draftJson.theme.id).toBe("precision-index");
+    expect(outcome.body.portfolio?.draftJson.work.items).toHaveLength(4);
+    expect(outcome.body.portfolio?.themeId).toBe("precision-index");
+  });
+
+  it("rejects gallery URLs outside the assets allowlist", async () => {
+    const { deps, userRepo } = makeDeps();
+    deps.assetsBaseUrl = "https://assets.monogram.cv";
+    const auth = { userId: "user_jane", email: "jane@example.com" };
+    const base = makeValidProfile();
+    const external = makeValidProfile({
+      work: {
+        enabled: true,
+        items: [
+          {
+            ...base.work.items[0],
+            gallery: [{ url: "https://evil.example/tracker.png" }],
+          },
+        ],
+      },
+    });
+    const rejected = await createPortfolioForUser(deps, auth, { slug: "jane-doe", draftJson: external });
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.code).toBe("INVALID_ASSET_URL");
+
+    const owned = makeValidProfile({
+      work: {
+        enabled: true,
+        items: [
+          {
+            ...base.work.items[0],
+            gallery: [{ url: "https://assets.monogram.cv/users/user_jane/projects/g1.webp" }],
+          },
+        ],
+      },
+    });
+    const accepted = await createPortfolioForUser(deps, auth, { slug: "jane-doe", draftJson: owned });
+    expect(accepted.status).toBe(201);
+    expect(await userRepo.getUserById("user_jane")).not.toBeNull();
+  });
+
+  it("accepts KV app-host /media/users/<userId>/ URLs for avatar, thumbnail, and gallery on create, update, and publish", async () => {
+    const { deps } = makeDeps();
+    deps.appHost = "monogram-cv.pages.dev";
+    deps.assetsBaseUrl = "https://assets.monogram.cv";
+    const auth = { userId: "user_jane", email: "jane@example.com" };
+    const origin = "https://monogram-cv.pages.dev";
+    const base = makeValidProfile();
+
+    const kvProfile = (version: string) =>
+      makeValidProfile({
+        identity: {
+          ...base.identity,
+          avatar: {
+            mode: "image",
+            initials: "JD",
+            accentColor: "#0F172A",
+            imageUrl: `${origin}/media/users/user_jane/avatar.webp?v=${version}`,
+          },
+        },
+        work: {
+          enabled: true,
+          items: [
+            {
+              ...base.work.items[0],
+              thumbnailUrl: `${origin}/media/users/user_jane/projects/w1.webp?v=${version}`,
+              gallery: [
+                {
+                  url: `${origin}/media/users/user_jane/projects/w1/g1.webp?v=${version}`,
+                  alt: "Gallery image",
+                },
+              ],
+            },
+          ],
+        },
+      });
+
+    const created = await createPortfolioForUser(deps, auth, {
+      slug: "jane-doe",
+      draftJson: kvProfile("1"),
+    });
+    expect(created.status).toBe(201);
+
+    const updated = await updatePortfolioForUser(deps, auth, {
+      draftJson: kvProfile("2"),
+    });
+    expect(updated.status).toBe(200);
+
+    const published = await publishPortfolioForUser(deps, auth);
+    expect(published.status).toBe(200);
+    const portfolio = published.body.portfolio as PortfolioRecord;
+    const publishedProfile = portfolio.publishedJson as ReturnType<typeof makeValidProfile>;
+    expect(publishedProfile.identity.avatar.imageUrl).toContain(
+      "/media/users/user_jane/avatar.webp?v=2",
+    );
+    expect(publishedProfile.work.items[0].thumbnailUrl).toContain(
+      "/media/users/user_jane/projects/w1.webp?v=2",
+    );
+    expect(publishedProfile.work.items[0].gallery?.[0].url).toContain(
+      "/media/users/user_jane/projects/w1/g1.webp?v=2",
+    );
+  });
+
+  it("still rejects external origins, other users, traversal, and http KV media URLs", async () => {
+    const { deps } = makeDeps();
+    deps.appHost = "monogram-cv.pages.dev";
+    deps.assetsBaseUrl = "https://assets.monogram.cv";
+    const auth = { userId: "user_jane", email: "jane@example.com" };
+    const base = makeValidProfile();
+    const withGallery = (url: string) =>
+      makeValidProfile({
+        work: {
+          enabled: true,
+          items: [
+            {
+              ...base.work.items[0],
+              gallery: [{ url }],
+            },
+          ],
+        },
+      });
+
+    for (const badUrl of [
+      "https://evil.example/media/users/user_jane/avatar.webp",
+      "https://monogram-cv.pages.dev/media/users/user_other/avatar.webp",
+      "https://monogram-cv.pages.dev/media/users/user_jane/../user_other/avatar.webp",
+      "https://monogram-cv.pages.dev/media/users/user_jane/%2e%2e/user_other/avatar.webp",
+      "https://monogram-cv.pages.dev/media/users/user_jane/../avatar.webp",
+    ]) {
+      const outcome = await createPortfolioForUser(deps, auth, {
+        slug: "jane-doe",
+        draftJson: withGallery(badUrl),
+      });
+      expect(outcome.status, badUrl).toBe(400);
+      expect(outcome.body.code, badUrl).toBe("INVALID_ASSET_URL");
+    }
+
+    const httpOutcome = await createPortfolioForUser(deps, auth, {
+      slug: "jane-doe",
+      draftJson: withGallery("http://monogram-cv.pages.dev/media/users/user_jane/avatar.webp"),
+    });
+    expect(httpOutcome.status).toBe(400);
+    expect(httpOutcome.body.code).toBe("INVALID_PROFILE");
+
+    const r2Profile = makeValidProfile({
+      identity: {
+        ...base.identity,
+        avatar: {
+          mode: "image",
+          initials: "JD",
+          accentColor: "#0F172A",
+          imageUrl: "https://assets.monogram.cv/users/user_jane/avatar.webp",
+        },
+      },
+      work: {
+        enabled: true,
+        items: [
+          {
+            ...base.work.items[0],
+            thumbnailUrl: "https://assets.monogram.cv/users/user_jane/projects/w1.webp",
+            gallery: [
+              { url: "https://assets.monogram.cv/users/user_jane/projects/w1/g1.webp" },
+            ],
+          },
+        ],
+      },
+    });
+    const r2Outcome = await createPortfolioForUser(deps, auth, {
+      slug: "jane-doe",
+      draftJson: r2Profile,
+    });
+    expect(r2Outcome.status).toBe(201);
+  });
+
+  it("migrates legacy theme ids when returning a stored portfolio", async () => {
+    const { deps, portfolioRepo } = makeDeps();
+    const auth = { userId: "user_jane", email: "jane@example.com" };
+    await createPortfolioForUser(deps, auth, { slug: "jane-doe", draftJson: makeValidProfile() });
+    const row = [...portfolioRepo.rows.values()][0];
+    const legacyProfile = {
+      ...row.draftJson,
+      theme: { ...row.draftJson.theme, id: "warm-minimal" },
+    };
+    portfolioRepo.rows.set(row.id, { ...row, themeId: "warm-minimal" as never, draftJson: legacyProfile as never });
+
+    const outcome = await getPortfolioForUser(deps, auth);
+    expect(outcome.status).toBe(200);
+    expect(outcome.body.portfolio?.draftJson.theme.id).toBe("field-notes");
+    expect(outcome.body.portfolio?.themeId).toBe("field-notes");
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -488,7 +693,7 @@ describe("updatePortfolioForUser", () => {
     expect(bad.status).toBe(400);
 
     const proTheme = makeValidProfile({
-      theme: { id: "warm-minimal", accentColor: "#0F172A", hideFooterBadge: false },
+      theme: { id: "gallery-room", accentColor: "#0F172A", hideFooterBadge: false },
     });
     const forbidden = await updatePortfolioForUser(deps, auth, { draftJson: proTheme });
     expect(forbidden.status).toBe(403);
@@ -579,7 +784,7 @@ describe("publish / unpublish", () => {
       userId: "user_free",
       slug: "free-user",
       draftJson: makeValidProfile({
-        theme: { id: "editorial-serif", accentColor: "#172554", hideFooterBadge: false },
+        theme: { id: "editorial-profile", accentColor: "#172554", hideFooterBadge: false },
       }),
     });
     const outcome = await publishPortfolioForUser(deps, {

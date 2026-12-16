@@ -1,10 +1,12 @@
 ---
-import { FREE_THEME_IDS } from "../lib/schema/portfolio";
+import { DEFAULT_THEME_ID, FREE_THEME_IDS } from "../lib/schema/portfolio";
 import type { PortfolioSchemaV1 } from "../lib/schema/portfolio";
 import { THEME_REGISTRY } from "../themes/registry";
 import { formatSafeHttpsUrl } from "../themes/components/SafeLink";
 import { buildPersonJsonLd, buildSeoMeta, serializeJsonLd } from "../themes/seo";
 import { TENANT_INTERACTIVE_SCRIPT } from "../themes/tenant-interactive";
+import { readInquiryFormState, type InquiryFormState } from "../lib/api/inquiry-service";
+import { KvInquiryDraftStore } from "../lib/api/kv-inquiry-store";
 import "../styles/global.css";
 
 // Zero-JS tenant shell (Phase 2): renders the pure Preact theme for the
@@ -16,12 +18,22 @@ const tenant = Astro.locals.tenant;
 const profile: PortfolioSchemaV1 | null =
   tenant?.status === "found" ? tenant.profile : null;
 
-if (profile) {
+const inquiryQuery = Astro.url.searchParams.has("inquiry");
+const inquiryEnabled = profile?.inquiry?.enabled === true;
+// Inquiry-enabled pages render a fill timestamp for spam control; keep them
+// uncached so the timestamp is fresh for no-JS submissions.
+if (profile && !inquiryQuery && !inquiryEnabled) {
   Astro.response.headers.set(
     "Cache-Control",
     "public, max-age=60, stale-while-revalidate=300",
   );
   Astro.response.headers.set("X-Robots-Tag", "index, follow");
+} else if (profile) {
+  Astro.response.headers.set("Cache-Control", "no-store");
+  Astro.response.headers.set(
+    "X-Robots-Tag",
+    inquiryQuery ? "noindex, nofollow" : "index, follow",
+  );
 } else {
   Astro.response.status = 404;
   Astro.response.headers.set("Cache-Control", "no-store");
@@ -39,8 +51,8 @@ const showBadge =
     : true;
 const effectiveThemeId =
   profile && plan === "free" && !FREE_THEME_IDS.includes(profile.theme.id)
-    ? "clean-swiss"
-    : (profile?.theme.id ?? "clean-swiss");
+    ? DEFAULT_THEME_ID
+    : (profile?.theme.id ?? DEFAULT_THEME_ID);
 const ThemeComponent = THEME_REGISTRY[effectiveThemeId].Component;
 
 const host =
@@ -52,6 +64,22 @@ const ogImage =
   profile?.identity.avatar.mode === "image"
     ? formatSafeHttpsUrl(profile.identity.avatar.imageUrl)
     : null;
+
+const runtimeEnv = (
+  Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
+).runtime?.env;
+const appHost =
+  runtimeEnv?.APP_HOST?.trim().toLowerCase().replace(/\.$/, "") || "monogram.cv";
+const kv = runtimeEnv?.KV as
+  | {
+      get(key: string): Promise<unknown>;
+      put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+    }
+  | undefined;
+const draftStore = kv ? new KvInquiryDraftStore(kv) : undefined;
+const inquiryFormState: InquiryFormState = profile
+  ? await readInquiryFormState(Astro.url.searchParams, draftStore)
+  : { status: "idle" };
 ---
 <!doctype html>
 <html lang="en">
@@ -74,7 +102,14 @@ const ogImage =
   </head>
   <body class="min-h-screen">
     {profile ? (
-      <ThemeComponent profile={profile} showBadge={showBadge} />
+      <ThemeComponent
+        profile={profile}
+        showBadge={showBadge}
+        appHost={appHost}
+        portfolioId={tenant?.status === "found" ? tenant.portfolioId : undefined}
+        portfolioSlug={tenant?.status === "found" ? tenant.slug : undefined}
+        inquiryFormState={inquiryFormState}
+      />
     ) : (
       <main class="mx-auto max-w-[42rem] px-6 py-24 font-sans text-slate-900">
         <p class="text-sm font-semibold tracking-wide text-slate-500">monogram.cv</p>

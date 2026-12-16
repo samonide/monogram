@@ -1,48 +1,5 @@
-import type { StudioThemeId } from "../../schema/portfolio";
-
 export type BillingCycle = "monthly" | "annual";
-export type SignupPlanId = "free" | "pro" | "team";
-export type SignupRoleId = "physician" | "architect" | "researcher" | "advisor" | "designer";
-
-export interface PricingDisplay {
-  proPrice: string;
-  proUnit: string;
-  proSubtext: string;
-  teamPrice: string;
-  teamUnit: string;
-  teamSubtext: string;
-  annualSavingsPct: number;
-}
-
-export function getProPricingDisplay(cycle: BillingCycle): PricingDisplay {
-  if (cycle === "annual") {
-    return {
-      proPrice: "$79",
-      proUnit: "/year",
-      proSubtext: "$6.58/mo billed annually · Save 27%",
-      teamPrice: "$249",
-      teamUnit: "/year",
-      teamSubtext: "$20.75/mo billed annually · Up to 10 seats",
-      annualSavingsPct: 27,
-    };
-  }
-  return {
-    proPrice: "$9",
-    proUnit: "/month",
-    proSubtext: "Billed monthly · Cancel in one click",
-    teamPrice: "$29",
-    teamUnit: "/month",
-    teamSubtext: "Billed monthly · Up to 10 member portfolios",
-    annualSavingsPct: 27,
-  };
-}
-
-export function buildStudioCustomizeHref(
-  themeId: StudioThemeId,
-  personaId: string,
-): string {
-  return `/studio?theme=${encodeURIComponent(themeId)}&persona=${encodeURIComponent(personaId)}`;
-}
+export type SignupPlanId = "free" | "pro";
 
 export const RESERVED_HANDLES = new Set([
   "admin",
@@ -193,62 +150,6 @@ export function buildSignUpHref(opts?: {
   return qs ? `/sign-up?${qs}` : "/sign-up";
 }
 
-export interface SignupFormInput {
-  fullName: string;
-  email: string;
-  handle: string;
-  role: SignupRoleId;
-  plan: SignupPlanId;
-  password: string;
-}
-
-export interface SignupValidationResult {
-  valid: boolean;
-  normalizedHandle: string;
-  errors: Partial<Record<keyof SignupFormInput, string>>;
-}
-
-export function validateSignupForm(input: SignupFormInput): SignupValidationResult {
-  const errors: Partial<Record<keyof SignupFormInput, string>> = {};
-  const trimmedName = input.fullName.trim();
-  const trimmedEmail = input.email.trim();
-  const handleCheck = checkHandleAvailability(input.handle);
-
-  if (trimmedName.length < 2) {
-    errors.fullName = "Enter your full name (at least 2 characters).";
-  }
-
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-  if (!trimmedEmail || !emailPattern.test(trimmedEmail)) {
-    errors.email = "Enter a valid work or institutional email address.";
-  }
-
-  if (handleCheck.status !== "available") {
-    errors.handle =
-      handleCheck.status === "empty"
-        ? "Claim a handle for your portfolio URL."
-        : handleCheck.message;
-  }
-
-  if (input.password.length < 8) {
-    errors.password = "Password must be at least 8 characters.";
-  }
-
-  return {
-    valid: Object.keys(errors).length === 0,
-    normalizedHandle: handleCheck.normalized,
-    errors,
-  };
-}
-
-export const ROLE_TO_PERSONA_ID: Record<SignupRoleId, string> = {
-  physician: "arif-rahman",
-  architect: "elena-vance",
-  researcher: "nadia-karim",
-  advisor: "marcus-thorne",
-  designer: "elena-vance",
-};
-
 export interface RolePresetPreview {
   id: "doctor" | "architect" | "researcher";
   label: string;
@@ -264,37 +165,37 @@ export const ROLE_PRESET_PREVIEWS: RolePresetPreview[] = [
   {
     id: "doctor",
     label: "Doctor",
-    sampleName: "Dr. Arif Rahman",
-    slugPreview: "dr-arif-rahman.monogram.cv",
+    sampleName: "Sample clinician profile",
+    slugPreview: "sample-clinician.monogram.cv",
     fields: [
-      { label: "Hospital & Division", value: "Chief of Structural Intervention · Alpine Heart Institute" },
-      { label: "Clinical Benchmarks", value: "4,800+ Complex PCI · 68 Peer-Reviewed Papers" },
-      { label: "Active Trial Registry", value: "HELVETIA-MICRO (14 EU & UK Centers, n=1,420)" },
-      { label: "Referral Status", value: "Accepting complex structural referrals — Q1" },
+      { label: "Specialty", value: "Clinical practice area" },
+      { label: "Highlights", value: "Years of experience · Board certifications" },
+      { label: "Work", value: "Case notes, protocols, or publications" },
+      { label: "Contact", value: "Email, phone, or booking link" },
     ],
   },
   {
     id: "architect",
     label: "Architect",
-    sampleName: "Elena Vance, RIBA",
-    slugPreview: "elena-vance.monogram.cv",
+    sampleName: "Sample architect profile",
+    slugPreview: "sample-architect.monogram.cv",
     fields: [
-      { label: "Studio Principal", value: "Principal Spatial Architect · Zurich & Milan" },
-      { label: "Built Commissions", value: "Kunsthalle Basel Annex · Engadin Timber Sanctuary" },
-      { label: "Material Focus", value: "Rammed earth, acoustic larch, daylight-first civic spaces" },
-      { label: "Commission Window", value: "Two private commissions open for 2027" },
+      { label: "Studio role", value: "Principal or practice area" },
+      { label: "Built work", value: "Selected projects and commissions" },
+      { label: "Materials", value: "Areas of focus and methods" },
+      { label: "Contact", value: "Email, phone, or studio website" },
     ],
   },
   {
     id: "researcher",
     label: "Researcher",
-    sampleName: "Prof. Nadia Karim",
-    slugPreview: "prof-nadia-karim.monogram.cv",
+    sampleName: "Sample researcher profile",
+    slugPreview: "sample-researcher.monogram.cv",
     fields: [
-      { label: "Laboratory", value: "PI, Cortical Dynamics Lab · Cambridge & Boston" },
-      { label: "Selected Publications", value: "Nature Neuroscience (2026) · Neuron (2025)" },
-      { label: "Open Datasets & Code", value: "7T Tractography Atlas · 40+ adopting labs" },
-      { label: "Speaking & Postdocs", value: "Open to 2027 postdoctoral & keynote invitations" },
+      { label: "Laboratory", value: "Research group or department" },
+      { label: "Publications", value: "Selected papers and datasets" },
+      { label: "Teaching", value: "Courses, supervision, and talks" },
+      { label: "Contact", value: "Email or institutional page" },
     ],
   },
 ];
@@ -308,18 +209,18 @@ export interface ComparisonRow {
 export const ANTI_SLOP_COMPARISON: ComparisonRow[] = [
   {
     criterion: "Time to Publish",
-    generic: "6–14 hours fighting grids, breakpoints, and plugins",
-    monogram: "~4 minutes from structured dossier fields to live URL",
+    generic: "Hours spent fighting grids, breakpoints, and plugins",
+    monogram: "Structured dossier fields to a live page",
   },
   {
     criterion: "Typographic Craft",
     generic: "Link stacks or bloated templates that collapse on mobile",
-    monogram: "6 isolated editorial themes with fixed measure & tabular metrics",
+    monogram: "Four editorial themes with fixed measure and readable hierarchy",
   },
   {
     criterion: "Page Speed",
-    generic: "2.4s–4.8s heavy JS bundles and third-party trackers",
-    monogram: "Sub-second edge HTML with zero ad scripts or trackers",
+    generic: "Heavy page builders and third-party trackers",
+    monogram: "Lightweight server-rendered pages with no ad scripts or trackers",
   },
   {
     criterion: "Ongoing Maintenance",
@@ -331,7 +232,6 @@ export const ANTI_SLOP_COMPARISON: ComparisonRow[] = [
 export interface WorkflowStep {
   index: string;
   title: string;
-  duration: string;
   summary: string;
 }
 
@@ -339,69 +239,20 @@ export const WORKFLOW_STEPS: WorkflowStep[] = [
   {
     index: "01",
     title: "Pick Role & Theme",
-    duration: "~45 sec",
     summary:
-      "Choose your profession preset and any of the six publication-grade themes. Every layout adapts to your discipline without manual tweaking.",
+      "Choose your profession preset and any of the four editorial themes. Every layout adapts to your content without manual tweaking.",
   },
   {
     index: "02",
     title: "Fill Real Credentials",
-    duration: "~3 min",
     summary:
-      "Enter your biography, verified metrics, selected works, appointments, and contact coordinates in your own voice—never AI-rewritten.",
+      "Enter your biography, highlights, selected works, and contact details in your own voice—never AI-rewritten.",
   },
   {
     index: "03",
     title: "Publish to Your Domain",
-    duration: "~15 sec",
     summary:
-      "Go live immediately on yourname.monogram.cv, export your print-ready QR calling card, or attach your custom domain with automatic SSL.",
-  },
-];
-
-export interface CustomerTestimonial {
-  id: string;
-  quote: string;
-  outcome: string;
-  author: string;
-  role: string;
-  organization: string;
-  avatarUrl?: string;
-  initials: string;
-}
-
-export const CUSTOMER_TESTIMONIALS: CustomerTestimonial[] = [
-  {
-    id: "rahman",
-    quote:
-      "I replaced a five-year-old hospital bio page in ten minutes. Referring physicians now open my trial registry and contact sheet directly from the QR code on my keynote slides.",
-    outcome: "3× faster referral inquiries",
-    author: "Dr. Arif Rahman",
-    role: "Chief of Structural Cardiology",
-    organization: "Alpine Heart Institute, Zurich",
-    avatarUrl: "/images/portrait-arif-rahman.jpg",
-    initials: "AR",
-  },
-  {
-    id: "vance",
-    quote:
-      "Every drag-and-drop builder broke my project photography on mobile. With Monogram.cv I update one commission record and switch between Atelier and Galleria without touching CSS.",
-    outcome: "Published in 6 minutes",
-    author: "Elena Vance, RIBA",
-    role: "Principal Spatial Architect",
-    organization: "Vance Studio · Milan & Kyoto",
-    avatarUrl: "/images/portrait-elena-vance.jpg",
-    initials: "EV",
-  },
-  {
-    id: "karim",
-    quote:
-      "Grant reviewers and prospective postdocs want our papers, datasets, and lab openings in one fast page—not a generic link tree or AI-padded summary.",
-    outcome: "40+ adopting labs indexed",
-    author: "Prof. Nadia Karim",
-    role: "Principal Investigator",
-    organization: "Cortical Dynamics Lab, Cambridge",
-    initials: "NK",
+      "Publish on yourname.monogram.cv, download your QR code as SVG or PNG, or connect a custom domain on Pro with automatic HTTPS.",
   },
 ];
 
@@ -422,7 +273,7 @@ export const MARKETING_FAQS: FaqEntry[] = [
     id: "custom-domain-dns",
     question: "How does connecting a custom domain work?",
     answer:
-      "On Pro, enter any domain you own (such as elenavance.studio or drrahman.ch) and add a single CNAME record at your registrar. Monogram.cv provisions TLS/SSL certificates automatically and serves your site from the global edge.",
+      "On Pro, enter any domain you own and add a CNAME record at your registrar. Monogram.cv provisions HTTPS certificates automatically and serves your site from the edge.",
   },
   {
     id: "zero-ai-bio",
@@ -434,12 +285,12 @@ export const MARKETING_FAQS: FaqEntry[] = [
     id: "lossless-themes",
     question: "Can I switch themes later without re-entering my work?",
     answer:
-      "Yes. Your credentials, case studies, metrics, and media live in one structured document. Switching between Monograph, Obsidian, Atelier, Broadsheet, Galleria, and Archival happens instantaneously with zero data loss.",
+      "Yes. Your credentials, case studies, highlights, and media live in one structured document. Switching between Precision Index, Field Notes, Gallery Room, and Editorial Profile happens instantaneously with zero data loss. Free includes Precision Index and Field Notes; Pro adds Gallery Room and Editorial Profile.",
   },
   {
     id: "cancel-pro",
     question: "What happens if I cancel Pro?",
     answer:
-      "You can cancel anytime in one click with no lock-in. Your site stays published on the Free plan at yourname.monogram.cv using Monograph or Obsidian, and your full content archive remains intact if you upgrade again later.",
+      "You can cancel or downgrade anytime with no lock-in. Your site stays published on the Free plan at yourname.monogram.cv using Precision Index or Field Notes, and your full content archive remains intact if you upgrade again later.",
   },
 ];

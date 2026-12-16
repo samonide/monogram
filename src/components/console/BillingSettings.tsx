@@ -136,6 +136,10 @@ export function BillingSettings(props: BillingSettingsProps) {
               ? "Active"
               : "None"
             : subscriptionStatus;
+  const showStatusChip =
+    Boolean(statusLabel) &&
+    !(statusKey === "none" && !isPro) &&
+    !(statusKey === "" && !isPro);
 
   return (
     <section
@@ -147,19 +151,21 @@ export function BillingSettings(props: BillingSettingsProps) {
           <h2 class="text-lg font-bold text-slate-900">Billing</h2>
           <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-700">
             <span class="font-semibold">{isPro ? "Pro plan" : "Free plan"}</span>
-            <span
-              class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                statusKey === "past_due"
-                  ? "bg-red-100 text-red-800"
-                  : statusKey === "canceled"
-                    ? "bg-amber-100 text-amber-800"
-                    : isPro
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              {statusLabel}
-            </span>
+            {showStatusChip && (
+              <span
+                class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                  statusKey === "past_due"
+                    ? "bg-red-100 text-red-800"
+                    : statusKey === "canceled"
+                      ? "bg-amber-100 text-amber-800"
+                      : isPro
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {statusLabel}
+              </span>
+            )}
             {billingProvider && <span class="text-slate-400">via {billingProvider}</span>}
           </p>
           {periodEndLabel && (
@@ -176,7 +182,7 @@ export function BillingSettings(props: BillingSettingsProps) {
               type="button"
               disabled={busy}
               onClick={handleUpgrade}
-              class="rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
+              class="min-h-[44px] rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               {busy ? "Working…" : "Upgrade to Pro"}
             </button>
@@ -186,7 +192,7 @@ export function BillingSettings(props: BillingSettingsProps) {
               type="button"
               disabled={busy}
               onClick={handleManage}
-              class="rounded-full border border-slate-300 px-5 py-2.5 text-sm font-semibold hover:bg-slate-50 disabled:opacity-40"
+              class="min-h-[44px] rounded-full border border-slate-300 px-5 py-2.5 text-sm font-semibold hover:bg-slate-50 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               {busy ? "Working…" : "Manage Subscription"}
             </button>

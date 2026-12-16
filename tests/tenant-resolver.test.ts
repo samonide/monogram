@@ -24,7 +24,7 @@ function makePortfolio(overrides: Partial<PortfolioRecord> = {}): PortfolioRecor
     id: "p1",
     userId: "user_1",
     slug: "jane-doe",
-    themeId: "clean-swiss",
+    themeId: "precision-index",
     draftJson: PROFILE,
     publishedJson: PROFILE,
     isPublished: true,
@@ -150,6 +150,38 @@ describe("resolveTenantByHost — KV hits", () => {
     }
     expect(repos.getBySlugCalls).toBe(0);
     expect(repos.getActiveByHostnameCalls).toBe(0);
+  });
+
+  it("KV hit clamps legacy Pro theme and work items for Free plan after migration", async () => {
+    const cache = new FakeCache();
+    const repos = new FakeRepos();
+    const base = makeValidProfile();
+    const legacy = {
+      ...base,
+      theme: { ...base.theme, id: "editorial-serif" },
+      work: { ...base.work, items: Array.from({ length: 6 }, (_, i) => ({ id: `w${i}`, title: `Work ${i}`, description: "x" })) },
+    };
+    cache.entries.set("jane-doe.monogram.cv", {
+      status: "published",
+      slug: "jane-doe",
+      hostname: "jane-doe.monogram.cv",
+      profile: legacy as never,
+      publishedAt: "2026-01-01T00:00:00.000Z",
+      plan: "free",
+    });
+    const result = await resolveTenantByHost({
+      hostname: "jane-doe.monogram.cv",
+      cache,
+      portfolioRepo: repos.portfolioRepo,
+      domainRepo: repos.domainRepo,
+      appHost: APP_HOST,
+    });
+    expect(result.status).toBe("found");
+    if (result.status === "found") {
+      expect(result.profile.theme.id).toBe("precision-index");
+      expect(result.profile.work.items).toHaveLength(4);
+      expect(result.effectiveThemeId).toBe("precision-index");
+    }
   });
 
   it("KV tombstone hit returns not_found without touching D1", async () => {

@@ -10,9 +10,10 @@ import type {
   UserRepo,
 } from "../repos/types";
 import {
-  PortfolioSchemaV1,
   enforcePlanEntitlements,
   isAllowedAssetUrl,
+  safeParsePortfolio,
+  type Plan,
   validateSlug,
   type PortfolioSchemaV1 as PortfolioProfile,
 } from "../schema/portfolio";
@@ -104,9 +105,11 @@ function planUpgradeOutcome(errors: string[]): ServiceOutcome {
 }
 
 /**
- * Enforce R2 asset-URL pinning when `deps.assetsBaseUrl` is configured:
- * the avatar image (mode === "image") and every work thumbnail must be
- * `https://` URLs under the assets origin at `users/<userId>/...`.
+ * Enforce asset-URL pinning when `deps.assetsBaseUrl` is configured:
+ * the avatar image (mode === "image"), every work thumbnail, and every
+ * gallery image must be `https://` URLs under the R2 assets origin at
+ * `users/<userId>/...` or the KV media fallback on the app host at
+ * `/media/users/<userId>/...webp`.
  * Returns a 400 INVALID_ASSET_URL outcome, or null when acceptable
  * (including when no assets base is configured).
  */
@@ -117,6 +120,7 @@ function assetUrlOutcome(
 ): ServiceOutcome | null {
   const assetsBaseUrl = deps.assetsBaseUrl?.trim();
   if (!assetsBaseUrl) return null;
+  const appHost = appHostOf(deps);
 
   const candidates: Array<{ label: string; url: string | undefined }> = [];
   if (profile.identity.avatar.mode === "image") {
@@ -124,10 +128,13 @@ function assetUrlOutcome(
   }
   for (const item of profile.work.items) {
     if (item.thumbnailUrl) candidates.push({ label: "Project thumbnail", url: item.thumbnailUrl });
+    for (const image of item.gallery ?? []) {
+      candidates.push({ label: "Project gallery image", url: image.url });
+    }
   }
 
   for (const candidate of candidates) {
-    if (!candidate.url || !isAllowedAssetUrl(candidate.url, assetsBaseUrl, userId)) {
+    if (!candidate.url || !isAllowedAssetUrl(candidate.url, assetsBaseUrl, userId, appHost)) {
       return errorOutcome(
         400,
         `${candidate.label} URL must be hosted on your monogram assets storage`,
@@ -138,8 +145,33 @@ function assetUrlOutcome(
   return null;
 }
 
+/**
+ * Apply legacy theme migration and plan clamping to a stored portfolio
+ * record before returning it. Free users never see a migrated Pro theme or
+ * over-limit rows in the editor/preview.
+ */
+function migratePortfolioRecord(record: PortfolioRecord, plan: Plan): PortfolioRecord {
+  const draftParsed = safeParsePortfolio(record.draftJson);
+  const draftJson = draftParsed.success
+    ? enforcePlanEntitlements(draftParsed.data, plan).profile
+    : record.draftJson;
+  let publishedJson = record.publishedJson;
+  if (record.publishedJson) {
+    const publishedParsed = safeParsePortfolio(record.publishedJson);
+    if (publishedParsed.success) {
+      publishedJson = enforcePlanEntitlements(publishedParsed.data, plan).profile;
+    }
+  }
+  return {
+    ...record,
+    themeId: draftParsed.success ? draftJson.theme.id : record.themeId,
+    draftJson,
+    publishedJson,
+  };
+}
+
 function parseProfile(raw: unknown): { ok: true; profile: PortfolioProfile } | { ok: false; outcome: ServiceOutcome } {
-  const parsed = PortfolioSchemaV1.safeParse(raw);
+  const parsed = safeParsePortfolio(raw);
   if (!parsed.success) {
     return {
       ok: false,
@@ -191,8 +223,9 @@ export async function getPortfolioForUser(
 ): Promise<ServiceOutcome<{ user: PortfolioUserSummary; portfolio: PortfolioRecord | null; domain: DomainRecord | null }>> {
   const user = await ensureAuthenticatedUser(deps.userRepo, auth);
   const portfolio = await deps.portfolioRepo.getByUserId(auth.userId);
+  const migratedPortfolio = portfolio ? migratePortfolioRecord(portfolio, user.plan) : null;
   const domain = portfolio ? await deps.domainRepo.getByPortfolioId(portfolio.id) : null;
-  return { status: 200, body: { user: toPortfolioUserSummary(user), portfolio, domain } };
+  return { status: 200, body: { user: toPortfolioUserSummary(user), portfolio: migratedPortfolio, domain } };
 }
 
 export interface CreatePortfolioInput {

@@ -8,19 +8,26 @@ import {
   type SectionKey,
   type ThemeId,
 } from "../lib/schema/portfolio";
-import { CleanSwiss } from "./CleanSwiss";
-import { CompactShowcase } from "./CompactShowcase";
-import { EditorialSerif } from "./EditorialSerif";
-import { WarmMinimal } from "./WarmMinimal";
+import type { InquiryFormState } from "../lib/api/inquiry-service";
+import { PrecisionIndex } from "./PrecisionIndex";
+import { FieldNotes } from "./FieldNotes";
+import { GalleryRoom } from "./GalleryRoom";
+import { EditorialProfile } from "./EditorialProfile";
 
 export interface ThemeProps {
   profile: PortfolioSchemaV1;
   showBadge: boolean;
+  /** Public app host used as the cross-origin inquiry form action host. */
+  appHost?: string;
+  /** Portfolio identifiers for inquiry form hidden fields. */
+  portfolioId?: string;
+  portfolioSlug?: string;
+  /** Server-rendered inquiry form state on tenant hosts. */
+  inquiryFormState?: InquiryFormState;
   /**
    * Pre-signup preview only: a client-compressed WebP data URL held in
-   * localStorage. Rendered (after `isSafeWebpDataUrl` validation) only
-   * when the profile avatar has no valid https image. The tenant
-   * renderer (`_tenant.astro`) never passes this prop.
+   * localStorage. Rendered only when the profile avatar has no valid https
+   * image. The tenant renderer never passes this prop.
    */
   previewAvatarDataUrl?: string;
 }
@@ -35,42 +42,45 @@ export interface ThemeMeta {
 }
 
 export const THEME_REGISTRY: Record<ThemeId, ThemeMeta> = {
-  "clean-swiss": {
-    id: "clean-swiss",
-    name: "Clean Swiss",
-    tagline: "Crisp grid, hairline rules, confident sans type.",
+  "precision-index": {
+    id: "precision-index",
+    name: "Precision Index",
+    tagline: "Evidence-first rail, measured work matrix, dated credentials.",
     tier: "free",
     defaultAccent: "#0F172A",
-    Component: CleanSwiss,
+    Component: PrecisionIndex,
   },
-  "compact-showcase": {
-    id: "compact-showcase",
-    name: "Compact Showcase",
-    tagline: "Sticky profile rail beside a scannable content column.",
+  "field-notes": {
+    id: "field-notes",
+    name: "Field Notes",
+    tagline: "Single-column notes, timeline, dated case notes and FAQ.",
     tier: "free",
-    defaultAccent: "#14532D",
-    Component: CompactShowcase,
+    defaultAccent: "#6B4F3A",
+    Component: FieldNotes,
   },
-  "editorial-serif": {
-    id: "editorial-serif",
-    name: "Editorial Serif",
-    tagline: "Serif display type and an indexed, bibliographic pace.",
+  "gallery-room": {
+    id: "gallery-room",
+    name: "Gallery Room",
+    tagline: "Image-led cover, asymmetric gallery mosaic and project chapters.",
     tier: "pro",
-    defaultAccent: "#172554",
-    Component: EditorialSerif,
+    defaultAccent: "#B45309",
+    Component: GalleryRoom,
   },
-  "warm-minimal": {
-    id: "warm-minimal",
-    name: "Warm Minimal",
-    tagline: "Warm paper, soft cards, calm spacing.",
+  "editorial-profile": {
+    id: "editorial-profile",
+    name: "Editorial Profile",
+    tagline: "Long-form magazine spread, essays and annotated bibliography.",
     tier: "pro",
-    defaultAccent: "#9A3412",
-    Component: WarmMinimal,
+    defaultAccent: "#7C2D12",
+    Component: EditorialProfile,
   },
 };
 
 export const THEME_LIST: ThemeMeta[] = Object.values(THEME_REGISTRY);
 export { FREE_THEME_IDS };
+
+/** Preview/test seed data is sample content, never customer data. */
+export const PREVIEW_SAMPLE_NOTICE = "Sample portfolio";
 
 function sectionOf(profile: PortfolioSchemaV1, key: SectionKey) {
   switch (key) {
@@ -106,9 +116,10 @@ function isSectionNonEmpty(profile: PortfolioSchemaV1, key: SectionKey): boolean
 }
 
 /**
- * Ordered, renderable sections: follows `sectionOrder`, drops disabled /
- * empty sections, dedupes, and always includes `contact` (appended last
- * when the order omits it).
+ * Ordered, renderable sections: follows sectionOrder, drops disabled /
+ * empty sections, dedupes, and always includes contact (appended last
+ * when the order omits it). Kept for the editor/wizard; themes own their
+ * narrative spines.
  */
 export function resolveOrderedSections(profile: PortfolioSchemaV1): SectionKey[] {
   const seen = new Set<SectionKey>();
@@ -123,8 +134,9 @@ export function resolveOrderedSections(profile: PortfolioSchemaV1): SectionKey[]
 }
 
 // ---------------------------------------------------------------------------
-// Preview profiles (tests + Phase 3/4 previews): complete, valid samples
-// for every preset, rendered in any of the 4 themes.
+// Preview profiles (tests + wizard/preview): valid sample fixtures for every
+// preset, rendered in any of the 4 themes. No placeholder domains, no broken preview
+// asset URLs, no invented real institutions; media slots stay framed empties.
 // ---------------------------------------------------------------------------
 
 interface PreviewSeed {
@@ -157,7 +169,7 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { label: "Board Certified", value: "BMDC" },
     ],
     work: [
-      { id: "w1", title: "Preventive Cardiology Protocol", subtitle: "Case Study · 2025", description: "A protocol that cut readmissions by a third across two clinics.", url: "https://example.com/cardiology-protocol", tag: "Case Study", thumbnailUrl: "https://assets.monogram.cv/users/preview/projects/protocol.webp" },
+      { id: "w1", title: "Preventive Cardiology Protocol", subtitle: "Case Study · 2025", description: "A protocol that cut readmissions by a third across two clinics.", tag: "Case Study", role: "Clinical lead", period: "2025" },
       { id: "w2", title: "Bedside Echo Teaching Round", subtitle: "Teaching Hospital", description: "Weekly hands-on echo rounds for residents." },
     ],
     services: [
@@ -165,14 +177,14 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { id: "s2", name: "Second Opinion Consultation", description: "Independent review of reports and treatment options.", meta: "Remote" },
     ],
     credentials: [
-      { id: "c1", title: "MBBS, MD Cardiology", organization: "Example Medical College", period: "2008 – 2014" },
+      { id: "c1", title: "MBBS, MD Cardiology", organization: "Sample Medical College", period: "2008 – 2014" },
       { id: "c2", title: "Fellow, American College of Cardiology", organization: "ACC", period: "2016" },
     ],
     ctaHeading: "Book a Consultation",
-    primaryAction: { type: "booking", label: "Book an Appointment", value: "https://example.com/book" },
+    primaryAction: { type: "email", label: "Email the Practice", value: "hello@monogram.cv" },
     links: [
-      { id: "l1", platform: "linkedin", url: "https://www.linkedin.com/in/ayesharahman" },
-      { id: "l2", platform: "scholar", url: "https://scholar.google.com/citations?user=preview" },
+      { id: "l1", platform: "linkedin", url: "https://www.linkedin.com/" },
+      { id: "l2", platform: "scholar", url: "https://scholar.google.com/" },
     ],
   },
   researcher: {
@@ -188,7 +200,7 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { label: "PhD Students", value: "4" },
     ],
     work: [
-      { id: "w1", title: "Soil Microbiome Resilience (Nature, 2025)", subtitle: "Nature Microbiology", description: "Drought-tolerant microbial consortia restored yield in field trials.", url: "https://example.com/soil-paper", tag: "Peer-Reviewed" },
+      { id: "w1", title: "Soil Microbiome Resilience", subtitle: "Nature Microbiology", description: "Drought-tolerant microbial consortia restored yield in field trials.", tag: "Peer-Reviewed", role: "Principal investigator", period: "2025" },
       { id: "w2", title: "Open Field Dataset", subtitle: "Grant · 2024", description: "Five years of open sampling data for reuse." },
     ],
     services: [
@@ -196,14 +208,14 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { id: "s2", name: "Peer Review & Collaboration", description: "Manuscript review and joint field studies.", meta: "Remote" },
     ],
     credentials: [
-      { id: "c1", title: "PhD, Microbiology", organization: "Example University", period: "2012 – 2016" },
-      { id: "c2", title: "Postdoc, Soil Ecology", organization: "Example Institute", period: "2016 – 2019" },
+      { id: "c1", title: "PhD, Microbiology", organization: "Sample University", period: "2012 – 2016" },
+      { id: "c2", title: "Postdoc, Soil Ecology", organization: "Sample Institute", period: "2016 – 2019" },
     ],
     ctaHeading: "Collaborate or Invite a Talk",
-    primaryAction: { type: "email", label: "Email Elena", value: "elena@example.com" },
+    primaryAction: { type: "email", label: "Email Elena", value: "hello@monogram.cv" },
     links: [
-      { id: "l1", platform: "scholar", url: "https://scholar.google.com/citations?user=preview" },
-      { id: "l2", platform: "orcid", url: "https://orcid.org/0000-0002-1825-0097" },
+      { id: "l1", platform: "scholar", url: "https://scholar.google.com/" },
+      { id: "l2", platform: "orcid", url: "https://orcid.org/" },
     ],
   },
   consultant: {
@@ -219,7 +231,7 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { label: "Countries", value: "9" },
     ],
     work: [
-      { id: "w1", title: "Supply Chain Turnaround for Retail Group", subtitle: "Case Study · 2025", description: "Rebuilt replenishment across 120 stores; stock-outs down 31%.", url: "https://example.com/turnaround", tag: "Case Study" },
+      { id: "w1", title: "Supply Chain Turnaround for Retail Group", subtitle: "Case Study · 2025", description: "Rebuilt replenishment across 120 stores; stock-outs down 31%.", tag: "Case Study", role: "Advisor", period: "2025" },
       { id: "w2", title: "Warehouse Slotting Redesign", subtitle: "Logistics", description: "Pick paths redesigned; throughput up a quarter." },
     ],
     services: [
@@ -227,14 +239,14 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { id: "s2", name: "Inventory Audit", description: "Two-week on-site audit with prioritised fixes.", meta: "On-site" },
     ],
     credentials: [
-      { id: "c1", title: "MBA, Operations", organization: "Example Business School", period: "2010 – 2012" },
+      { id: "c1", title: "MBA, Operations", organization: "Sample Business School", period: "2010 – 2012" },
       { id: "c2", title: "Certified Supply Chain Professional", organization: "ASCM", period: "2015" },
     ],
     ctaHeading: "Start a Conversation",
-    primaryAction: { type: "email", label: "Email Marcus", value: "marcus@example.com" },
+    primaryAction: { type: "email", label: "Email Marcus", value: "hello@monogram.cv" },
     links: [
-      { id: "l1", platform: "linkedin", url: "https://www.linkedin.com/in/marcuslee" },
-      { id: "l2", platform: "website", url: "https://example.com" },
+      { id: "l1", platform: "linkedin", url: "https://www.linkedin.com/" },
+      { id: "l2", platform: "website", url: "https://monogram.cv/" },
     ],
   },
   freelancer: {
@@ -250,7 +262,7 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { label: "Design Systems", value: "5" },
     ],
     work: [
-      { id: "w1", title: "Fintech Onboarding Redesign", subtitle: "Client · 2025", description: "Sign-up completion rose from 41% to 68% after redesign.", url: "https://example.com/onboarding", thumbnailUrl: "https://assets.monogram.cv/users/preview/projects/onboarding.webp" },
+      { id: "w1", title: "Fintech Onboarding Redesign", subtitle: "Client · 2025", description: "Sign-up completion rose from 41% to 68% after redesign.", role: "Product designer", period: "2025" },
       { id: "w2", title: "Payments Design System", subtitle: "Design System", description: "Shared components for a three-product payments suite." },
     ],
     services: [
@@ -258,14 +270,14 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { id: "s2", name: "Product Design Retainer", description: "Two days a week embedded with your team.", meta: "Retainer" },
     ],
     credentials: [
-      { id: "c1", title: "BFA, Communication Design", organization: "Example Arts University", period: "2013 – 2017" },
+      { id: "c1", title: "BFA, Communication Design", organization: "Sample Arts University", period: "2013 – 2017" },
       { id: "c2", title: "UX Certification", organization: "NN/g", period: "2019" },
     ],
     ctaHeading: "Start a Project",
-    primaryAction: { type: "url", label: "See Availability", value: "https://example.com/available" },
+    primaryAction: { type: "url", label: "See Availability", value: "https://monogram.cv/" },
     links: [
-      { id: "l1", platform: "github", url: "https://github.com/sofiaalvarez" },
-      { id: "l2", platform: "instagram", url: "https://www.instagram.com/sofia.designs" },
+      { id: "l1", platform: "github", url: "https://github.com/" },
+      { id: "l2", platform: "instagram", url: "https://www.instagram.com/" },
     ],
   },
   educator: {
@@ -281,7 +293,7 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { label: "Years Teaching", value: "11" },
     ],
     work: [
-      { id: "w1", title: "Applied Biostatistics Workshop", subtitle: "Workshop · 2025", description: "Two-day hands-on workshop for clinical researchers.", url: "https://example.com/workshop" },
+      { id: "w1", title: "Applied Biostatistics Workshop", subtitle: "Workshop · 2025", description: "Two-day hands-on workshop for clinical researchers.", role: "Facilitator", period: "2025" },
       { id: "w2", title: "Statistics, Gently (Book)", subtitle: "Textbook", description: "An introductory text now in its second edition." },
     ],
     services: [
@@ -289,14 +301,14 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { id: "s2", name: "Course Design", description: "Syllabus and materials for intro statistics.", meta: "By term" },
     ],
     credentials: [
-      { id: "c1", title: "PhD, Statistics", organization: "Example University", period: "2009 – 2013" },
-      { id: "c2", title: "Professor of Statistics", organization: "Example University", period: "2020 – Present" },
+      { id: "c1", title: "PhD, Statistics", organization: "Sample University", period: "2009 – 2013" },
+      { id: "c2", title: "Professor of Statistics", organization: "Sample University", period: "2020 – Present" },
     ],
     ctaHeading: "Get in Touch",
-    primaryAction: { type: "email", label: "Email James", value: "james@example.com" },
+    primaryAction: { type: "email", label: "Email James", value: "hello@monogram.cv" },
     links: [
-      { id: "l1", platform: "scholar", url: "https://scholar.google.com/citations?user=preview" },
-      { id: "l2", platform: "youtube", url: "https://www.youtube.com/@jamesokafor" },
+      { id: "l1", platform: "scholar", url: "https://scholar.google.com/" },
+      { id: "l2", platform: "youtube", url: "https://www.youtube.com/" },
     ],
   },
   general: {
@@ -312,7 +324,7 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { label: "Sectors", value: "5" },
     ],
     work: [
-      { id: "w1", title: "Annual Sustainability Report", subtitle: "Client · 2025", description: "A 90-page report readers finished — and quoted.", url: "https://example.com/report" },
+      { id: "w1", title: "Annual Sustainability Report", subtitle: "Client · 2025", description: "A 90-page report readers finished — and quoted.", role: "Lead writer", period: "2025" },
       { id: "w2", title: "Strategy Narrative Sprint", subtitle: "Workshop", description: "One-week sprint to a defensible strategy story." },
     ],
     services: [
@@ -320,14 +332,14 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { id: "s2", name: "Report Writing", description: "End-to-end sustainability reporting.", meta: "Fixed scope" },
     ],
     credentials: [
-      { id: "c1", title: "MA, Journalism", organization: "Example School of Media", period: "2012 – 2014" },
-      { id: "c2", title: "Senior Writer", organization: "Example News Group", period: "2014 – 2019" },
+      { id: "c1", title: "MA, Journalism", organization: "Sample School of Media", period: "2012 – 2014" },
+      { id: "c2", title: "Senior Writer", organization: "Sample News Group", period: "2014 – 2019" },
     ],
     ctaHeading: "Say Hello",
-    primaryAction: { type: "whatsapp", label: "Message on WhatsApp", value: "+919876543210" },
+    primaryAction: { type: "email", label: "Email Priya", value: "hello@monogram.cv" },
     links: [
-      { id: "l1", platform: "linkedin", url: "https://www.linkedin.com/in/priyanair" },
-      { id: "l2", platform: "x", url: "https://x.com/priyanair" },
+      { id: "l1", platform: "linkedin", url: "https://www.linkedin.com/" },
+      { id: "l2", platform: "x", url: "https://x.com/" },
     ],
   },
 };
@@ -366,7 +378,7 @@ export function buildDefaultPreviewProfile(
     theme: { id: theme, accentColor: accent, hideFooterBadge: false },
     seo: {
       title: `${seed.fullName} — ${seed.headline}`,
-      description: seed.headline,
+      description: `${PREVIEW_SAMPLE_NOTICE} · ${seed.headline}`,
     },
   };
 }

@@ -54,6 +54,21 @@ function pillCls(value: string): string {
   return "bg-amber-100 text-amber-800";
 }
 
+export function domainStatusLabel(status: string): string {
+  if (status === "pending") return "Pending";
+  if (status === "active") return "Active";
+  if (status === "suspended") return "Suspended (Free plan)";
+  if (status === "error") return "Error";
+  return status ? status.charAt(0).toUpperCase() + status.slice(1) : "Pending";
+}
+
+export function domainSslStatusLabel(status: string): string {
+  if (status === "pending") return "SSL pending";
+  if (status === "active") return "SSL active";
+  if (status === "error") return "SSL error";
+  return `SSL ${status || "pending"}`;
+}
+
 export function DomainSettings({
   plan,
   appHost = "monogram.cv",
@@ -143,14 +158,14 @@ export function DomainSettings({
       {!isPro && (
         <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
           <strong>Custom domains are a Pro feature.</strong> Upgrade to Pro to connect your
-          own domain (e.g. drrahman.com) with one CNAME record — your{" "}
+          own domain (e.g. yourdomain.com) with one CNAME record — your{" "}
           <span class="font-mono">{appHost}</span> address keeps working meanwhile.
           <span class="mt-2 block">
             <button
               type="button"
               disabled={busy}
               onClick={upgrade}
-              class="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
+              class="min-h-[44px] rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               Upgrade to Pro
             </button>
@@ -163,10 +178,10 @@ export function DomainSettings({
           <p class="flex flex-wrap items-center gap-2 font-mono text-base font-bold text-slate-900">
             {domain.hostname}
             <span class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${pillCls(domain.status)}`}>
-              {domain.status === "suspended" ? "Suspended (Free plan)" : `Status: ${domain.status}`}
+              {domainStatusLabel(domain.status)}
             </span>
             <span class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${pillCls(domain.sslStatus)}`}>
-              SSL: {domain.sslStatus}
+              {domainSslStatusLabel(domain.sslStatus)}
             </span>
           </p>
 
@@ -212,7 +227,7 @@ export function DomainSettings({
                 type="button"
                 disabled={busy}
                 onClick={verify}
-                class="rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
+                class="min-h-[44px] rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
               >
                 {busy ? "Working…" : "Verify DNS & SSL"}
               </button>
@@ -221,7 +236,7 @@ export function DomainSettings({
               type="button"
               disabled={busy}
               onClick={disconnect}
-              class="rounded-full border border-red-200 bg-red-50 px-5 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-40"
+              class="min-h-[44px] rounded-full border border-red-200 bg-red-50 px-5 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               Disconnect
             </button>
@@ -244,9 +259,9 @@ export function DomainSettings({
               </span>
               <span class="mt-1 flex flex-wrap gap-2">
                 <input
-                  class="w-full max-w-sm rounded-lg border border-slate-300 px-3 py-2.5 text-sm sm:w-80"
+                  class="min-h-[44px] w-full max-w-sm rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-slate-900 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 sm:w-80"
                   value={hostnameInput}
-                  placeholder="drrahman.com"
+                  placeholder="yourdomain.com"
                   aria-label="Custom domain hostname"
                   onInput={(e) => setHostnameInput((e.target as HTMLInputElement).value)}
                 />
@@ -254,7 +269,7 @@ export function DomainSettings({
                   type="button"
                   disabled={busy || !hostnameInput.trim()}
                   onClick={connect}
-                  class="rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
+                  class="min-h-[44px] rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
                 >
                   {busy ? "Connecting…" : "Connect domain"}
                 </button>

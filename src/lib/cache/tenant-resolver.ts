@@ -2,12 +2,15 @@ import type { PortfolioRecord } from "../db/schema";
 import { normalizeHost } from "../routing/host";
 import { TOMBSTONE_TTL_SECONDS } from "../repos/kv-cache-store";
 import {
+  DEFAULT_THEME_ID,
   FREE_THEME_IDS,
   PortfolioSchemaV1,
+  enforcePlanEntitlements,
   type Plan,
   type PortfolioSchemaV1 as PortfolioProfile,
   type ThemeId,
 } from "../schema/portfolio";
+import { migrateProfileTheme } from "../schema/theme-migration";
 import type {
   CacheStore,
   DomainRepo,
@@ -32,13 +35,14 @@ export type TenantResolution =
       source: "kv" | "d1";
       hostname: string;
       slug: string;
+      portfolioId?: string;
       profile: PortfolioProfile;
       payload: PublishedSitePayload;
       /** Server-derived plan (users.plan); "free" when unknown/legacy. */
       plan: Plan;
       /** Server-derived: Pro may hide, Free with tampered flag still shows. */
       showBadge: boolean;
-      /** Free plan + Pro theme in profile → clamped to "clean-swiss". */
+      /** Free plan + Pro theme in profile → clamped to Precision Index. */
       effectiveThemeId: ThemeId;
     }
   | {
@@ -69,7 +73,7 @@ export function deriveShowBadge(profile: PortfolioProfile, plan: Plan): boolean 
 /** Defense-in-depth theme clamp for downgraded / tampered Free profiles. */
 export function deriveEffectiveThemeId(profile: PortfolioProfile, plan: Plan): ThemeId {
   if (plan === "free" && !FREE_THEME_IDS.includes(profile.theme.id)) {
-    return "clean-swiss";
+    return DEFAULT_THEME_ID;
   }
   return profile.theme.id;
 }
@@ -103,6 +107,7 @@ export function buildPublishedPayload(
     plan,
     showBadge: deriveShowBadge(portfolio.publishedJson, plan),
     userId: portfolio.userId,
+    portfolioId: portfolio.id,
   };
 }
 
@@ -135,17 +140,18 @@ export async function resolveTenantByHost(
   // 1. KV read-through (re-validate cached payload against schema).
   const cached = await input.cache.get(hostname);
   if (cached?.status === "published") {
-    const parsed = PortfolioSchemaV1.safeParse(cached.profile);
+    const parsed = PortfolioSchemaV1.safeParse(migrateProfileTheme(cached.profile));
     if (parsed.success) {
       // Plan is server-derived at publish/sync time and stored on the
       // payload; recompute badge/theme from it — never trust a cached
       // `showBadge: false` on a Free payload.
       const plan: Plan = cached.plan ?? "free";
-      const showBadge = deriveShowBadge(parsed.data, plan);
-      const effectiveThemeId = deriveEffectiveThemeId(parsed.data, plan);
+      const normalizedProfile = enforcePlanEntitlements(parsed.data, plan).profile;
+      const showBadge = deriveShowBadge(normalizedProfile, plan);
+      const effectiveThemeId = deriveEffectiveThemeId(normalizedProfile, plan);
       const payload: PublishedSitePayload = {
         ...cached,
-        profile: parsed.data,
+        profile: normalizedProfile,
         plan,
         showBadge,
       };
@@ -154,7 +160,8 @@ export async function resolveTenantByHost(
         source: "kv",
         hostname,
         slug: cached.slug ?? slug ?? "",
-        profile: parsed.data,
+        portfolioId: cached.portfolioId,
+        profile: normalizedProfile,
         payload,
         plan,
         showBadge,
@@ -179,12 +186,13 @@ export async function resolveTenantByHost(
   }
 
   if (portfolio && portfolio.isPublished && portfolio.publishedJson) {
-    const parsed = PortfolioSchemaV1.safeParse(portfolio.publishedJson);
+    const parsed = PortfolioSchemaV1.safeParse(migrateProfileTheme(portfolio.publishedJson));
     if (parsed.success) {
       const plan = await fetchPlan(input.userRepo, portfolio.userId);
+      const normalizedProfile = enforcePlanEntitlements(parsed.data, plan).profile;
       const normalizedPortfolio: PortfolioRecord = {
         ...portfolio,
-        publishedJson: parsed.data,
+        publishedJson: normalizedProfile,
       };
       const payload = buildPublishedPayload(normalizedPortfolio, hostname, plan);
       await scheduleWrite(
@@ -196,11 +204,12 @@ export async function resolveTenantByHost(
         source: "d1",
         hostname,
         slug: portfolio.slug,
-        profile: parsed.data,
+        portfolioId: portfolio.id,
+        profile: normalizedProfile,
         payload,
         plan,
-        showBadge: deriveShowBadge(parsed.data, plan),
-        effectiveThemeId: deriveEffectiveThemeId(parsed.data, plan),
+        showBadge: deriveShowBadge(normalizedProfile, plan),
+        effectiveThemeId: deriveEffectiveThemeId(normalizedProfile, plan),
       };
     }
   }

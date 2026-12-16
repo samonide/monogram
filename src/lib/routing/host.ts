@@ -170,7 +170,7 @@ export function isValidExternalDomain(
   }
 
   const labels = hostname.split(".");
-  if (labels.length < 2) return fail(hostname, "Domain must include a top-level domain (e.g. drrahman.com)");
+  if (labels.length < 2) return fail(hostname, "Domain must include a top-level domain (e.g. yourdomain.com)");
   if (!labels.every(isValidLabel)) return fail(hostname, "Domain contains an invalid label");
 
   const tld = labels[labels.length - 1];

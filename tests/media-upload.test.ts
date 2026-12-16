@@ -7,6 +7,9 @@ import {
   createMediaUploadUrl,
   validateMediaUploadRequest,
 } from "../src/lib/api/media-service";
+import { uploadCompressedWebp } from "../src/components/console/SectionEditor";
+import { isAllowedAssetUrl } from "../src/lib/schema/portfolio";
+import { createKvSignedUploadUrl, verifyMediaUploadToken } from "../src/lib/repos/kv-media-store";
 import {
   MAX_COMPRESSED_THUMBNAIL_BYTES,
   compressAvatarToWebp,
@@ -15,6 +18,7 @@ import {
 } from "../src/lib/media/client-webp";
 import {
   createR2PresignedUploadUrl,
+  projectGalleryObjectKey,
   R2_IMMUTABLE_CACHE_CONTROL,
   R2_WEBP_CONTENT_TYPE,
 } from "../src/lib/repos/r2-media-store";
@@ -95,6 +99,58 @@ describe("createR2PresignedUploadUrl — signature & deterministic keys", () => 
     expect(result.publicUrl).toBe(
       "https://assets.monogram.cv/users/user_123/projects/w1.webp?v=7",
     );
+  });
+
+  it("derives the gallery key under the work item folder and accepts nested key overrides", async () => {
+    const { client } = fakeSigner();
+    expect(projectGalleryObjectKey("user_123", "w1", "gabc123")).toBe(
+      "users/user_123/projects/w1/gabc123.webp",
+    );
+    const result = await createR2PresignedUploadUrl({
+      ...CREDS,
+      client,
+      userId: "user_123",
+      kind: "gallery",
+      itemId: "w1",
+      imageId: "gabc123",
+      version: 9,
+    });
+    expect(result.key).toBe("users/user_123/projects/w1/gabc123.webp");
+    expect(result.publicUrl).toBe(
+      "https://assets.monogram.cv/users/user_123/projects/w1/gabc123.webp?v=9",
+    );
+    const overridden = await createR2PresignedUploadUrl({
+      ...CREDS,
+      client,
+      userId: "user_123",
+      kind: "gallery",
+      itemId: "w1",
+      imageId: "gabc123",
+      key: "users/user_123/projects/w1/custom.webp",
+    });
+    expect(overridden.key).toBe("users/user_123/projects/w1/custom.webp");
+  });
+
+  it("rejects missing or unsafe gallery itemId/imageId", async () => {
+    const base = { ...CREDS, client: fakeSigner().client, userId: "user_1", kind: "gallery" as const };
+    await expect(
+      createR2PresignedUploadUrl({ ...base, itemId: "w1" }),
+    ).rejects.toThrow(/imageId/);
+    await expect(
+      createR2PresignedUploadUrl({ ...base, itemId: "w1", imageId: "" }),
+    ).rejects.toThrow(/imageId/);
+    await expect(
+      createR2PresignedUploadUrl({ ...base, imageId: "g1" }),
+    ).rejects.toThrow(/itemId/);
+    await expect(
+      createR2PresignedUploadUrl({ ...base, itemId: "../evil", imageId: "g1" }),
+    ).rejects.toThrow(/Unsafe/);
+    await expect(
+      createR2PresignedUploadUrl({ ...base, itemId: "w1", imageId: "a/b" }),
+    ).rejects.toThrow(/Unsafe/);
+    await expect(
+      createR2PresignedUploadUrl({ ...base, itemId: "w1", imageId: ".." }),
+    ).rejects.toThrow(/Unsafe/);
   });
 
   it("real AwsClient produces a query-signed URL with X-Amz params", async () => {
@@ -219,6 +275,73 @@ describe("createMediaUploadUrl — validation & status codes", () => {
     expect(input.itemId).toBe("w1");
   });
 
+  it("200s for a gallery image with safe itemId and imageId", async () => {
+    const presign = fakePresign();
+    const outcome = await createMediaUploadUrl({ presign, r2: CREDS }, auth, {
+      kind: "gallery",
+      itemId: "w1",
+      imageId: "g1",
+      contentType: "image/webp",
+      sizeBytes: 1000,
+    });
+    expect(outcome.status).toBe(200);
+    const input = (presign.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
+    expect(input.kind).toBe("gallery");
+    expect(input.itemId).toBe("w1");
+    expect(input.imageId).toBe("g1");
+  });
+
+  it("400s when gallery itemId or imageId is missing or unsafe", async () => {
+    const deps = { presign: fakePresign(), r2: CREDS };
+    const base = { kind: "gallery" as const, contentType: "image/webp", sizeBytes: 1000 };
+    const cases = [
+      { input: base, code: "INVALID_ITEM_ID" },
+      { input: { ...base, itemId: "../evil", imageId: "g1" }, code: "INVALID_ITEM_ID" },
+      { input: { ...base, itemId: "w1" }, code: "INVALID_IMAGE_ID" },
+      { input: { ...base, itemId: "w1", imageId: "../evil" }, code: "INVALID_IMAGE_ID" },
+      { input: { ...base, itemId: "w1", imageId: "a/b" }, code: "INVALID_IMAGE_ID" },
+    ];
+    for (const item of cases) {
+      const outcome = await createMediaUploadUrl(deps, auth, item.input);
+      expect(outcome.status).toBe(400);
+      expect(outcome.body).toMatchObject({ code: item.code });
+    }
+    expect(
+      validateMediaUploadRequest({ ...base, itemId: "w1", imageId: "g1" }).ok,
+    ).toBe(true);
+  });
+
+  it("builds signed gallery upload URLs under the work item folder", async () => {
+    const result = await createKvSignedUploadUrl({
+      origin: "https://monogram.cv",
+      userId: "user_kv1",
+      kind: "gallery",
+      itemId: "w1",
+      imageId: "g1",
+      version: "v1",
+    });
+    expect(result.key).toBe("users/user_kv1/projects/w1/g1.webp");
+    expect(result.publicUrl).toBe(
+      "https://monogram.cv/media/users/user_kv1/projects/w1/g1.webp?v=v1",
+    );
+    await expect(
+      createKvSignedUploadUrl({
+        origin: "https://monogram.cv",
+        userId: "user_kv1",
+        kind: "gallery",
+        itemId: "w1",
+      }),
+    ).rejects.toThrow(/imageId/);
+    await expect(
+      createKvSignedUploadUrl({
+        origin: "https://monogram.cv",
+        userId: "user_kv1",
+        kind: "gallery",
+        imageId: "g1",
+      }),
+    ).rejects.toThrow(/itemId/);
+  });
+
   it("400s on bad kind, MIME type, and size bounds", async () => {
     const deps = { presign: fakePresign(), r2: CREDS };
     expect((await createMediaUploadUrl(deps, auth, { ...validAvatar, kind: "video" })).status).toBe(400);
@@ -322,6 +445,44 @@ describe("POST /api/media/upload-url route", () => {
       "Content-Type": "image/webp",
       "Cache-Control": R2_IMMUTABLE_CACHE_CONTROL,
     });
+  });
+
+  it("200s with a gallery presigned URL including imageId", async () => {
+    const res = await uploadUrlPOST(
+      routeContext(
+        {
+          kind: "gallery",
+          itemId: "w1",
+          imageId: "g1",
+          contentType: "image/webp",
+          sizeBytes: 42_000,
+        },
+        {
+          auth: () => ({ userId: "user_123" }),
+          runtime: {
+            env: {
+              R2_ACCOUNT_ID: CREDS.accountId,
+              R2_ACCESS_KEY_ID: CREDS.accessKeyId,
+              R2_SECRET_ACCESS_KEY: CREDS.secretAccessKey,
+            },
+          },
+        },
+      ),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.key).toBe("users/user_123/projects/w1/g1.webp");
+    expect(String(body.publicUrl)).toContain("users/user_123/projects/w1/g1.webp?v=");
+    expect(
+      isAllowedAssetUrl(String(body.publicUrl), "https://assets.monogram.cv", "user_123"),
+    ).toBe(true);
+    expect(
+      isAllowedAssetUrl(
+        String(body.publicUrl),
+        "https://assets.monogram.cv",
+        "user_other",
+      ),
+    ).toBe(false);
   });
 
   it("400s on traversal without touching R2", async () => {
@@ -480,6 +641,59 @@ describe("validateImageFile", () => {
     expect(validateImageFile({ type: "image/gif", size: 100 }).valid).toBe(false);
     expect(validateImageFile({ type: "image/png", size: 0 }).error).toMatch(/empty/);
     expect(validateImageFile({ type: "image/png", size: 5 * 1024 * 1024 + 1 }).valid).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// uploadCompressedWebp — multipart fields per upload kind
+// ---------------------------------------------------------------------------
+
+describe("uploadCompressedWebp", () => {
+  it("sends gallery itemId and imageId to upload-url and PUTs with required headers", async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request, _init?: RequestInit) => {
+      if (String(url).endsWith("/api/media/upload-url")) {
+        return new Response(
+          JSON.stringify({
+            uploadUrl: "https://upload.example/put",
+            publicUrl:
+              "https://assets.monogram.cv/users/user_123/projects/w1/g1.webp?v=1",
+            requiredHeaders: {
+              "Content-Type": R2_WEBP_CONTENT_TYPE,
+              "Cache-Control": R2_IMMUTABLE_CACHE_CONTROL,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const blob = new Blob(["webp-bytes"], { type: "image/webp" });
+      const publicUrl = await uploadCompressedWebp(blob, "gallery", "w1", "g1");
+      expect(publicUrl).toBe(
+        "https://assets.monogram.cv/users/user_123/projects/w1/g1.webp?v=1",
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const [firstUrl, firstInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(firstUrl).toBe("/api/media/upload-url");
+      expect(JSON.parse(String(firstInit.body))).toEqual({
+        kind: "gallery",
+        itemId: "w1",
+        imageId: "g1",
+        contentType: "image/webp",
+        sizeBytes: blob.size,
+      });
+      const [putUrl, putInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+      expect(putUrl).toBe("https://upload.example/put");
+      expect(putInit.method).toBe("PUT");
+      expect(putInit.headers).toEqual({
+        "Content-Type": R2_WEBP_CONTENT_TYPE,
+        "Cache-Control": R2_IMMUTABLE_CACHE_CONTROL,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -678,6 +892,109 @@ describe("Free-tier Workers KV media fallback", () => {
     expect(getRes.headers.get("Cache-Control")).toBe(R2_IMMUTABLE_CACHE_CONTROL);
     const served = new Uint8Array(await getRes.arrayBuffer());
     expect(Array.from(served)).toEqual([82, 73, 70, 70, 1, 2, 3]);
+  });
+
+  it("issues and serves signed gallery uploads under the work item folder", async () => {
+    const { kv } = makeMemoryKv();
+    const res = await uploadUrlPOST(
+      routeContext(
+        {
+          kind: "gallery",
+          itemId: "w1",
+          imageId: "g1",
+          contentType: "image/webp",
+          sizeBytes: 1200,
+        },
+        {
+          auth: () => ({ userId: "user_kv1" }),
+          runtime: { env: { KV: kv, CLERK_SECRET_KEY: "test_secret" } },
+        },
+      ),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.key).toBe("users/user_kv1/projects/w1/g1.webp");
+    expect(String(body.uploadUrl)).toContain("https://monogram.cv/api/media/upload?");
+    expect(String(body.publicUrl)).toContain(
+      "https://monogram.cv/media/users/user_kv1/projects/w1/g1.webp?v=",
+    );
+    const payload = new Uint8Array([82, 73, 70, 70, 9, 8, 7]).buffer;
+    const putRes = await uploadPUT({
+      request: new Request(String(body.uploadUrl), {
+        method: "PUT",
+        headers: body.requiredHeaders as Record<string, string>,
+        body: payload,
+      }),
+      locals: {
+        auth: () => ({ userId: "user_kv1" }),
+        runtime: { env: { KV: kv, CLERK_SECRET_KEY: "test_secret" } },
+      },
+    } as unknown as Parameters<typeof uploadPUT>[0]);
+    expect(putRes.status).toBe(200);
+    const getRes = await mediaFileGET({
+      params: { key: "users/user_kv1/projects/w1/g1.webp" },
+      locals: { runtime: { env: { KV: kv } } },
+    } as unknown as Parameters<typeof mediaFileGET>[0]);
+    expect(getRes.status).toBe(200);
+    const served = new Uint8Array(await getRes.arrayBuffer());
+    expect(Array.from(served)).toEqual([82, 73, 70, 70, 9, 8, 7]);
+  });
+
+  it("signs avatar, project, and gallery uploads whose publicUrls pass the production app-host allowlist", async () => {
+    const origin = "https://monogram-cv.pages.dev";
+    const appHost = "monogram-cv.pages.dev";
+    const assets = "https://assets.monogram.cv";
+    const userId = "user_kv1";
+    const deps = {
+      kvFallback: {
+        enabled: true,
+        origin,
+        signingSecret: "test_secret",
+      },
+    };
+    const cases = [
+      { kind: "avatar" as const, expectedKey: "users/user_kv1/avatar.webp" },
+      { kind: "project" as const, itemId: "w1", expectedKey: "users/user_kv1/projects/w1.webp" },
+      {
+        kind: "gallery" as const,
+        itemId: "w1",
+        imageId: "g1",
+        expectedKey: "users/user_kv1/projects/w1/g1.webp",
+      },
+    ];
+    for (const input of cases) {
+      const outcome = await createMediaUploadUrl(deps, userId, {
+        kind: input.kind,
+        ...(input.itemId ? { itemId: input.itemId } : {}),
+        ...(input.imageId ? { imageId: input.imageId } : {}),
+        contentType: "image/webp",
+        sizeBytes: 1200,
+      });
+      expect(outcome.status, input.kind).toBe(200);
+      const body = outcome.body;
+      expect(body.key).toBe(input.expectedKey);
+      expect(String(body.publicUrl).startsWith(`${origin}/media/${input.expectedKey}?v=`)).toBe(true);
+      expect(
+        isAllowedAssetUrl(String(body.publicUrl), assets, userId, appHost),
+        input.kind,
+      ).toBe(true);
+      expect(isAllowedAssetUrl(String(body.publicUrl), assets, "user_other", appHost)).toBe(false);
+      expect(
+        isAllowedAssetUrl(String(body.publicUrl), assets, userId, "other-app.pages.dev"),
+      ).toBe(false);
+
+      const upload = new URL(String(body.uploadUrl));
+      expect(upload.origin).toBe(origin);
+      expect(upload.pathname).toBe("/api/media/upload");
+      expect(
+        await verifyMediaUploadToken({
+          key: upload.searchParams.get("key") ?? "",
+          expires: upload.searchParams.get("expires"),
+          sig: upload.searchParams.get("sig"),
+          signingSecret: "test_secret",
+        }),
+      ).toBe(true);
+    }
   });
 
   it("rejects tampered HMAC signatures on PUT /api/media/upload", async () => {

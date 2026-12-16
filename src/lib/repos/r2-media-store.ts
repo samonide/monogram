@@ -56,6 +56,18 @@ export function projectThumbnailObjectKey(userId: string, itemId: string): strin
   return `users/${user}/projects/${item}.webp`;
 }
 
+/** Deterministic gallery-image key: `users/<userId>/projects/<itemId>/<imageId>.webp`. */
+export function projectGalleryObjectKey(
+  userId: string,
+  itemId: string,
+  imageId: string,
+): string {
+  const user = assertSafePathSegment(userId, "userId");
+  const item = assertSafePathSegment(itemId, "itemId");
+  const image = assertSafePathSegment(imageId, "imageId");
+  return `users/${user}/projects/${item}/${image}.webp`;
+}
+
 // ---------------------------------------------------------------------------
 // Presigned direct uploads (Phase 5)
 // ---------------------------------------------------------------------------
@@ -134,6 +146,10 @@ export async function createR2PresignedUploadUrl(
   } else if (input.kind === "project") {
     if (!input.itemId) throw new Error("itemId is required for project uploads");
     key = projectThumbnailObjectKey(userId, input.itemId);
+  } else if (input.kind === "gallery") {
+    if (!input.itemId) throw new Error("itemId is required for gallery uploads");
+    if (!input.imageId) throw new Error("imageId is required for gallery uploads");
+    key = projectGalleryObjectKey(userId, input.itemId, input.imageId);
   } else {
     throw new Error(`Unknown upload kind: ${JSON.stringify(input.kind)}`);
   }
@@ -207,6 +223,10 @@ export class R2MediaStore implements MediaStore {
     return projectThumbnailObjectKey(userId, itemId);
   }
 
+  projectGalleryKey(userId: string, itemId: string, imageId: string): string {
+    return projectGalleryObjectKey(userId, itemId, imageId);
+  }
+
   async createPresignedUploadUrl(
     input: CreateR2PresignedUploadUrlInput,
   ): Promise<PresignedUploadUrl> {
@@ -219,6 +239,7 @@ export class R2MediaStore implements MediaStore {
       userId: input.userId,
       kind: input.kind,
       itemId: input.itemId,
+      imageId: input.imageId,
       key: input.key,
       expiresInSeconds: input.expiresInSeconds,
       version: input.version,

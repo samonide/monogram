@@ -803,7 +803,7 @@ describe("DomainSettings SSR", () => {
       h(DomainSettings, { plan: "pro", appHost: "monogram.cv", domain: null, isPublished: false }),
     );
     expect(html).toContain("Connect domain");
-    expect(html).toContain("drrahman.com");
+    expect(html).toContain("yourdomain.com");
     expect(html).toContain("fallback.monogram.cv");
     expect(html).toContain("CNAME");
   });
@@ -824,8 +824,8 @@ describe("DomainSettings SSR", () => {
       }),
     );
     expect(html).toContain("drjane.com");
-    expect(html).toContain("Status: pending");
-    expect(html).toContain("SSL: pending");
+    expect(html).toContain("Pending");
+    expect(html).toContain("SSL pending");
     expect(html).toContain("Verify DNS &amp; SSL");
     expect(html).toContain("Disconnect");
     expect(html).toContain("fallback.monogram.cv");
@@ -843,7 +843,8 @@ describe("DomainSettings SSR", () => {
         isPublished: false,
       }),
     );
-    expect(html).toContain("Status: active");
+    expect(html).toContain("Active");
+    expect(html).toContain("SSL active");
     expect(html).toContain("publish your site");
     expect(html).toContain("Disconnect");
   });

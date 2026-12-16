@@ -422,7 +422,7 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
                   class={inputCls}
                   type="text"
                   value={form.fullName}
-                  placeholder="Dr. Jane Doe"
+                  placeholder="Your full name"
                   autocomplete="name"
                   onInput={(e) => updateName((e.target as HTMLInputElement).value)}
                 />
@@ -435,7 +435,7 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
                   class={inputCls}
                   type="text"
                   value={form.headline}
-                  placeholder="Cardiologist &amp; Clinical Educator"
+                  placeholder="Your role or specialty"
                   onInput={(e) => update({ headline: (e.target as HTMLInputElement).value })}
                 />
                 <FieldError message={errors.headline} />
@@ -447,7 +447,7 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
                   class={inputCls}
                   type="text"
                   value={form.location}
-                  placeholder="Dhaka, Bangladesh"
+                  placeholder="City, Country"
                   onInput={(e) => update({ location: (e.target as HTMLInputElement).value })}
                 />
                 <FieldError message={errors.location} />
@@ -579,7 +579,7 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
                     class={inputCls}
                     type="text"
                     value={row.label}
-                    placeholder="Years in Practice"
+                    placeholder="e.g. Years in Practice"
                     onInput={(e) => {
                       const value = (e.target as HTMLInputElement).value;
                       setForm((prev) => ({
@@ -598,7 +598,7 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
                     class={inputCls}
                     type="text"
                     value={row.value}
-                    placeholder="12+"
+                    placeholder="e.g. 12+"
                     onInput={(e) => {
                       const value = (e.target as HTMLInputElement).value;
                       setForm((prev) => ({
@@ -707,7 +707,7 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
                       class={inputCls}
                       type="url"
                       value={row.url}
-                      placeholder="https://example.com/case-study"
+                      placeholder="https://yourdomain.com/case-study"
                       onInput={(e) => {
                         const value = (e.target as HTMLInputElement).value;
                         setForm((prev) => ({ ...prev, workItems: prev.workItems.map((w, j) => (j === i ? { ...w, url: value } : w)) }));
@@ -723,7 +723,7 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
                       class={inputCls}
                       type="text"
                       value={row.tag}
-                      placeholder="Case Study · 2025"
+                      placeholder="e.g. Case Study · 2025"
                       onInput={(e) => {
                         const value = (e.target as HTMLInputElement).value;
                         setForm((prev) => ({ ...prev, workItems: prev.workItems.map((w, j) => (j === i ? { ...w, tag: value } : w)) }));

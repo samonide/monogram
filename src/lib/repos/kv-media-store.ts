@@ -2,6 +2,7 @@ import {
   assertSafePathSegment,
   avatarObjectKey,
   PRESIGNED_UPLOAD_EXPIRES_SECONDS,
+  projectGalleryObjectKey,
   projectThumbnailObjectKey,
   R2_IMMUTABLE_CACHE_CONTROL,
   R2_WEBP_CONTENT_TYPE,
@@ -108,8 +109,9 @@ export async function verifyMediaUploadToken(input: {
 export interface CreateKvSignedUploadUrlInput {
   origin: string;
   userId: string;
-  kind: "avatar" | "project";
+  kind: "avatar" | "project" | "gallery";
   itemId?: string;
+  imageId?: string;
   signingSecret?: string;
   version?: string | number;
   now?: Date;
@@ -119,10 +121,18 @@ export interface CreateKvSignedUploadUrlInput {
 export async function createKvSignedUploadUrl(
   input: CreateKvSignedUploadUrlInput,
 ): Promise<PresignedUploadUrl> {
-  const key =
-    input.kind === "avatar"
-      ? avatarObjectKey(input.userId)
-      : projectThumbnailObjectKey(input.userId, input.itemId ?? "");
+  let key: string;
+  if (input.kind === "avatar") {
+    key = avatarObjectKey(input.userId);
+  } else if (input.kind === "project") {
+    key = projectThumbnailObjectKey(input.userId, input.itemId ?? "");
+  } else if (input.kind === "gallery") {
+    if (!input.itemId) throw new Error("itemId is required for gallery uploads");
+    if (!input.imageId) throw new Error("imageId is required for gallery uploads");
+    key = projectGalleryObjectKey(input.userId, input.itemId, input.imageId);
+  } else {
+    throw new Error(`Unknown upload kind: ${JSON.stringify(input.kind)}`);
+  }
 
   const origin = input.origin.replace(/\/+$/, "");
   const nowMs = (input.now ?? new Date()).getTime();

@@ -71,14 +71,14 @@ function filledForm(preset: ProfessionPreset = "doctor"): WizardFormState {
         title: "Minimally Invasive Knee Protocol",
         subtitle: "Case Study · 2025",
         description: "Cut recovery time by a third.",
-        url: "https://example.com/case-study",
+        url: "https://janedoe.dev/case-study",
         tag: "Case Study",
       },
     ],
     services: [{ id: "s1", name: "Outpatient Review", description: "", meta: "Telehealth" }],
     primaryActionType: "email",
     primaryActionLabel: "Email me",
-    primaryActionValue: "jane@example.com",
+    primaryActionValue: "jane@janedoe.dev",
     links: [
       { id: "l1", platform: "linkedin", label: "", url: "https://www.linkedin.com/in/janedoe" },
     ],
@@ -329,7 +329,7 @@ describe("createInitialWizardForm / applyPresetSelection", () => {
 
   it("defaults to the general preset", () => {
     expect(createInitialWizardForm().preset).toBe("general");
-    expect(createInitialWizardForm().themeId).toBe("clean-swiss");
+    expect(createInitialWizardForm().themeId).toBe("precision-index");
   });
 
   it("applyPresetSelection switches preset/theme/order for all 6 while preserving entered details", () => {
@@ -466,18 +466,27 @@ describe("validateWizardStep", () => {
     expect(validateWizardStep(5, { ...base, slug: "dr-jane-doe" }).valid).toBe(true);
   });
 
-  it("step 5: primary action format per type", () => {
+  it("step 5: primary action format per type and blank contact blocks with an inline error", () => {
     const base = filledForm();
     const bad = (patch: Partial<WizardFormState>) => validateWizardStep(5, { ...base, ...patch });
     expect(bad({ primaryActionType: "email", primaryActionValue: "not-an-email" }).valid).toBe(false);
-    expect(bad({ primaryActionType: "email", primaryActionValue: "jane@example.com" }).valid).toBe(true);
+    expect(bad({ primaryActionType: "email", primaryActionValue: "jane@janedoe.dev" }).valid).toBe(true);
     expect(bad({ primaryActionType: "whatsapp", primaryActionValue: "01700000000" }).valid).toBe(false);
-    expect(bad({ primaryActionType: "whatsapp", primaryActionValue: "+8801700000000" }).valid).toBe(true);
-    expect(bad({ primaryActionType: "phone", primaryActionValue: "+15550102030" }).valid).toBe(true);
-    expect(bad({ primaryActionType: "booking", primaryActionValue: "http://example.com/book" }).valid).toBe(false);
-    expect(bad({ primaryActionType: "booking", primaryActionValue: "https://example.com/book" }).valid).toBe(true);
-    expect(bad({ primaryActionType: "url", primaryActionValue: "https://example.com" }).valid).toBe(true);
+    expect(bad({ primaryActionType: "whatsapp", primaryActionValue: "+31201234567" }).valid).toBe(true);
+    expect(bad({ primaryActionType: "phone", primaryActionValue: "+31201234567" }).valid).toBe(true);
+    expect(bad({ primaryActionType: "booking", primaryActionValue: "http://yourdomain.com/book" }).valid).toBe(false);
+    expect(bad({ primaryActionType: "booking", primaryActionValue: "https://yourdomain.com/book" }).valid).toBe(true);
+    expect(bad({ primaryActionType: "url", primaryActionValue: "https://yourdomain.com" }).valid).toBe(true);
     expect(bad({ primaryActionLabel: "" }).valid).toBe(false);
+
+    const blank = bad({ primaryActionType: "email", primaryActionValue: "   " });
+    expect(blank.valid).toBe(false);
+    expect(blank.errors.primaryActionValue).toMatch(/valid email address/i);
+    const badPhone = bad({ primaryActionType: "phone", primaryActionValue: "nope" });
+    expect(badPhone.errors.primaryActionValue).toMatch(/valid phone number/i);
+    expect(badPhone.errors.primaryActionValue).not.toContain("5".repeat(3));
+    const badUrl = bad({ primaryActionType: "url", primaryActionValue: "not a url" });
+    expect(badUrl.errors.primaryActionValue).toMatch(/valid https:\/\/ URL/i);
   });
 
   it("step 5: links must be https when present; blank rows ignored", () => {
@@ -491,7 +500,7 @@ describe("validateWizardStep", () => {
     expect(
       validateWizardStep(5, {
         ...base,
-        links: [{ id: "l1", platform: "linkedin", label: "", url: "http://linkedin.example" }],
+        links: [{ id: "l1", platform: "linkedin", label: "", url: "http://linkedin.com/in/jane" }],
       }).valid,
     ).toBe(false);
     expect(
@@ -536,25 +545,23 @@ describe("buildProfileFromWizardForm", () => {
     expect(profile.work.titleOverride).toBe(ROLE_PRESETS.doctor.workLabel);
     expect(profile.services.titleOverride).toBe(ROLE_PRESETS.doctor.servicesLabel);
     expect(profile.sectionOrder).toEqual(ROLE_PRESETS.doctor.defaultSectionOrder);
-    expect(profile.theme.id).toBe("compact-showcase");
+    expect(profile.theme.id).toBe("field-notes");
     expect(profile.theme.hideFooterBadge).toBe(false);
   });
 
-  it("produces a valid profile even from completely sparse input", () => {
+  it("rejects a blank contact action instead of filling a fake fallback", () => {
     for (const preset of PRESETS) {
-      const profile = buildProfileFromWizardForm(createInitialWizardForm(preset));
-      expect(() => PortfolioSchemaV1.parse(profile), preset).not.toThrow();
-      expect(profile.identity.avatar.mode).toBe("monogram");
-      expect(profile.identity.fullName.length).toBeGreaterThanOrEqual(2);
-      expect(profile.identity.headline.length).toBeGreaterThanOrEqual(4);
-      expect(profile.contact.primaryAction.value.length).toBeGreaterThan(0);
+      expect(() => buildProfileFromWizardForm(createInitialWizardForm(preset))).toThrow(
+        /Enter a valid/i,
+      );
     }
   });
 
-  it("produces a valid profile from name+headline only", () => {
+  it("produces a valid profile from name+headline plus a real contact action", () => {
     const form = createInitialWizardForm("general");
     form.fullName = "Madonna";
     form.headline = "Singer";
+    form.primaryActionValue = "madonna@madonna.dev";
     const profile = buildProfileFromWizardForm(form);
     expect(() => PortfolioSchemaV1.parse(profile)).not.toThrow();
     expect(profile.identity.avatar.initials).toBe("M");
@@ -595,11 +602,14 @@ describe("buildProfileFromWizardForm", () => {
     expect(JSON.stringify(profile)).not.toContain("data:image");
   });
 
-  it("omits empty location and fills a safe primary-action fallback", () => {
+  it("omits empty location and rejects an invalid primary action instead of saving a fallback", () => {
     const form = { ...filledForm(), location: "   ", primaryActionValue: "bogus" };
-    const profile = buildProfileFromWizardForm(form);
+    expect(() => buildProfileFromWizardForm(form)).toThrow(/Enter a valid/i);
+
+    const valid = { ...filledForm(), location: "   " };
+    const profile = buildProfileFromWizardForm(valid);
     expect(profile.identity.location).toBeUndefined();
-    expect(profile.contact.primaryAction.value).toBe("hello@example.com");
+    expect(profile.contact.primaryAction.value).toBe("jane@janedoe.dev");
     expect(() => PortfolioSchemaV1.parse(profile)).not.toThrow();
   });
 });
@@ -630,7 +640,7 @@ describe("PreSignupPreview (SSR)", () => {
     expect(html).toContain("Pro");
     expect(html).toContain("Desktop");
     expect(html).toContain("Mobile");
-    // Real theme component rendered live (doctor default = compact-showcase).
+    // Real theme component rendered live (doctor default = field-notes).
     expect(html).toContain("Dr. Jane Doe");
     expect(html).toContain("Built with monogram.cv"); // showBadge=true in preview
   });
@@ -681,14 +691,14 @@ describe("preview avatar isolation (MonogramAvatar + themes + tenant)", () => {
         },
       },
     };
-    const Component = THEME_REGISTRY["clean-swiss"].Component;
+    const Component = THEME_REGISTRY["precision-index"].Component;
     const withPreview = render(
       <Component profile={profile} showBadge={true} previewAvatarDataUrl={VALID_WEBP} />,
     );
     expect(withPreview).toContain("https://assets.monogram.cv/users/u1/avatar.webp");
     expect(withPreview).not.toContain(VALID_WEBP);
 
-    const monogramProfile = buildDefaultPreviewProfile("doctor", "clean-swiss");
+    const monogramProfile = buildDefaultPreviewProfile("doctor", "precision-index");
     const previewed = render(
       <Component profile={monogramProfile} showBadge={true} previewAvatarDataUrl={VALID_WEBP} />,
     );
@@ -780,21 +790,23 @@ describe("page contracts", () => {
     expect(layoutSource).toContain("/favicon.svg");
   });
 
-  it("index renders the upgraded luxury showcase and links directly to /studio and /wizard", () => {
+  it("index renders the real theme showcase and links to /wizard only", () => {
     expect(indexSource).toContain("BaseLayout");
-    expect(indexSource).toContain("<LuxuryShowcase client:load />");
+    expect(indexSource).toContain("<ThemeShowcase client:load />");
     for (const token of [
       "#themes",
       "#how-it-works",
       "#pricing",
-      "/studio",
       "/wizard",
-      "/admin",
       "SVG & PNG",
     ]) {
       expect(indexSource).toContain(token);
     }
-    expect(indexSource).toContain("STUDIO_THEME_LIST");
+    expect(indexSource).not.toContain("/" + "studio");
+    expect(indexSource).not.toContain("/admin");
+    expect(indexSource).not.toContain("LuxuryShowcase");
+    expect(indexSource).not.toContain("STUDIO_THEME_LIST");
+    expect(indexSource).not.toContain("CUSTOMER_TESTIMONIALS");
     expect(indexSource).toContain("PricingSection");
     expect(indexSource).toContain("FaqSection");
   });

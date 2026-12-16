@@ -27,6 +27,7 @@ export const POST: APIRoute = async (context) => {
     const outcome = await createMediaUploadUrl(buildMediaServiceDeps(context.locals, origin), auth, {
       kind: parsed.body.kind,
       itemId: parsed.body.itemId,
+      imageId: parsed.body.imageId,
       contentType: parsed.body.contentType,
       sizeBytes: parsed.body.sizeBytes,
     });

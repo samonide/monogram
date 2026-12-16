@@ -7,6 +7,7 @@ vi.mock("astro:middleware", () => ({
 import {
   createOnRequest,
   decideProtectedAppAccess,
+  isOwnerInquiryRoute,
   isProtectedAppRoute,
   onRequest,
   stripTenantScriptTags,
@@ -138,6 +139,34 @@ describe("host-first middleware", () => {
     expect(await res.text()).toBe("rewrote:/tenant");
     expect(next).toHaveBeenCalledWith("/tenant");
     expect((ctx.locals.tenant as { status: string })?.status).toBe("not_found");
+  });
+
+  it("preserves tenant query params in the /tenant rewrite and still 405s POST", async () => {
+    const searches = [
+      "?inquiry=sent&ref=ABC12345",
+      "?inquiry=error&field=email&token=tok123",
+      "?inquiry=rate&retry=300",
+      "?utm_source=bio&inquiry=sent&ref=XYZ98765",
+    ];
+    for (const search of searches) {
+      const ctx = makeContext(`https://jane.monogram.cv/${search}`, "jane.monogram.cv");
+      const next = vi.fn(async (target?: string) => new Response(`rewrote:${target}`));
+      const res = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
+        ctx,
+        next,
+      ))!;
+      expect(res.status, search).toBe(200);
+      expect(await res.text(), search).toBe(`rewrote:/tenant${search}`);
+      expect(next, search).toHaveBeenCalledWith(`/tenant${search}`);
+    }
+
+    const postNext = vi.fn(async () => new Response("should-not-run"));
+    const postRes = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
+      makeContext("https://jane.monogram.cv/?inquiry=sent&ref=ABC12345", "jane.monogram.cv", "POST"),
+      postNext,
+    ))!;
+    expect(postRes.status).toBe(405);
+    expect(postNext).not.toHaveBeenCalled();
   });
 });
 
@@ -425,5 +454,67 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     expect(robots.headers.get("x-content-type-options")).toBe("nosniff");
     expect(robots.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
     expect(counter.calls).toBe(0);
+  });
+});
+
+describe("owner inquiry routes (public POST, Clerk-context GET/PATCH/DELETE)", () => {
+  it("classifies /api/inquiries and /api/inquiries/:id as owner inquiry routes only", () => {
+    expect(isOwnerInquiryRoute("/api/inquiries")).toBe(true);
+    expect(isOwnerInquiryRoute("/api/inquiries/abc")).toBe(true);
+    expect(isOwnerInquiryRoute("/api/inquiriesfoo")).toBe(false);
+    expect(isOwnerInquiryRoute("/api/portfolio")).toBe(false);
+  });
+
+  it("runs Clerk for owner GET/PATCH/DELETE so locals.auth is populated", async () => {
+    const counter = { calls: 0 };
+    const handler = createOnRequest({
+      runClerkMiddleware: fakeClerkRunner("user_owner", counter),
+    }) as unknown as Handler;
+    const next = vi.fn(async () => new Response(JSON.stringify({ inquiries: [] }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }));
+
+    for (const method of ["GET", "PATCH", "DELETE"]) {
+      const ctx = makeClerkContext(
+        method === "GET" ? "https://monogram.cv/api/inquiries" : "https://monogram.cv/api/inquiries/inq1",
+        "monogram.cv",
+        method,
+      );
+      const res = await handler(ctx, next);
+      expect(res.status, method).toBe(200);
+      const auth = ctx.locals.auth as (() => { userId: string | null }) | undefined;
+      expect(auth?.().userId, method).toBe("user_owner");
+    }
+    expect(counter.calls).toBe(3);
+  });
+
+  it("keeps public POST /api/inquiries free of Clerk and passes through", async () => {
+    const counter = { calls: 0 };
+    const handler = createOnRequest({
+      runClerkMiddleware: fakeClerkRunner("user_owner", counter),
+    }) as unknown as Handler;
+    const next = vi.fn(async () => new Response(null, { status: 303, headers: { Location: "https://jane.monogram.cv/?inquiry=sent" } }));
+
+    const res = await handler(
+      makeClerkContext("https://monogram.cv/api/inquiries", "monogram.cv", "POST"),
+      next,
+    );
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toContain("inquiry=sent");
+    expect(counter.calls).toBe(0);
+    expect(next).toHaveBeenCalledWith();
+  });
+
+  it("passes owner inquiry requests through without Clerk when keys are missing (handlers return 401)", async () => {
+    const counter = { calls: 0 };
+    const handler = createOnRequest({
+      runClerkMiddleware: fakeClerkRunner("user_owner", counter),
+    }) as unknown as Handler;
+    const next = vi.fn(async () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 }));
+    const res = await handler(makeContext("https://monogram.cv/api/inquiries", "monogram.cv"), next);
+    expect(res.status).toBe(401);
+    expect(counter.calls).toBe(0);
+    expect(next).toHaveBeenCalledWith();
   });
 });

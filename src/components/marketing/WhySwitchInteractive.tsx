@@ -1,60 +1,23 @@
 import { useMemo, useState } from "preact/hooks";
 import { renderSVG } from "uqr";
-import {
-  renderMonogramSvgString,
-  type MonogramConfig,
-  type MonogramFinish,
-} from "../../schema/portfolio";
+import { MonogramAvatar } from "../../themes/components/MonogramAvatar";
 import {
   ANTI_SLOP_COMPARISON,
   ROLE_PRESET_PREVIEWS,
   type RolePresetPreview,
 } from "./marketing-data";
 
-type FrameOption = MonogramConfig["frame"];
-
-const CARD_SHAPES: Array<{ id: FrameOption; label: string }> = [
-  { id: "square", label: "Square" },
-  { id: "circle", label: "Circle" },
-  { id: "arch", label: "Arch" },
-  { id: "seal", label: "Seal" },
-];
-
-const CARD_FINISHES: Array<{ id: MonogramFinish; label: string; swatch: string }> = [
-  { id: "ink", label: "Navy Ink", swatch: "#1A273B" },
-  { id: "obsidian", label: "Obsidian", swatch: "#0F172A" },
-  { id: "brass", label: "Brass", swatch: "#B88B4A" },
-  { id: "travertine", label: "Stone", swatch: "#E5DDD0" },
-];
-
 export function WhySwitchInteractive() {
   const [roleId, setRoleId] = useState<RolePresetPreview["id"]>("doctor");
-  const [shape, setShape] = useState<FrameOption>("seal");
-  const [finish, setFinish] = useState<MonogramFinish>("ink");
 
   const activeRole = useMemo(
     () => ROLE_PRESET_PREVIEWS.find((r) => r.id === roleId) ?? ROLE_PRESET_PREVIEWS[0],
     [roleId],
   );
 
-  const monogramSvg = useMemo(
-    () =>
-      renderMonogramSvgString(
-        {
-          initials: "EV",
-          frame: shape,
-          weight: "regular",
-          finish,
-        },
-        "#1D4ED8",
-        48,
-      ),
-    [shape, finish],
-  );
-
   const qrSvg = useMemo(
     () =>
-      renderSVG("https://elena-vance.monogram.cv", {
+      renderSVG("https://your-name.monogram.cv", {
         border: 1,
         pixelSize: 4,
         blackColor: "#0F172A",
@@ -78,7 +41,7 @@ export function WhySwitchInteractive() {
               <span class="text-[13px] font-semibold text-blue-700">Structured Authoring</span>
             </div>
             <span class="rounded-full bg-slate-100 px-2.5 py-1 font-mono text-[11.5px] font-semibold text-slate-600">
-              ~4 min setup
+              Sample data
             </span>
           </div>
 
@@ -87,14 +50,14 @@ export function WhySwitchInteractive() {
           </h3>
 
           <p class="mt-2.5 max-w-[56ch] text-[15px] leading-[1.6] text-slate-600">
-            Pick your profession and Studio surfaces the exact fields peers check first — clinical registries, built commissions, lab publications, or board mandates.
+            Pick your profession and the wizard surfaces relevant fields — clinical focus, built work, publications, or board experience.
           </p>
 
           {/* Interactive Role Preset Switcher */}
           <div class="mt-6">
             <div
               role="tablist"
-              aria-label="Inspect role preset fields"
+              aria-label="Inspect sample role preset fields"
               class="mk-seg"
             >
               {ROLE_PRESET_PREVIEWS.map((preset) => {
@@ -115,7 +78,7 @@ export function WhySwitchInteractive() {
             </div>
           </div>
 
-          {/* Live Dynamic Field Ledger */}
+          {/* Sample field ledger */}
           <div
             key={activeRole.id}
             role="tabpanel"
@@ -142,114 +105,63 @@ export function WhySwitchInteractive() {
         </div>
       </article>
 
-      {/* Card 02 · Print-Ready Monogram & Conference QR Calling Card (5 cols) */}
+      {/* Card 02 · Monogram avatar & QR download (5 cols) */}
       <article class="mk-card mk-card--lift flex min-w-0 flex-col justify-between p-6 sm:p-8 lg:col-span-5">
         <div>
-          <div class="flex items-center gap-2.5">
-            <span class="mk-icon-chip" aria-hidden="true">
-              <svg viewBox="0 0 20 20" fill="none" class="h-4 w-4">
-                <rect x="3" y="3" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.6" />
-                <rect x="11.5" y="3" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.6" />
-                <rect x="3" y="11.5" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.6" />
-                <path d="M12 12h2v2h-2zM15 15h2v2h-2z" fill="currentColor" />
-              </svg>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="mk-icon-chip" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" class="h-4 w-4">
+                  <rect x="3" y="3" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.6" />
+                  <rect x="11.5" y="3" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.6" />
+                  <rect x="3" y="11.5" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.6" />
+                  <path d="M12 12h2v2h-2zM15 15h2v2h-2z" fill="currentColor" />
+                </svg>
+              </span>
+              <span class="text-[13px] font-semibold text-blue-700">Physical-to-Digital Identity</span>
+            </div>
+            <span class="rounded-full bg-slate-100 px-2.5 py-1 font-mono text-[11.5px] font-semibold text-slate-600">
+              Sample data
             </span>
-            <span class="text-[13px] font-semibold text-blue-700">Physical-to-Digital Identity</span>
           </div>
 
           <h3 class="mk-display mt-5 text-[24px] font-bold leading-[1.15] tracking-[-0.025em] text-slate-900 sm:text-[28px]">
-            Custom monogram &amp; conference QR card.
+            Monogram avatar &amp; QR code download.
           </h3>
 
           <p class="mt-2.5 text-[15px] leading-[1.6] text-slate-600">
-            Export a crisp vector emblem and print-ready calling card in SVG or PNG right inside Studio — built for keynote slides and stationery.
+            Download your portfolio QR code as SVG or PNG from your Dashboard — ready for slides and print.
           </p>
 
-          {/* Live Conference Calling Card Specimen */}
+          {/* Sample identity specimen */}
           <div class="mt-6 rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100/70 p-5 shadow-[0_0_0_1px_rgb(15_23_42/0.07),0_14px_30px_-20px_rgb(15_23_42/0.25)]">
             <div class="flex items-start justify-between gap-4">
               <div class="flex flex-col items-start gap-2">
-                <div
-                  key={`${shape}-${finish}`}
-                  class="studio-popover-in h-[48px] w-[48px] shrink-0"
-                  aria-label="Live monogram emblem preview"
-                  dangerouslySetInnerHTML={{ __html: monogramSvg }}
-                />
-                <span class="text-[12px] font-medium text-slate-500">Zurich · Milan</span>
+                <div class="h-[48px] w-[48px] shrink-0" aria-label="Sample monogram avatar">
+                  <MonogramAvatar
+                    avatar={{ mode: "monogram", initials: "SP", accentColor: "#0F172A" }}
+                    fullName="Sample Profile"
+                  />
+                </div>
+                <span class="text-[12px] font-medium text-slate-500">Sample profile</span>
               </div>
               <div
                 class="h-[74px] w-[74px] shrink-0 rounded-xl bg-white p-1.5 shadow-[0_0_0_1px_rgb(15_23_42/0.07)]"
-                aria-label="Scannable QR code for elena-vance.monogram.cv"
+                aria-label="Sample QR code for your-name.monogram.cv"
                 dangerouslySetInnerHTML={{ __html: qrSvg }}
               />
             </div>
 
             <div class="mt-4 border-t border-slate-200/80 pt-3.5">
               <div class="mk-display text-[19px] font-bold leading-tight text-slate-900">
-                Elena Vance, RIBA
+                Sample Profile
               </div>
               <div class="mt-0.5 text-[13px] text-slate-600">
-                Principal Spatial Architect · Cultural &amp; Timber Works
+                Sample role · Sample practice
               </div>
               <div class="mt-2 font-mono text-[12px] font-semibold text-blue-700">
-                elenavance.studio
+                your-name.monogram.cv
               </div>
-            </div>
-          </div>
-
-          {/* Live Geometry & Material Finish Controls */}
-          <div class="mt-5 space-y-2.5">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="mr-1 w-11 text-[11.5px] font-semibold uppercase tracking-[0.05em] text-slate-400">
-                Frame
-              </span>
-              {CARD_SHAPES.map((item) => {
-                const active = item.id === shape;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setShape(item.id)}
-                    class={`whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold transition-all duration-150 active:scale-[0.96] ${
-                      active
-                        ? "bg-slate-900 text-white shadow-xs"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="mr-1 w-11 text-[11.5px] font-semibold uppercase tracking-[0.05em] text-slate-400">
-                Finish
-              </span>
-              {CARD_FINISHES.map((item) => {
-                const active = item.id === finish;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setFinish(item.id)}
-                    class={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold transition-all duration-150 active:scale-[0.96] ${
-                      active
-                        ? "bg-slate-900 text-white shadow-xs"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900"
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      class="h-2.5 w-2.5 rounded-full border border-black/15"
-                      style={{ backgroundColor: item.swatch }}
-                    />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
             </div>
           </div>
         </div>
@@ -300,7 +212,7 @@ export function WhySwitchInteractive() {
         </div>
       </article>
 
-      {/* Card 04 · Custom Domain + Automatic SSL Card (5 cols) */}
+      {/* Card 04 · Custom Domain + Automatic HTTPS Card (5 cols) */}
       <article class="mk-card mk-card--lift flex min-w-0 flex-col justify-between p-6 sm:p-8 lg:col-span-5">
         <div>
           <div class="flex items-center gap-2.5">
@@ -310,7 +222,7 @@ export function WhySwitchInteractive() {
                 <path d="M3.5 10h13M10 3c2 2.2 2.8 4.6 2.8 7s-.8 4.8-2.8 7c-2-2.2-2.8-4.6-2.8-7S8 5.2 10 3Z" stroke="currentColor" stroke-width="1.4" />
               </svg>
             </span>
-            <span class="text-[13px] font-semibold text-blue-700">Custom Domains &amp; Edge Speed</span>
+            <span class="text-[13px] font-semibold text-blue-700">Custom Domains</span>
           </div>
 
           <h3 class="mk-display mt-5 text-[24px] font-bold leading-[1.15] tracking-[-0.025em] text-slate-900 sm:text-[28px]">
@@ -318,13 +230,13 @@ export function WhySwitchInteractive() {
           </h3>
 
           <p class="mt-2.5 text-[15px] leading-[1.6] text-slate-600">
-            Publish immediately at yourname.monogram.cv, then connect your own domain on Pro with a single CNAME record. Automatic HTTPS runs out of the box.
+            Publish immediately at yourname.monogram.cv, then connect your own domain on Pro with a CNAME record. Automatic HTTPS is included.
           </p>
 
           {/* Domain Flow Diagram */}
           <div class="mt-6 space-y-3 rounded-2xl bg-slate-50/90 p-5 shadow-[0_0_0_1px_rgb(15_23_42/0.07)]">
             <div class="flex items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 font-mono text-[12.5px] text-slate-600 shadow-[0_0_0_1px_rgb(15_23_42/0.06)]">
-              <span class="truncate">elena.monogram.cv</span>
+              <span class="truncate">your-name.monogram.cv</span>
               <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 font-sans text-[11px] font-semibold text-slate-600">
                 Free
               </span>
@@ -334,25 +246,24 @@ export function WhySwitchInteractive() {
               <span aria-hidden="true" class="flex h-5 w-5 items-center justify-center rounded-full bg-blue-100 text-[11px]">
                 ↓
               </span>
-              <span>1 CNAME record · Auto TLS 1.3 · Global Edge</span>
+              <span>CNAME record · Automatic HTTPS</span>
             </div>
 
             <div class="flex items-center justify-between gap-2 rounded-xl bg-blue-50/80 px-3.5 py-3 font-mono text-[12.5px] text-slate-900 shadow-[0_0_0_1px_rgb(37_99_235/0.25)]">
-              <span class="truncate font-semibold">elenavance.studio</span>
+              <span class="truncate font-semibold">yourdomain.com</span>
               <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 font-sans text-[11px] font-semibold text-emerald-800">
-                <span class="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
-                SSL Verified
+                Custom domain
               </span>
             </div>
 
             <div class="grid grid-cols-2 gap-3 border-t border-slate-200/80 pt-3.5 text-[13px] studio-tabular">
               <div>
-                <div class="text-[11.5px] font-medium text-slate-500">Edge Delivery</div>
-                <div class="mt-0.5 font-mono font-semibold text-slate-900">&lt; 45ms TTFB</div>
+                <div class="text-[11.5px] font-medium text-slate-500">Free address</div>
+                <div class="mt-0.5 font-mono font-semibold text-slate-900">*.monogram.cv</div>
               </div>
               <div>
-                <div class="text-[11.5px] font-medium text-slate-500">Certificates</div>
-                <div class="mt-0.5 font-semibold text-slate-900">Auto-renewed HTTPS</div>
+                <div class="text-[11.5px] font-medium text-slate-500">Custom domain</div>
+                <div class="mt-0.5 font-semibold text-slate-900">Pro plan</div>
               </div>
             </div>
           </div>

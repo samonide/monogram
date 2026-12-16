@@ -42,7 +42,7 @@ export const portfolios = sqliteTable(
       .unique()
       .references(() => users.id, { onDelete: "cascade" }),
     slug: text("slug").notNull().unique(), // ^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$
-    themeId: text("theme_id").$type<ThemeId>().notNull().default("clean-swiss"),
+    themeId: text("theme_id").$type<ThemeId>().notNull().default("precision-index"),
     draftJson: text("draft_json", { mode: "json" }).$type<PortfolioSchemaV1>().notNull(),
     publishedJson: text("published_json", { mode: "json" }).$type<PortfolioSchemaV1>(),
     isPublished: integer("is_published", { mode: "boolean" }).notNull().default(false),
@@ -64,7 +64,7 @@ export const domains = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    hostname: text("hostname").notNull().unique(), // lowercase FQDN e.g. "drrahman.com"
+    hostname: text("hostname").notNull().unique(), // lowercase FQDN e.g. "yourdomain.com"
     cfCustomHostnameId: text("cf_custom_hostname_id"),
     status: text("status").$type<DomainStatus>().notNull().default("pending"),
     sslStatus: text("ssl_status").$type<DomainSslStatus>().notNull().default("pending"),
@@ -75,6 +75,31 @@ export const domains = sqliteTable(
   (table) => [index("idx_domains_hostname").on(table.hostname)],
 );
 
+export const inquiries = sqliteTable(
+  "inquiries",
+  {
+    id: text("id").primaryKey(), // nanoid
+    portfolioId: text("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "cascade" }),
+    portfolioSlug: text("portfolio_slug").notNull(),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    organisation: text("organisation"),
+    phone: text("phone"),
+    topic: text("topic"),
+    message: text("message").notNull(),
+    status: text("status").$type<"unread" | "read" | "archived">().notNull().default("unread"),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+  },
+  (table) => [
+    index("idx_inquiries_portfolio_created").on(table.portfolioId, table.createdAt),
+  ],
+);
+
+export type InquiryRecord = typeof inquiries.$inferSelect;
+export type InquiryStatus = InquiryRecord["status"];
 export type UserRecord = typeof users.$inferSelect;
 export type PortfolioRecord = typeof portfolios.$inferSelect;
 export type DomainRecord = typeof domains.$inferSelect;

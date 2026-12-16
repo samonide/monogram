@@ -17,13 +17,19 @@ export const ProfessionPresetSchema = z.enum([
 ]);
 export type ProfessionPreset = z.infer<typeof ProfessionPresetSchema>;
 
-export const ThemeIdSchema = z.enum([
-  "clean-swiss",
-  "compact-showcase",
-  "editorial-serif",
-  "warm-minimal",
-]);
-export type ThemeId = z.infer<typeof ThemeIdSchema>;
+import {
+  ALL_THEME_IDS,
+  DEFAULT_THEME_ID,
+  FREE_THEME_IDS,
+  NEW_THEME_IDS,
+  migrateProfileTheme,
+  migrateThemeId,
+  type ThemeId,
+} from "./theme-migration";
+
+export const ThemeIdSchema = z.enum(NEW_THEME_IDS);
+export type { ThemeId };
+export { ALL_THEME_IDS, DEFAULT_THEME_ID, FREE_THEME_IDS, migrateProfileTheme, migrateThemeId };
 
 export const SectionKeySchema = z.enum([
   "about",
@@ -38,13 +44,6 @@ export type SectionKey = z.infer<typeof SectionKeySchema>;
 export type Plan = "free" | "pro";
 export const PlanSchema = z.enum(["free", "pro"]);
 
-export const FREE_THEME_IDS: readonly ThemeId[] = ["clean-swiss", "compact-showcase"];
-export const ALL_THEME_IDS: readonly ThemeId[] = [
-  "clean-swiss",
-  "compact-showcase",
-  "editorial-serif",
-  "warm-minimal",
-];
 export const FREE_WORK_ITEM_LIMIT = 4;
 export const PRO_WORK_ITEM_LIMIT = 8;
 
@@ -79,6 +78,20 @@ function trimmedString(min: number, max: number) {
 
 const idSchema = z.string().trim().min(1).max(64);
 
+/** Optional text field: empty/whitespace-only strings normalize to absent. */
+function optionalText(max: number) {
+  return z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().trim().max(max).optional(),
+  );
+}
+
+/** Optional https URL: empty strings normalize to absent. */
+const optionalHttpsUrl = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  safeHttpsUrlSchema.optional(),
+);
+
 export const ContactPrimaryActionSchema = z
   .object({
     type: z.enum(["email", "whatsapp", "phone", "booking", "url"]),
@@ -99,7 +112,7 @@ export const ContactPrimaryActionSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["value"],
-          message: `${action.type} action requires an E.164 number like +8801700000000`,
+          message: `${action.type} action requires an E.164 number like +447700900000`,
         });
       }
     } else if (action.type === "booking" || action.type === "url") {
@@ -183,9 +196,32 @@ export const PortfolioSchemaV1 = z
             title: trimmedString(1, 100),
             subtitle: z.string().trim().max(80).optional(),
             description: z.string().max(320),
-            url: safeHttpsUrlSchema.optional(),
+            url: optionalHttpsUrl,
             tag: z.string().trim().max(40).optional(),
-            thumbnailUrl: safeHttpsUrlSchema.optional(),
+            thumbnailUrl: optionalHttpsUrl,
+            body: optionalText(6000),
+            role: optionalText(80),
+            period: optionalText(60),
+            documentUrl: optionalHttpsUrl,
+            metrics: z
+              .array(
+                z.object({
+                  label: trimmedString(1, 80),
+                  value: trimmedString(1, 40),
+                }),
+              )
+              .max(6)
+              .optional(),
+            gallery: z
+              .array(
+                z.object({
+                  url: safeHttpsUrlSchema,
+                  alt: optionalText(160),
+                  caption: optionalText(200),
+                }),
+              )
+              .max(8)
+              .optional(),
           }),
         )
         .max(PRO_WORK_ITEM_LIMIT),
@@ -238,6 +274,57 @@ export const PortfolioSchemaV1 = z
       .refine((keys) => new Set(keys).size === keys.length, {
         message: "sectionOrder must not contain duplicates",
       }),
+    availability: z
+      .object({
+        status: z.enum(["available", "limited", "unavailable"]),
+        note: optionalText(160),
+        updatedAt: optionalText(40),
+      })
+      .optional(),
+    publications: z
+      .array(
+        z.object({
+          title: trimmedString(1, 200),
+          venue: optionalText(120),
+          year: optionalText(20),
+          doi: optionalText(120),
+          url: optionalHttpsUrl,
+        }),
+      )
+      .max(12)
+      .optional(),
+    testimonials: z
+      .array(
+        z.object({
+          quote: trimmedString(10, 600),
+          author: trimmedString(1, 80),
+          role: optionalText(80),
+        }),
+      )
+      .max(4)
+      .optional(),
+    faq: z
+      .array(
+        z.object({
+          question: trimmedString(4, 200),
+          answer: trimmedString(1, 800),
+        }),
+      )
+      .max(8)
+      .optional(),
+    cvUrl: optionalHttpsUrl,
+    languages: z.array(trimmedString(1, 40)).max(8).optional(),
+    inquiry: z
+      .object({
+        enabled: z.boolean(),
+        heading: optionalText(80),
+        intro: optionalText(320),
+        topics: z.array(trimmedString(1, 60)).max(8).optional(),
+        allowPhone: z.boolean().optional(),
+        allowOrganisation: z.boolean().optional(),
+        successMessage: optionalText(200),
+      })
+      .optional(),
     theme: z.object({
       id: ThemeIdSchema,
       accentColor: hexColorSchema,
@@ -254,9 +341,14 @@ export const PortfolioSchemaV1 = z
 export type PortfolioSchemaV1 = z.infer<typeof PortfolioSchemaV1>;
 export type ContactPrimaryAction = z.infer<typeof ContactPrimaryActionSchema>;
 
-/** Parse + validate an unknown value against the v1 contract. */
+/** Parse + validate an unknown value against the v1 contract (legacy themes migrated first). */
 export function parsePortfolio(data: unknown): PortfolioSchemaV1 {
-  return PortfolioSchemaV1.parse(data);
+  return PortfolioSchemaV1.parse(migrateProfileTheme(data));
+}
+
+/** Safe parse with legacy theme migration applied first. */
+export function safeParsePortfolio(data: unknown) {
+  return PortfolioSchemaV1.safeParse(migrateProfileTheme(data));
 }
 
 // ---------------------------------------------------------------------------
@@ -363,12 +455,12 @@ export interface PlanEntitlementResult {
 /**
  * Enforce Free vs. Pro entitlements for a profile.
  *
- * - Free: only `clean-swiss` / `compact-showcase` themes, max 4 work
- *   items, `theme.hideFooterBadge` forced to `false`.
+ * - Free: only Precision Index / Field Notes, max 4 work items,
+ *   `theme.hideFooterBadge` forced to `false`.
  * - Pro: all 4 themes, up to 8 work items, badge hiding allowed.
  *
  * Returns the violations found plus a normalized copy with the rules
- * applied (disallowed theme → `clean-swiss`, work items clamped,
+ * applied (disallowed theme → Precision Index, work items clamped,
  * badge flag forced off on Free), so publish flows can either reject
  * (`!ok`) or persist the normalized profile.
  */
@@ -378,13 +470,14 @@ export function enforcePlanEntitlements(
 ): PlanEntitlementResult {
   const errors: string[] = [];
   const normalized: PortfolioSchemaV1 = structuredClone(profile);
+  normalized.theme.id = migrateThemeId(normalized.theme.id);
 
   if (plan === "free") {
     if (!FREE_THEME_IDS.includes(normalized.theme.id)) {
       errors.push(
         `Theme '${normalized.theme.id}' requires Pro; Free allows ${FREE_THEME_IDS.join(", ")}`,
       );
-      normalized.theme.id = "clean-swiss";
+      normalized.theme.id = DEFAULT_THEME_ID;
     }
     const limit = FREE_WORK_ITEM_LIMIT;
     if (normalized.work.items.length > limit) {
@@ -417,27 +510,81 @@ export function validatePlanEntitlements(
   return enforcePlanEntitlements(profile, plan).errors;
 }
 
+function isSafeAssetPathSuffix(rest: string): boolean {
+  if (!rest || rest.startsWith("/") || rest.includes("\\") || rest.includes("%")) {
+    return false;
+  }
+  return rest.split("/").every(
+    (segment) =>
+      segment.length > 0 &&
+      segment !== "." &&
+      segment !== ".." &&
+      /^[A-Za-z0-9_.-]+$/.test(segment),
+  );
+}
+
+function isAllowedR2AssetUrl(url: URL, assetsBaseUrl: string, userId?: string): boolean {
+  if (!isHttpsUrl(assetsBaseUrl)) return false;
+  try {
+    const base = new URL(assetsBaseUrl);
+    if (url.origin !== base.origin) return false;
+    const basePath = base.pathname.replace(/\/+$/, "");
+    const expectedPrefix = userId
+      ? `${basePath}/users/${userId}/`
+      : `${basePath}/users/`;
+    if (!url.pathname.startsWith(expectedPrefix)) return false;
+    return isSafeAssetPathSuffix(url.pathname.slice(expectedPrefix.length));
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedKvMediaUrl(url: URL, appHost: string | undefined, userId?: string): boolean {
+  if (!userId || !appHost) return false;
+  const raw = appHost.trim();
+  if (!raw) return false;
+  try {
+    const app = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    if (
+      app.protocol !== "https:" ||
+      app.username ||
+      app.password ||
+      app.pathname !== "/" ||
+      app.search ||
+      app.hash
+    ) {
+      return false;
+    }
+    if (url.origin !== app.origin) return false;
+    const prefix = `/media/users/${userId}/`;
+    if (!url.pathname.startsWith(prefix)) return false;
+    const rest = url.pathname.slice(prefix.length);
+    return rest.toLowerCase().endsWith(".webp") && isSafeAssetPathSuffix(rest);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Verify that an image URL belongs to our R2 CDN (`assetsBaseUrl`, e.g.
- * `https://assets.monogram.cv`), optionally scoped to `users/<userId>/`.
- * Publish-time validation (Phase 4) and renderers (Phase 2) use this to
- * prevent external tracking pixels or hotlinks in published portfolios.
+ * `https://assets.monogram.cv`), optionally scoped to `users/<userId>/`,
+ * or to the KV media fallback served from the app host at
+ * `https://<appHost>/media/users/<userId>/...webp`.
+ * Publish-time validation and renderers use this to prevent external
+ * tracking pixels or hotlinks in published portfolios.
  */
 export function isAllowedAssetUrl(
   value: string,
   assetsBaseUrl: string,
   userId?: string,
+  appHost?: string,
 ): boolean {
-  if (!isHttpsUrl(value) || !isHttpsUrl(assetsBaseUrl)) return false;
+  if (!isHttpsUrl(value)) return false;
   try {
     const url = new URL(value);
-    const base = new URL(assetsBaseUrl);
-    if (url.origin !== base.origin || url.username || url.password) return false;
-    const basePath = base.pathname.replace(/\/+$/, "");
-    const expectedPrefix = userId
-      ? `${basePath}/users/${userId}/`
-      : `${basePath}/users/`;
-    return url.pathname.startsWith(expectedPrefix);
+    if (url.username || url.password) return false;
+    if (isAllowedR2AssetUrl(url, assetsBaseUrl, userId)) return true;
+    return isAllowedKvMediaUrl(url, appHost, userId);
   } catch {
     return false;
   }
