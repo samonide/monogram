@@ -10,6 +10,9 @@ import { D1DomainRepo } from "./lib/repos/d1-domain-repo";
 import { D1PortfolioRepo } from "./lib/repos/d1-portfolio-repo";
 import { KvCacheStore } from "./lib/repos/kv-cache-store";
 import { classifyHost, DEFAULT_APP_HOST } from "./lib/routing/host";
+import { isClerkConfigured } from "./lib/auth/auth-flow";
+
+export { isClerkConfigured };
 
 /**
  * Host-first middleware (DESIGN.md §3).
@@ -158,21 +161,7 @@ export function signInRedirectResponse(requestUrl: string, pathname: string, sea
   return Response.redirect(new URL(path, requestUrl).toString(), 302);
 }
 
-function envValue(runtime: CloudflareRuntime, name: "PUBLIC_CLERK_PUBLISHABLE_KEY" | "CLERK_SECRET_KEY"): string | undefined {
-  const fromRuntime = runtime.env?.[name];
-  if (fromRuntime) return fromRuntime;
-  const meta = import.meta.env as unknown as Record<string, unknown> | undefined;
-  const fromMeta = meta?.[name];
-  return typeof fromMeta === "string" && fromMeta ? fromMeta : undefined;
-}
-
 /** Both Clerk keys must be present before Clerk middleware is invoked. */
-export function isClerkConfigured(runtime: CloudflareRuntime): boolean {
-  return Boolean(
-    envValue(runtime, "PUBLIC_CLERK_PUBLISHABLE_KEY") &&
-      envValue(runtime, "CLERK_SECRET_KEY"),
-  );
-}
 
 async function respondProtected(
   context: MiddlewareContextLike,

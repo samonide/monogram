@@ -8,6 +8,11 @@ import {
   validateAccountSignup,
   validateLoginForm,
 } from "../src/components/marketing/marketing-data";
+import {
+  isClerkConfigured,
+  resolvePostAuthRedirect,
+  sanitizeAuthRedirectUrl,
+} from "../src/lib/auth/auth-flow";
 
 const legacyDomain = "monogram" + ".cv";
 
@@ -68,6 +73,95 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     );
     expect(deriveHandleFromName("Dr. Maya Chen")).toBe("dr-maya-chen");
     expect(deriveHandleFromName("admin")).toBe("your-portfolio");
+  });
+
+  it("requires both Clerk keys before treating accounts as available", () => {
+    expect(
+      isClerkConfigured(
+        {
+          runtime: {
+            env: {
+              PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_fake",
+              CLERK_SECRET_KEY: "sk_test_fake",
+            },
+          },
+        },
+        {},
+      ),
+    ).toBe(true);
+    expect(
+      isClerkConfigured(
+        { runtime: { env: { PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_fake" } } },
+        {},
+      ),
+    ).toBe(false);
+    expect(
+      isClerkConfigured(
+        { runtime: { env: { CLERK_SECRET_KEY: "sk_test_fake" } } },
+        {},
+      ),
+    ).toBe(false);
+    expect(isClerkConfigured({ runtime: { env: {} } }, {})).toBe(false);
+  });
+
+  it("sanitizes post-auth redirect_url values and resolves handle signups to the wizard", () => {
+    expect(sanitizeAuthRedirectUrl("/dashboard?onboarding=claim")).toBe(
+      "/dashboard?onboarding=claim",
+    );
+    expect(
+      sanitizeAuthRedirectUrl(
+        "https://monogram-cv.pages.dev/dashboard?tab=editor",
+        "https://monogram-cv.pages.dev",
+      ),
+    ).toBe("/dashboard?tab=editor");
+    for (const bad of [
+      "https://evil.example/steal",
+      "//evil.example/steal",
+      "/\\evil.example",
+      "javascript:alert(1)",
+      "dashboard",
+      "/bad\npath",
+    ]) {
+      expect(sanitizeAuthRedirectUrl(bad, "https://monogram-cv.pages.dev"), bad).toBeNull();
+    }
+
+    expect(
+      resolvePostAuthRedirect("?redirect_url=%2Fdashboard%3Fonboarding%3Dclaim"),
+    ).toBe("/dashboard?onboarding=claim");
+    expect(resolvePostAuthRedirect("?handle=dr-maya-chen")).toBe(
+      "/wizard?handle=dr-maya-chen",
+    );
+    expect(
+      resolvePostAuthRedirect("?redirect_url=%2Fdashboard%3Fonboarding%3Dclaim&handle=dr-maya-chen"),
+    ).toBe("/dashboard?onboarding=claim");
+    expect(resolvePostAuthRedirect("?handle=admin")).toBe("/dashboard");
+    expect(
+      resolvePostAuthRedirect("?redirect_url=https%3A%2F%2Fevil.example&handle=dr-maya-chen"),
+    ).toBe("/wizard?handle=dr-maya-chen");
+    expect(resolvePostAuthRedirect("")).toBe("/dashboard");
+  });
+
+  it("auth pages use the safe next URL, preserve query on cross-links, and gate on both keys", () => {
+    for (const rel of [
+      "../src/pages/sign-in/[...slug].astro",
+      "../src/pages/sign-up/[...slug].astro",
+    ]) {
+      const source = read(rel);
+      expect(source).toContain("resolvePostAuthRedirect(");
+      expect(source).toContain("sanitizeAuthRedirectUrl(");
+      expect(source).toContain("isClerkConfigured(");
+      expect(source).toContain("fallbackRedirectUrl={nextUrl}");
+      expect(source).toContain("authQuery");
+      expect(source).not.toContain('fallbackRedirectUrl="/dashboard"');
+    }
+    const dashboardSrc = read("../src/pages/dashboard/index.astro");
+    expect(dashboardSrc).toContain("isClerkConfigured(");
+    const wizardSrc = read("../src/components/wizard/WizardFlow.tsx");
+    expect(wizardSrc).toContain('params?.get("handle")');
+    expect(wizardSrc).toContain("validateSlug(urlHandleRaw)");
+    const astroConfigSrc = read("../astro.config.mjs");
+    expect(astroConfigSrc).toContain(".dev.vars");
+    expect(astroConfigSrc).toContain("clerkPublishableKey");
   });
 
   it("removes the inline signup form from index.astro and routes to /sign-up and /sign-in", () => {

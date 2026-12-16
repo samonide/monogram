@@ -146,6 +146,8 @@ describe("Dashboard editor wiring", () => {
     );
     expect(source).toContain("<DashboardEditor");
     expect(source).toContain('tab === "editor"');
+    expect(source).toContain("signOut");
+    expect(source).toContain("Sign out");
     expect(source).not.toContain("StudioApp");
     expect(source).not.toContain(legacyStudioPath);
     expect(source).not.toContain("localStorage");
