@@ -208,4 +208,94 @@ describe("inquiry submission", () => {
     expect(state.field).toBe("email");
     expect(state.values?.name).toBe("Alex Person");
   });
+
+  it("rejects a 100-char name with field=name instead of truncating it", async () => {
+    const store = new Map<string, { values: never; field: string | null; message: string }>();
+    const draftStore: InquiryDraftStore = {
+      put: async (token, draft) => { store.set(token, draft as never); },
+      take: async (token) => store.get(token) ?? null,
+    };
+    const { deps, stored } = makeDeps(makePortfolio(), { draftStore });
+    const longName = "A".repeat(100);
+    const outcome = await submitInquiry(deps, formRequest({ ...validFields, name: longName }));
+    expect(outcome.status).toBe(303);
+    expect(outcome.redirect).toContain("inquiry=error&field=name");
+    expect(stored).toHaveLength(0);
+    const state = await readInquiryFormState(new URL(outcome.redirect!).searchParams, draftStore);
+    expect(state.field).toBe("name");
+    expect(state.values?.name).toBe(longName);
+  });
+
+  it("rejects a 2500-char message with field=message and preserves it in the draft", async () => {
+    const store = new Map<string, { values: never; field: string | null; message: string }>();
+    const draftStore: InquiryDraftStore = {
+      put: async (token, draft) => { store.set(token, draft as never); },
+      take: async (token) => store.get(token) ?? null,
+    };
+    const { deps, stored } = makeDeps(makePortfolio(), { draftStore });
+    const longMessage = "M".repeat(2500);
+    const outcome = await submitInquiry(deps, formRequest({ ...validFields, message: longMessage }));
+    expect(outcome.status).toBe(303);
+    expect(outcome.redirect).toContain("inquiry=error&field=message");
+    expect(stored).toHaveLength(0);
+    const state = await readInquiryFormState(new URL(outcome.redirect!).searchParams, draftStore);
+    expect(state.field).toBe("message");
+    expect(state.values?.message).toBe(longMessage);
+  });
+
+  it("redirects oversized bodies over 16000 bytes with a draft token instead of JSON 413", async () => {
+    const store = new Map<string, { values: never; field: string | null; message: string }>();
+    const draftStore: InquiryDraftStore = {
+      put: async (token, draft) => { store.set(token, draft as never); },
+      take: async (token) => store.get(token) ?? null,
+    };
+    const { deps, stored } = makeDeps(makePortfolio(), { draftStore });
+    const hugeMessage = "X".repeat(17_000);
+    const outcome = await submitInquiry(
+      deps,
+      formRequest({ ...validFields, message: hugeMessage }),
+    );
+    expect(outcome.status).toBe(303);
+    expect(outcome.redirect).toContain("inquiry=error");
+    expect(outcome.redirect).toContain("field=message");
+    expect(outcome.redirect).toContain("token=abcdef123456");
+    expect(stored).toHaveLength(0);
+    const state = await readInquiryFormState(new URL(outcome.redirect!).searchParams, draftStore);
+    expect(state.status).toBe("error");
+    expect(state.field).toBe("message");
+    expect(state.values?.message).toBe(hugeMessage);
+    expect(state.values?.email).toBe("alex@example.org");
+    expect(state.values?.organisation).toBe("Example Co");
+  });
+
+  it("redirects percent-encoded padding over 16000 bytes with field=form and a draft token", async () => {
+    const store = new Map<string, { values: never; field: string | null; message: string }>();
+    const draftStore: InquiryDraftStore = {
+      put: async (token, draft) => { store.set(token, draft as never); },
+      take: async (token) => store.get(token) ?? null,
+    };
+    const { deps, stored } = makeDeps(makePortfolio(), { draftStore });
+    const paddedMessage = "€".repeat(2000);
+    const outcome = await submitInquiry(
+      deps,
+      formRequest({ ...validFields, message: paddedMessage }),
+    );
+    expect(outcome.status).toBe(303);
+    expect(outcome.redirect).toContain("inquiry=error&field=form");
+    expect(outcome.redirect).toContain("token=abcdef123456");
+    expect(stored).toHaveLength(0);
+    const state = await readInquiryFormState(new URL(outcome.redirect!).searchParams, draftStore);
+    expect(state.values?.message).toBe(paddedMessage);
+  });
+
+  it("returns 413 JSON only beyond the absolute body hard cap", async () => {
+    const { deps, stored } = makeDeps(makePortfolio());
+    const outcome = await submitInquiry(
+      deps,
+      formRequest({ ...validFields, message: "Z".repeat(260_000) }),
+    );
+    expect(outcome.status).toBe(413);
+    expect(outcome.json).toMatchObject({ code: "BODY_TOO_LARGE" });
+    expect(stored).toHaveLength(0);
+  });
 });

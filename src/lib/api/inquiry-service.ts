@@ -4,6 +4,7 @@ import type { InquiryRecord, InquiryStatus, PortfolioRecord } from "../db/schema
 import type { PortfolioRepo } from "../repos/types";
 
 export const INQUIRY_BODY_LIMIT_BYTES = 16_000;
+export const INQUIRY_HARD_BODY_LIMIT_BYTES = 256_000;
 export const INQUIRY_MIN_FILL_MS = 1_500;
 export const INQUIRY_RATE_LIMIT = 5;
 export const INQUIRY_RATE_WINDOW_SECONDS = 600;
@@ -154,10 +155,58 @@ function allowedTopics(profile: PortfolioSchemaV1): string[] {
   return (profile.inquiry?.topics ?? []).map((t) => t.trim()).filter(Boolean);
 }
 
-function parseBody(rawText: string): { ok: true; data: Record<string, string> } | { ok: false; message: string } {
-  if (rawText.length > INQUIRY_BODY_LIMIT_BYTES) {
-    return { ok: false, message: "Message body is too large." };
+/** Choose the most relevant field error when the raw form body is oversized. */
+function oversizedFormError(values: InquiryDraft): { field: string; message: string } {
+  if (values.message.length > 2000) {
+    return { field: "message", message: "Message must be 10–2000 characters" };
   }
+  if (values.name.length > 80) {
+    return { field: "name", message: "Name must be 2–80 characters" };
+  }
+  if (values.email.length > 254) {
+    return { field: "email", message: "Email is too long" };
+  }
+  if (values.organisation.length > 120) {
+    return { field: "organisation", message: "Organisation is too long" };
+  }
+  if (values.phone.length > 30) {
+    return { field: "phone", message: "Phone number is too long" };
+  }
+  if (values.topic.length > 60) {
+    return { field: "topic", message: "Topic is too long" };
+  }
+  return { field: "form", message: "Message body is too large." };
+}
+
+async function readBodyText(
+  request: Request,
+  maxBytes: number,
+): Promise<{ ok: true; text: string; bytes: number } | { ok: false }> {
+  if (!request.body) return { ok: true, text: "", bytes: 0 };
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false };
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return { ok: true, text, bytes: total };
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  }
+}
+
+function parseBody(rawText: string): { ok: true; data: Record<string, string> } | { ok: false; message: string } {
   const params = new URLSearchParams(rawText);
   const out: Record<string, string> = {};
   for (const [key, value] of params.entries()) {
@@ -193,18 +242,20 @@ export async function submitInquiry(
     return { status: 415, json: { error: "Unsupported content type", code: "UNSUPPORTED_CONTENT_TYPE" } };
   }
   const declared = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(declared) && declared > INQUIRY_BODY_LIMIT_BYTES) {
+  if (Number.isFinite(declared) && declared > INQUIRY_HARD_BODY_LIMIT_BYTES) {
     return { status: 413, json: { error: "Message body is too large.", code: "BODY_TOO_LARGE" } };
   }
-  let rawText = "";
+  let bodyRead: { ok: true; text: string; bytes: number } | { ok: false };
   try {
-    rawText = await request.text();
+    bodyRead = await readBodyText(request, INQUIRY_HARD_BODY_LIMIT_BYTES);
   } catch {
     return { status: 400, json: { error: "Could not read form body", code: "INVALID_BODY" } };
   }
-  if (rawText.length > INQUIRY_BODY_LIMIT_BYTES) {
+  if (!bodyRead.ok) {
     return { status: 413, json: { error: "Message body is too large.", code: "BODY_TOO_LARGE" } };
   }
+  const rawText = bodyRead.text;
+  const oversizedBody = bodyRead.bytes > INQUIRY_BODY_LIMIT_BYTES;
   const parsedBody = parseBody(rawText);
   if (!parsedBody.ok) return { status: 400, json: { error: parsedBody.message, code: "INVALID_BODY" } };
   const form = parsedBody.data;
@@ -260,12 +311,12 @@ export async function submitInquiry(
 
   const consent = (form.consent ?? "").trim().toLowerCase();
   const baseValues: InquiryDraft = {
-    name: (form.name ?? "").trim().slice(0, 80),
-    email: (form.email ?? "").trim().slice(0, 254),
-    organisation: (form.organisation ?? "").trim().slice(0, 120),
-    phone: (form.phone ?? "").trim().slice(0, 30),
-    topic: (form.topic ?? "").trim().slice(0, 60),
-    message: (form.message ?? "").trim().slice(0, 2000),
+    name: (form.name ?? "").trim(),
+    email: (form.email ?? "").trim(),
+    organisation: (form.organisation ?? "").trim(),
+    phone: (form.phone ?? "").trim(),
+    topic: (form.topic ?? "").trim(),
+    message: (form.message ?? "").trim(),
   };
 
   const failValidation = async (field: string, message: string): Promise<InquiryOutcome> => {
@@ -282,6 +333,11 @@ export async function submitInquiry(
 
   if (consent !== "on" && consent !== "yes" && consent !== "true" && consent !== "1") {
     return failValidation("consent", "Please confirm you consent to your message being stored.");
+  }
+
+  if (oversizedBody) {
+    const oversized = oversizedFormError(baseValues);
+    return failValidation(oversized.field, oversized.message);
   }
 
   const parsed = inquiryInputSchema.safeParse({
