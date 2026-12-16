@@ -1,6 +1,7 @@
 import type { CSSProperties } from "preact";
 import { isSafeWebpDataUrl } from "../../lib/media/webp-data-url";
 import { formatSafeHttpsUrl } from "./SafeLink";
+import { buildResponsiveImagePlan } from "./responsive-image";
 
 export interface FramedMediaProps {
   src?: string | null;
@@ -14,6 +15,8 @@ export interface FramedMediaProps {
   monogram?: string;
   accentColor?: string;
   eager?: boolean;
+  /** Optional sizes hint for responsive selection; defaults to half-width desktop/full-width mobile. */
+  sizes?: string;
   class?: string;
   captionClass?: string;
 }
@@ -41,9 +44,15 @@ function safeMediaSrc(src?: string | null): string | null {
 }
 
 /**
- * Shared honest media slot: aspect-correct frame, real <img> when a valid URL
- * exists, and a framed tonal fallback with monogram + neutral caption when it
- * is absent or fails to load (the inline runtime swaps to the fallback on error).
+ * Shared honest media slot: aspect-correct frame, real <picture>/<img> when a
+ * valid URL exists, and a framed tonal fallback with monogram + neutral
+ * caption when it is absent or fails to load (the inline runtime swaps to the
+ * fallback on error).
+ *
+ * Responsive delivery notes: see responsive-image.ts. The current KV/R2 media
+ * stack stores one immutable WebP per object and has no resizing service, so
+ * we emit one real srcset candidate (width descriptor) plus format sources
+ * only when the URL is honestly AVIF/WebP. No invented width URLs.
  */
 export function FramedMedia({
   src,
@@ -55,12 +64,14 @@ export function FramedMedia({
   monogram,
   accentColor,
   eager = false,
+  sizes,
   class: cls,
   captionClass,
 }: FramedMediaProps) {
   const safeSrc = safeMediaSrc(src);
   const dims = dimensionsFor(ratio);
   const label = caption ?? `${slotLabel} · ${ratioDisplay(ratio)}`;
+  const plan = safeSrc ? buildResponsiveImagePlan(safeSrc, dims.width, sizes) : null;
   const style: CSSProperties & Record<string, string | number | undefined> = {
     ...(aspectClass ? {} : { aspectRatio: ratio ?? "16 / 9" }),
     ...(accentColor ? { "--media-accent": accentColor } : {}),
@@ -87,18 +98,30 @@ export function FramedMedia({
       class={`m-media ${aspectClass ?? ""} ${cls ?? ""}`.trim()}
       style={style as CSSProperties}
     >
-      {safeSrc ? (
-        <img
-          data-media-img
-          src={safeSrc}
-          alt={alt ?? ""}
-          width={dims.width}
-          height={dims.height}
-          loading={eager ? "eager" : "lazy"}
-          decoding="async"
-          fetchPriority={eager ? "high" : undefined}
-          class="m-media__img"
-        />
+      {safeSrc && plan ? (
+        <picture style={{ display: "contents" }}>
+          {plan.sources.map((source) => (
+            <source
+              key={source.type}
+              type={source.type}
+              srcset={source.srcset}
+              sizes={source.sizes}
+            />
+          ))}
+          <img
+            data-media-img
+            src={safeSrc}
+            srcset={plan.srcset}
+            sizes={plan.sizes}
+            alt={alt ?? ""}
+            width={dims.width}
+            height={dims.height}
+            loading={eager ? "eager" : "lazy"}
+            decoding="async"
+            fetchPriority={eager ? "high" : undefined}
+            class="m-media__img"
+          />
+        </picture>
       ) : (
         fallback
       )}
