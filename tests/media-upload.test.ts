@@ -9,7 +9,7 @@ import {
 } from "../src/lib/api/media-service";
 import { uploadCompressedWebp } from "../src/components/console/SectionEditor";
 import { isAllowedAssetUrl } from "../src/lib/schema/portfolio";
-import { createKvSignedUploadUrl } from "../src/lib/repos/kv-media-store";
+import { createKvSignedUploadUrl, verifyMediaUploadToken } from "../src/lib/repos/kv-media-store";
 import {
   MAX_COMPRESSED_THUMBNAIL_BYTES,
   compressAvatarToWebp,
@@ -938,6 +938,63 @@ describe("Free-tier Workers KV media fallback", () => {
     expect(getRes.status).toBe(200);
     const served = new Uint8Array(await getRes.arrayBuffer());
     expect(Array.from(served)).toEqual([82, 73, 70, 70, 9, 8, 7]);
+  });
+
+  it("signs avatar, project, and gallery uploads whose publicUrls pass the production app-host allowlist", async () => {
+    const origin = "https://monogram-cv.pages.dev";
+    const appHost = "monogram-cv.pages.dev";
+    const assets = "https://assets.monogram.cv";
+    const userId = "user_kv1";
+    const deps = {
+      kvFallback: {
+        enabled: true,
+        origin,
+        signingSecret: "test_secret",
+      },
+    };
+    const cases = [
+      { kind: "avatar" as const, expectedKey: "users/user_kv1/avatar.webp" },
+      { kind: "project" as const, itemId: "w1", expectedKey: "users/user_kv1/projects/w1.webp" },
+      {
+        kind: "gallery" as const,
+        itemId: "w1",
+        imageId: "g1",
+        expectedKey: "users/user_kv1/projects/w1/g1.webp",
+      },
+    ];
+    for (const input of cases) {
+      const outcome = await createMediaUploadUrl(deps, userId, {
+        kind: input.kind,
+        ...(input.itemId ? { itemId: input.itemId } : {}),
+        ...(input.imageId ? { imageId: input.imageId } : {}),
+        contentType: "image/webp",
+        sizeBytes: 1200,
+      });
+      expect(outcome.status, input.kind).toBe(200);
+      const body = outcome.body;
+      expect(body.key).toBe(input.expectedKey);
+      expect(String(body.publicUrl).startsWith(`${origin}/media/${input.expectedKey}?v=`)).toBe(true);
+      expect(
+        isAllowedAssetUrl(String(body.publicUrl), assets, userId, appHost),
+        input.kind,
+      ).toBe(true);
+      expect(isAllowedAssetUrl(String(body.publicUrl), assets, "user_other", appHost)).toBe(false);
+      expect(
+        isAllowedAssetUrl(String(body.publicUrl), assets, userId, "other-app.pages.dev"),
+      ).toBe(false);
+
+      const upload = new URL(String(body.uploadUrl));
+      expect(upload.origin).toBe(origin);
+      expect(upload.pathname).toBe("/api/media/upload");
+      expect(
+        await verifyMediaUploadToken({
+          key: upload.searchParams.get("key") ?? "",
+          expires: upload.searchParams.get("expires"),
+          sig: upload.searchParams.get("sig"),
+          signingSecret: "test_secret",
+        }),
+      ).toBe(true);
+    }
   });
 
   it("rejects tampered HMAC signatures on PUT /api/media/upload", async () => {

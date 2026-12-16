@@ -510,27 +510,81 @@ export function validatePlanEntitlements(
   return enforcePlanEntitlements(profile, plan).errors;
 }
 
+function isSafeAssetPathSuffix(rest: string): boolean {
+  if (!rest || rest.startsWith("/") || rest.includes("\\") || rest.includes("%")) {
+    return false;
+  }
+  return rest.split("/").every(
+    (segment) =>
+      segment.length > 0 &&
+      segment !== "." &&
+      segment !== ".." &&
+      /^[A-Za-z0-9_.-]+$/.test(segment),
+  );
+}
+
+function isAllowedR2AssetUrl(url: URL, assetsBaseUrl: string, userId?: string): boolean {
+  if (!isHttpsUrl(assetsBaseUrl)) return false;
+  try {
+    const base = new URL(assetsBaseUrl);
+    if (url.origin !== base.origin) return false;
+    const basePath = base.pathname.replace(/\/+$/, "");
+    const expectedPrefix = userId
+      ? `${basePath}/users/${userId}/`
+      : `${basePath}/users/`;
+    if (!url.pathname.startsWith(expectedPrefix)) return false;
+    return isSafeAssetPathSuffix(url.pathname.slice(expectedPrefix.length));
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedKvMediaUrl(url: URL, appHost: string | undefined, userId?: string): boolean {
+  if (!userId || !appHost) return false;
+  const raw = appHost.trim();
+  if (!raw) return false;
+  try {
+    const app = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    if (
+      app.protocol !== "https:" ||
+      app.username ||
+      app.password ||
+      app.pathname !== "/" ||
+      app.search ||
+      app.hash
+    ) {
+      return false;
+    }
+    if (url.origin !== app.origin) return false;
+    const prefix = `/media/users/${userId}/`;
+    if (!url.pathname.startsWith(prefix)) return false;
+    const rest = url.pathname.slice(prefix.length);
+    return rest.toLowerCase().endsWith(".webp") && isSafeAssetPathSuffix(rest);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Verify that an image URL belongs to our R2 CDN (`assetsBaseUrl`, e.g.
- * `https://assets.monogram.cv`), optionally scoped to `users/<userId>/`.
- * Publish-time validation (Phase 4) and renderers (Phase 2) use this to
- * prevent external tracking pixels or hotlinks in published portfolios.
+ * `https://assets.monogram.cv`), optionally scoped to `users/<userId>/`,
+ * or to the KV media fallback served from the app host at
+ * `https://<appHost>/media/users/<userId>/...webp`.
+ * Publish-time validation and renderers use this to prevent external
+ * tracking pixels or hotlinks in published portfolios.
  */
 export function isAllowedAssetUrl(
   value: string,
   assetsBaseUrl: string,
   userId?: string,
+  appHost?: string,
 ): boolean {
-  if (!isHttpsUrl(value) || !isHttpsUrl(assetsBaseUrl)) return false;
+  if (!isHttpsUrl(value)) return false;
   try {
     const url = new URL(value);
-    const base = new URL(assetsBaseUrl);
-    if (url.origin !== base.origin || url.username || url.password) return false;
-    const basePath = base.pathname.replace(/\/+$/, "");
-    const expectedPrefix = userId
-      ? `${basePath}/users/${userId}/`
-      : `${basePath}/users/`;
-    return url.pathname.startsWith(expectedPrefix);
+    if (url.username || url.password) return false;
+    if (isAllowedR2AssetUrl(url, assetsBaseUrl, userId)) return true;
+    return isAllowedKvMediaUrl(url, appHost, userId);
   } catch {
     return false;
   }

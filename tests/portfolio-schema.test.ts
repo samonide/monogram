@@ -269,4 +269,82 @@ describe("isAllowedAssetUrl — R2 asset origin pinning", () => {
       isAllowedAssetUrl("http://assets.monogram.cv/users/user_123/avatar.webp", "https://assets.monogram.cv"),
     ).toBe(false);
   });
+
+  it("allows KV /media/users/<userId>/... URLs on the https app host", () => {
+    const assets = "https://assets.monogram.cv";
+    const appHost = "monogram-cv.pages.dev";
+    expect(
+      isAllowedAssetUrl(
+        "https://monogram-cv.pages.dev/media/users/user_123/avatar.webp?v=1",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedAssetUrl(
+        "https://monogram-cv.pages.dev/media/users/user_123/projects/w1/g1.webp",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedAssetUrl(
+        "https://monogram-cv.pages.dev/media/users/other_user/avatar.webp",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedAssetUrl(
+        "https://evil.example/media/users/user_123/avatar.webp",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedAssetUrl(
+        "https://monogram-cv.pages.dev/media/users/user_123/../other_user/avatar.webp",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedAssetUrl(
+        "https://monogram-cv.pages.dev/media/users/user_123/%2e%2e/other_user/avatar.webp",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedAssetUrl(
+        "http://monogram-cv.pages.dev/media/users/user_123/avatar.webp",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedAssetUrl(
+        "https://monogram-cv.pages.dev/media/users/user_123/avatar.webp",
+        assets,
+        "user_123",
+        "other-app.pages.dev",
+      ),
+    ).toBe(false);
+    // R2 URLs keep working when the app host is supplied too.
+    expect(
+      isAllowedAssetUrl(
+        "https://assets.monogram.cv/users/user_123/avatar.webp",
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(true);
+  });
 });

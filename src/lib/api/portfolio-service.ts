@@ -105,9 +105,11 @@ function planUpgradeOutcome(errors: string[]): ServiceOutcome {
 }
 
 /**
- * Enforce R2 asset-URL pinning when `deps.assetsBaseUrl` is configured:
- * the avatar image (mode === "image") and every work thumbnail must be
- * `https://` URLs under the assets origin at `users/<userId>/...`.
+ * Enforce asset-URL pinning when `deps.assetsBaseUrl` is configured:
+ * the avatar image (mode === "image"), every work thumbnail, and every
+ * gallery image must be `https://` URLs under the R2 assets origin at
+ * `users/<userId>/...` or the KV media fallback on the app host at
+ * `/media/users/<userId>/...webp`.
  * Returns a 400 INVALID_ASSET_URL outcome, or null when acceptable
  * (including when no assets base is configured).
  */
@@ -118,6 +120,7 @@ function assetUrlOutcome(
 ): ServiceOutcome | null {
   const assetsBaseUrl = deps.assetsBaseUrl?.trim();
   if (!assetsBaseUrl) return null;
+  const appHost = appHostOf(deps);
 
   const candidates: Array<{ label: string; url: string | undefined }> = [];
   if (profile.identity.avatar.mode === "image") {
@@ -131,7 +134,7 @@ function assetUrlOutcome(
   }
 
   for (const candidate of candidates) {
-    if (!candidate.url || !isAllowedAssetUrl(candidate.url, assetsBaseUrl, userId)) {
+    if (!candidate.url || !isAllowedAssetUrl(candidate.url, assetsBaseUrl, userId, appHost)) {
       return errorOutcome(
         400,
         `${candidate.label} URL must be hosted on your monogram assets storage`,
