@@ -71,7 +71,7 @@ export default defineConfig({
   // demo/preview environments run with zero client console errors.
   integrations: [
     preact(),
-    ...(clerkPublishableKey ? [clerk()] : []),
+    ...(clerkPublishableKey ? [clerk({ publishableKey: clerkPublishableKey })] : []),
   ],
   vite: {
     plugins: [

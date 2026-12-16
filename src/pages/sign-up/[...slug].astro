@@ -167,7 +167,7 @@ const authQuery = Astro.url.search;
           hasClerk ? (
             <SignUp
               path="/sign-up"
-              signInUrl="/sign-in"
+              signInUrl={`/sign-in${authQuery}`}
               fallbackRedirectUrl={nextUrl}
             />
           ) : (

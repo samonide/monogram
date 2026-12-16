@@ -159,9 +159,16 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     const wizardSrc = read("../src/components/wizard/WizardFlow.tsx");
     expect(wizardSrc).toContain('params?.get("handle")');
     expect(wizardSrc).toContain("validateSlug(urlHandleRaw)");
+    expect(read("../src/pages/sign-in/[...slug].astro")).toContain(
+      "signUpUrl={`/sign-up${authQuery}`}",
+    );
+    expect(read("../src/pages/sign-up/[...slug].astro")).toContain(
+      "signInUrl={`/sign-in${authQuery}`}",
+    );
     const astroConfigSrc = read("../astro.config.mjs");
     expect(astroConfigSrc).toContain(".dev.vars");
     expect(astroConfigSrc).toContain("clerkPublishableKey");
+    expect(astroConfigSrc).toContain("clerk({ publishableKey: clerkPublishableKey })");
   });
 
   it("removes the inline signup form from index.astro and routes to /sign-up and /sign-in", () => {
