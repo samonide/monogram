@@ -189,7 +189,7 @@ export function AdminConsoleApp() {
               <span class="flex h-6 w-6 items-center justify-center rounded-[3px] border border-[#B88B4A]/45 bg-[#13151A] font-serif text-[13px] text-[#B88B4A]">
                 M
               </span>
-              <span>monogram.cv</span>
+              <span>Monogram</span>
             </a>
 
             <div class="h-4 w-px bg-white/[0.08]" aria-hidden="true" />
@@ -395,7 +395,7 @@ export function AdminConsoleApp() {
                   type="search"
                   value={searchQuery}
                   onInput={(e) => setSearchQuery((e.currentTarget as HTMLInputElement).value)}
-                  placeholder="Search owner, subdomain, custom domain, role..."
+                  placeholder="Search owner, page address, custom domain, role..."
                   class="w-full rounded-[4px] border border-white/[0.09] bg-[#0A0B0E] px-3 py-1.5 text-[12.5px] text-[#F3F2EE] placeholder:text-white/35 focus:border-[#B88B4A]/65 focus:outline-none sm:w-[290px]"
                 />
 
@@ -526,7 +526,7 @@ export function AdminConsoleApp() {
 
                           <td class="px-2.5 py-3 font-mono text-[11px]">
                             <div class="whitespace-nowrap text-white/80">
-                              {tenant.slug}.monogram.cv
+                              monogram-cv.pages.dev/p/{tenant.slug}
                             </div>
                             {tenant.customDomain ? (
                               <div class="mt-0.5 whitespace-nowrap text-[10.5px] text-[#B88B4A]">
@@ -534,7 +534,7 @@ export function AdminConsoleApp() {
                               </div>
                             ) : (
                               <div class="mt-0.5 text-[10.5px] text-white/30">
-                                Subdomain only
+                                Free page address
                               </div>
                             )}
                           </td>
@@ -625,8 +625,9 @@ export function AdminConsoleApp() {
                     Custom Hostnames & TLS Issuance Queue
                   </h2>
                   <p class="mt-0.5 text-[12px] text-white/50">
-                    Cloudflare for SaaS custom hostnames pointing via CNAME to{" "}
-                    <span class="font-mono text-white/75">edge.monogram.cv</span>.
+                    Demo queue — custom domains are coming soon. Cloudflare for SaaS custom
+                    hostnames will point via CNAME to{" "}
+                    <span class="font-mono text-white/75">fallback.monogram-cv.pages.dev</span>.
                   </p>
                 </div>
                 <span class="font-mono text-[11px] text-white/50 studio-tabular">

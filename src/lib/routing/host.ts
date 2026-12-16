@@ -3,6 +3,9 @@
  * Tenant hosts short-circuit before any auth SDK is touched.
  */
 
+/** Canonical Cloudflare Pages app host; portfolios are served at /p/<slug>. */
+export const DEFAULT_APP_HOST = "monogram-cv.pages.dev";
+
 export type HostKind = "app" | "subdomain" | "custom_domain" | "invalid";
 
 export interface HostClassification {
@@ -87,6 +90,47 @@ export function buildTenantBaseUrl(hostname: string, port?: string): string {
   return `${scheme}://${host}${portSuffix}`;
 }
 
+/** Canonical path-based portfolio path on the single app host: `/p/<slug>`. */
+export function buildPortfolioPath(slug: string): string {
+  return `/p/${encodeURIComponent(slug)}`;
+}
+
+/** Full public portfolio URL on the app host (http only for local dev). */
+export function buildPortfolioUrl(
+  slug: string,
+  appHost = DEFAULT_APP_HOST,
+  devPort?: string,
+): string {
+  const authority = appHost
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .split("/")[0];
+  const colon = authority.indexOf(":");
+  const hasSingleColon = colon !== -1 && authority.indexOf(":", colon + 1) === -1;
+  const embeddedPort = hasSingleColon ? authority.slice(colon + 1) : "";
+  const hostname = hasSingleColon && /^\d+$/.test(embeddedPort) ? authority.slice(0, colon) : authority;
+  const port = devPort?.trim() || (hasSingleColon && /^\d+$/.test(embeddedPort) ? embeddedPort : undefined);
+  return `${buildTenantBaseUrl(hostname, port)}${buildPortfolioPath(slug)}`;
+}
+
+/**
+ * Host used for inquiry form actions. App-plane hosts (including Pages
+ * branch previews and local dev, with port preserved) post same-origin so
+ * preview deployments never send an Origin production rejects. Tenant
+ * hosts (custom domains / subdomains) post cross-origin to the app host.
+ */
+export function inquiryActionHost(
+  rawHost: string | null | undefined,
+  appHost = DEFAULT_APP_HOST,
+): string {
+  const configured =
+    (appHost ?? "").trim().replace(/^https?:\/\//i, "").split("/")[0].replace(/\.$/, "") ||
+    DEFAULT_APP_HOST;
+  const requestHost = (rawHost ?? "").trim().replace(/\.$/, "");
+  if (!requestHost) return configured;
+  return classifyHost(requestHost, configured).kind === "app" ? requestHost : configured;
+}
+
 function make(kind: HostKind, host: string, extra: Partial<HostClassification> = {}): HostClassification {
   return { kind, type: kind, host, ...extra };
 }
@@ -123,7 +167,7 @@ const BLOCKED_DOMAIN_SUFFIXES = [
  */
 export function isValidExternalDomain(
   hostnameInput: string,
-  appHost = "monogram.cv",
+  appHost = DEFAULT_APP_HOST,
 ): ExternalDomainValidation {
   const fail = (hostname: string, error: string): ExternalDomainValidation => ({
     ok: false,
@@ -138,7 +182,7 @@ export function isValidExternalDomain(
   let hostname = hostnameInput.trim().toLowerCase();
   if (hostname.endsWith(".")) hostname = hostname.slice(0, -1);
 
-  const app = (appHost?.trim().toLowerCase().replace(/\.$/, "") || "monogram.cv") as string;
+  const app = (appHost?.trim().toLowerCase().replace(/\.$/, "") || DEFAULT_APP_HOST) as string;
 
   if (!hostname) return fail(hostname, "Domain is required");
   if (/\s/.test(hostname)) return fail(hostname, "Domain must not contain whitespace");
@@ -166,7 +210,7 @@ export function isValidExternalDomain(
     hostname === `*.${app}` ||
     hostname.startsWith("*.")
   ) {
-    return fail(hostname, "Your monogram.cv address cannot be used as a custom domain");
+    return fail(hostname, `Your ${app} address cannot be used as a custom domain`);
   }
 
   const labels = hostname.split(".");
@@ -186,20 +230,24 @@ export function isValidExternalDomain(
 /**
  * Classify an incoming Host header against the app host.
  *
- * - `app`: `monogram.cv`, `www.monogram.cv` (with `canonicalRedirect`
- *   to `https://monogram.cv`), and local dev hosts (`localhost`,
- *   `127.0.0.1`, `*.workers.dev`).
- * - `subdomain`: `<slug>.monogram.cv` — a single valid label under the
- *   app host.
+ * - `app`: the configured app host (default `monogram-cv.pages.dev`),
+ *   `www.<appHost>` (with `canonicalRedirect` to `https://<appHost>`),
+ *   local dev/preview hosts (`localhost`, `127.0.0.1`, `*.workers.dev`),
+ *   and — when the app host is on `pages.dev` — every `*.pages.dev` host.
+ *   Cloudflare Pages branch previews use `<branch>.<project>.pages.dev`,
+ *   which has the same shape as a tenant subdomain, so the path-based
+ *   Pages host keeps the whole `pages.dev` space on the app plane.
+ * - `subdomain`: `<slug>.<appHost>` — optional legacy/custom-host
+ *   routing under a non-Pages app host.
  * - `custom_domain`: any other valid external FQDN (Cloudflare for SaaS).
  * - `invalid`: malformed hosts and raw IPs on tenant routes.
  */
 export function classifyHost(
   rawHost: string | null | undefined,
-  appHost: string,
+  appHost = DEFAULT_APP_HOST,
 ): HostClassification {
   const host = normalizeHost(rawHost);
-  const app = normalizeHost(appHost) || "monogram.cv";
+  const app = normalizeHost(appHost) || DEFAULT_APP_HOST;
 
   if (!host) return make("invalid", host, { reason: "Missing Host header" });
 
@@ -214,6 +262,15 @@ export function classifyHost(
     return isLocalDevHost(app)
       ? make("app", host)
       : make("app", host, { canonicalRedirect: `https://${app}` });
+  }
+
+  // Pages branch previews share the <branch>.<project>.pages.dev shape with
+  // tenant subdomains. Portfolios on the Pages host are path-based (/p/<slug>),
+  // so *.pages.dev must classify as app-plane before the subdomain branch.
+  if (app.endsWith(".pages.dev") && host.endsWith(".pages.dev")) {
+    return isValidHostname(host)
+      ? make("app", host)
+      : make("invalid", host, { reason: "Malformed hostname" });
   }
 
   if (host.endsWith(`.${app}`)) {

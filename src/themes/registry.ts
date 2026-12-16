@@ -181,7 +181,7 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { id: "c2", title: "Fellow, American College of Cardiology", organization: "ACC", period: "2016" },
     ],
     ctaHeading: "Book a Consultation",
-    primaryAction: { type: "email", label: "Email the Practice", value: "hello@monogram.cv" },
+    primaryAction: { type: "email", label: "Email the Practice", value: "hello@monogram-cv.pages.dev" },
     links: [
       { id: "l1", platform: "linkedin", url: "https://www.linkedin.com/" },
       { id: "l2", platform: "scholar", url: "https://scholar.google.com/" },
@@ -212,7 +212,7 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { id: "c2", title: "Postdoc, Soil Ecology", organization: "Sample Institute", period: "2016 – 2019" },
     ],
     ctaHeading: "Collaborate or Invite a Talk",
-    primaryAction: { type: "email", label: "Email Elena", value: "hello@monogram.cv" },
+    primaryAction: { type: "email", label: "Email Elena", value: "hello@monogram-cv.pages.dev" },
     links: [
       { id: "l1", platform: "scholar", url: "https://scholar.google.com/" },
       { id: "l2", platform: "orcid", url: "https://orcid.org/" },
@@ -243,10 +243,10 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { id: "c2", title: "Certified Supply Chain Professional", organization: "ASCM", period: "2015" },
     ],
     ctaHeading: "Start a Conversation",
-    primaryAction: { type: "email", label: "Email Marcus", value: "hello@monogram.cv" },
+    primaryAction: { type: "email", label: "Email Marcus", value: "hello@monogram-cv.pages.dev" },
     links: [
       { id: "l1", platform: "linkedin", url: "https://www.linkedin.com/" },
-      { id: "l2", platform: "website", url: "https://monogram.cv/" },
+      { id: "l2", platform: "website", url: "https://monogram-cv.pages.dev/" },
     ],
   },
   freelancer: {
@@ -274,7 +274,7 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { id: "c2", title: "UX Certification", organization: "NN/g", period: "2019" },
     ],
     ctaHeading: "Start a Project",
-    primaryAction: { type: "url", label: "See Availability", value: "https://monogram.cv/" },
+    primaryAction: { type: "url", label: "See Availability", value: "https://monogram-cv.pages.dev/" },
     links: [
       { id: "l1", platform: "github", url: "https://github.com/" },
       { id: "l2", platform: "instagram", url: "https://www.instagram.com/" },
@@ -305,7 +305,7 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { id: "c2", title: "Professor of Statistics", organization: "Sample University", period: "2020 – Present" },
     ],
     ctaHeading: "Get in Touch",
-    primaryAction: { type: "email", label: "Email James", value: "hello@monogram.cv" },
+    primaryAction: { type: "email", label: "Email James", value: "hello@monogram-cv.pages.dev" },
     links: [
       { id: "l1", platform: "scholar", url: "https://scholar.google.com/" },
       { id: "l2", platform: "youtube", url: "https://www.youtube.com/" },
@@ -336,7 +336,7 @@ const PREVIEW_SEEDS: Record<ProfessionPreset, PreviewSeed> = {
       { id: "c2", title: "Senior Writer", organization: "Sample News Group", period: "2014 – 2019" },
     ],
     ctaHeading: "Say Hello",
-    primaryAction: { type: "email", label: "Email Priya", value: "hello@monogram.cv" },
+    primaryAction: { type: "email", label: "Email Priya", value: "hello@monogram-cv.pages.dev" },
     links: [
       { id: "l1", platform: "linkedin", url: "https://www.linkedin.com/" },
       { id: "l2", platform: "x", url: "https://x.com/" },

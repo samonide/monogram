@@ -6,7 +6,7 @@ export const GET: APIRoute = async () => {
   return Response.json(
     {
       ok: true,
-      service: "monogram.cv",
+      service: "monogram-cv.pages.dev",
       timestamp: new Date().toISOString(),
     },
     { status: 200 },

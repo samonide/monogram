@@ -63,7 +63,7 @@ function renderTheme(
     <Component
       profile={profile}
       showBadge={options.showBadge ?? true}
-      appHost="monogram.cv"
+      appHost="monogram-cv.pages.dev"
       portfolioId="p1"
       portfolioSlug="jane-doe"
       inquiryFormState={options.state}
@@ -112,26 +112,26 @@ function fullProfile(): Profile {
           ],
           gallery: [
             {
-              url: "https://assets.monogram.cv/users/u1/work.webp",
+              url: "https://monogram-cv.pages.dev/media/users/u1/work.webp",
               alt: "Project gallery photo",
               caption: "Gallery caption",
             },
           ],
-          documentUrl: "https://assets.monogram.cv/users/u1/dossier.pdf",
-          url: "https://monogram.cv/work",
+          documentUrl: "https://monogram-cv.pages.dev/media/users/u1/dossier.pdf",
+          url: "https://monogram-cv.pages.dev/work",
         },
       ],
     },
     availability: { status: "available", note: "Taking new projects", updatedAt: "2026-01" },
     languages: ["English", "French"],
     publications: [
-      { title: "Field Study", venue: "Journal", year: "2024", doi: "10.1000/xyz", url: "https://monogram.cv/pub" },
+      { title: "Field Study", venue: "Journal", year: "2024", doi: "10.1000/xyz", url: "https://monogram-cv.pages.dev/pub" },
     ],
     testimonials: [
       { quote: "A clear and careful collaborator.", author: "Alex Morgan", role: "Founder" },
     ],
     faq: [{ question: "How do projects start?", answer: "With a short call." }],
-    cvUrl: "https://assets.monogram.cv/users/u1/cv.pdf",
+    cvUrl: "https://monogram-cv.pages.dev/media/users/u1/cv.pdf",
     inquiry: {
       enabled: true,
       heading: "Work together",
@@ -174,7 +174,7 @@ describe("registry & preview profiles", () => {
         expect(profile.seo?.description).toContain(PREVIEW_SAMPLE_NOTICE);
         const serialized = JSON.stringify(profile);
         expect(serialized).not.toContain("example.com");
-        expect(serialized).not.toContain("assets.monogram.cv/users/preview");
+        expect(serialized).not.toContain("monogram-cv.pages.dev/media/users/preview");
         expect(serialized).not.toContain("Example University");
       }
     }
@@ -196,7 +196,7 @@ describe("all 4 themes × all 6 presets (SSR)", () => {
       expect(html).toContain(esc(profile.identity.fullName));
       expect(html).toContain(esc(profile.identity.headline));
       expect(html).not.toContain("<script");
-      expect(html).toContain("Built with monogram.cv");
+      expect(html).toContain("Built with Monogram");
       expect(html).toContain(`theme-${themeId}`);
     }
   });
@@ -210,7 +210,7 @@ describe("all 4 themes × all 6 presets (SSR)", () => {
       expect(html).toContain("AR");
       expect(html).not.toContain("<img");
       expect(html).not.toContain("Dhaka");
-      expect(html).not.toContain("Built with monogram.cv");
+      expect(html).not.toContain("Built with Monogram");
       expect(html).not.toContain("<script");
       expect(html).not.toContain("Only Work");
       expect(html).not.toContain("In their words");
@@ -245,7 +245,7 @@ describe("full-portfolio content in each theme", () => {
       ]) {
         expect(html, `${theme.id} missing ${token}`).toContain(esc(token));
       }
-      expect(html).toContain('action="https://monogram.cv/api/inquiries"');
+      expect(html).toContain('action="https://monogram-cv.pages.dev/api/inquiries"');
       expect(html).toContain('name="portfolioId" value="p1"');
       expect(html).toContain('name="portfolioSlug" value="jane-doe"');
       expect(html).toContain('name="website"');
@@ -308,7 +308,7 @@ describe("shared media slot & deterministic cover", () => {
       <FramedMedia
         ratio="4 / 3"
         slotLabel="Project image"
-        src="https://assets.monogram.cv/users/u1/work.webp"
+        src="https://monogram-cv.pages.dev/media/users/u1/work.webp"
         alt="Work image"
         eager
       />,
@@ -322,7 +322,7 @@ describe("shared media slot & deterministic cover", () => {
     expect(good).toContain("hidden");
 
     const lazy = render(
-      <FramedMedia ratio="1 / 1" src="https://assets.monogram.cv/users/u1/a.webp" alt="Tile" />,
+      <FramedMedia ratio="1 / 1" src="https://monogram-cv.pages.dev/media/users/u1/a.webp" alt="Tile" />,
     );
     expect(lazy).toContain('loading="lazy"');
 
@@ -335,7 +335,7 @@ describe("shared media slot & deterministic cover", () => {
       <FramedMedia
         ratio="4 / 3"
         slotLabel="Project image"
-        src="https://assets.monogram.cv/users/u1/work.webp?v=1"
+        src="https://monogram-cv.pages.dev/media/users/u1/work.webp?v=1"
         alt="Work image"
         eager
       />,
@@ -343,7 +343,7 @@ describe("shared media slot & deterministic cover", () => {
     expect(webp).toContain("<picture");
     expect(webp).toContain('<source type="image/webp"');
     expect(webp).toContain(
-      'srcset="https://assets.monogram.cv/users/u1/work.webp?v=1 1200w"',
+      'srcset="https://monogram-cv.pages.dev/media/users/u1/work.webp?v=1 1200w"',
     );
     expect(webp).toContain('sizes="(min-width: 1024px) 50vw, 100vw"');
     expect(webp).toContain('width="1200"');
@@ -357,7 +357,7 @@ describe("shared media slot & deterministic cover", () => {
     const avif = render(
       <FramedMedia
         ratio="16 / 9"
-        src="https://assets.monogram.cv/users/u1/photo.avif"
+        src="https://monogram-cv.pages.dev/media/users/u1/photo.avif"
         alt="AVIF image"
       />,
     );
@@ -370,30 +370,31 @@ describe("shared media slot & deterministic cover", () => {
     const jpeg = render(
       <FramedMedia
         ratio="1 / 1"
-        src="https://assets.monogram.cv/users/u1/photo.jpg"
+        src="https://monogram-cv.pages.dev/photo.jpg"
         alt="JPEG image"
       />,
     );
     expect(jpeg).toContain("<picture");
     expect(jpeg).not.toContain("<source");
-    expect(jpeg).toContain('srcset="https://assets.monogram.cv/users/u1/photo.jpg 1200w"');
+    expect(jpeg).toContain('srcset="https://monogram-cv.pages.dev/photo.jpg 1200w"');
     expect(jpeg).toContain('sizes="');
   });
 
   it("detects our KV /media route as WebP and keeps inline webp data URLs simple", () => {
-    expect(detectImageFormat("https://monogram.cv/media/users/u1/avatar.webp?v=2")).toBe("webp");
-    expect(detectImageFormat("https://assets.monogram.cv/users/u1/work.avif")).toBe("avif");
-    expect(detectImageFormat("https://assets.monogram.cv/users/u1/work.jpg")).toBe("other");
+    expect(detectImageFormat("https://monogram-cv.pages.dev/media/users/u1/avatar.webp?v=2")).toBe("webp");
+    expect(detectImageFormat("https://monogram-cv.pages.dev/media/users/u1/work.avif")).toBe("avif");
+    expect(detectImageFormat("https://monogram-cv.pages.dev/media/users/u1/work.jpg")).toBe("webp");
+    expect(detectImageFormat("https://monogram-cv.pages.dev/photo.jpg")).toBe("other");
 
     const kv = render(
       <FramedMedia
         ratio="1 / 1"
-        src="https://monogram.cv/media/users/u1/avatar.webp?v=2"
+        src="https://monogram-cv.pages.dev/media/users/u1/avatar.webp?v=2"
         alt="Avatar"
       />,
     );
     expect(kv).toContain('<source type="image/webp"');
-    expect(kv).toContain('srcset="https://monogram.cv/media/users/u1/avatar.webp?v=2 1200w"');
+    expect(kv).toContain('srcset="https://monogram-cv.pages.dev/media/users/u1/avatar.webp?v=2 1200w"');
 
     const data = render(
       <FramedMedia ratio="1 / 1" src="data:image/webp;base64,AAAA" alt="Preview" />,
@@ -411,7 +412,7 @@ describe("shared media slot & deterministic cover", () => {
       <FramedMedia
         ratio="4 / 3"
         slotLabel="Project image"
-        src="https://assets.monogram.cv/users/u1/work.webp"
+        src="https://monogram-cv.pages.dev/media/users/u1/work.webp"
         alt="Work"
         monogram="AR"
       />,
@@ -425,13 +426,13 @@ describe("shared media slot & deterministic cover", () => {
     expect(html).toContain("Project image · 4:3");
 
     const plan = buildResponsiveImagePlan(
-      "https://assets.monogram.cv/users/u1/work.webp",
+      "https://monogram-cv.pages.dev/media/users/u1/work.webp",
       1200,
     );
     expect(plan.sources).toHaveLength(1);
     expect(plan.sources[0]).toMatchObject({
       type: "image/webp",
-      srcset: "https://assets.monogram.cv/users/u1/work.webp 1200w",
+      srcset: "https://monogram-cv.pages.dev/media/users/u1/work.webp 1200w",
     });
     expect(buildResponsiveImagePlan("data:image/webp;base64,AAAA", 1200).srcset).toBeUndefined();
   });
@@ -473,11 +474,11 @@ describe("shared inquiry form states", () => {
 
   it("idle renders plain HTML form baseline with labels, required marks, honeypot and endpoint", () => {
     const html = render(
-      <InquiryForm profile={profile} appHost="monogram.cv" portfolioId="p1" portfolioSlug="jane-doe" />,
+      <InquiryForm profile={profile} appHost="monogram-cv.pages.dev" portfolioId="p1" portfolioSlug="jane-doe" />,
     );
     expect(html).toContain("<form");
     expect(html).toContain('method="post"');
-    expect(html).toContain('action="https://monogram.cv/api/inquiries"');
+    expect(html).toContain('action="https://monogram-cv.pages.dev/api/inquiries"');
     expect(html).toContain("Name");
     expect(html).toContain("Email");
     expect(html).toContain("Message");
@@ -486,6 +487,32 @@ describe("shared inquiry form states", () => {
     expect(html).toContain("website");
     expect(html).toContain("Speaking");
     expect(html).not.toContain("<script");
+  });
+
+  it("uses http inquiry actions for localhost/127 origins and https otherwise", () => {
+    const localhost = render(
+      <InquiryForm profile={profile} appHost="localhost:4321" portfolioId="p1" portfolioSlug="jane-doe" />,
+    );
+    expect(localhost).toContain('action="http://localhost:4321/api/inquiries"');
+    const localIp = render(
+      <InquiryForm profile={profile} appHost="127.0.0.1" portfolioId="p1" portfolioSlug="jane-doe" />,
+    );
+    expect(localIp).toContain('action="http://127.0.0.1/api/inquiries"');
+    const production = render(
+      <InquiryForm profile={profile} appHost="custom.example.com" portfolioId="p1" portfolioSlug="jane-doe" />,
+    );
+    expect(production).toContain('action="https://custom.example.com/api/inquiries"');
+    const preview = render(
+      <InquiryForm
+        profile={profile}
+        appHost="feature-pages-dev-migration.monogram-cv.pages.dev"
+        portfolioId="p1"
+        portfolioSlug="jane-doe"
+      />,
+    );
+    expect(preview).toContain(
+      'action="https://feature-pages-dev-migration.monogram-cv.pages.dev/api/inquiries"',
+    );
   });
 
   it("success renders Message sent + reference code + what happens next", () => {
@@ -632,44 +659,44 @@ describe("section ordering & headings", () => {
 
 describe("SafeLink URL formatting", () => {
   it("accepts ordinary https URLs", () => {
-    expect(formatSafeHttpsUrl("https://monogram.cv/case-study")).toBe("https://monogram.cv/case-study");
+    expect(formatSafeHttpsUrl("https://monogram-cv.pages.dev/case-study")).toBe("https://monogram-cv.pages.dev/case-study");
     expect(formatSafeHttpsUrl("https://www.linkedin.com/in/janedoe")).toContain("linkedin.com");
   });
 
   it.each([
     "javascript:alert(1)",
     "data:text/html,<script>alert(1)</script>",
-    "http://monogram.cv/insecure",
-    "https://user:pass@monogram.cv/x",
-    "https://user@monogram.cv/x",
+    "http://monogram-cv.pages.dev/insecure",
+    "https://user:pass@monogram-cv.pages.dev/x",
+    "https://user@monogram-cv.pages.dev/x",
     "https://127.0.0.1/admin",
     "https://[::1]/x",
     "https://localhost/x",
     "https://intranet/x",
-    "//monogram.cv/protocol-relative",
+    "//monogram-cv.pages.dev/protocol-relative",
     "",
   ])("rejects unsafe URL: %s", (url) => {
     expect(formatSafeHttpsUrl(url)).toBeNull();
   });
 
   it("formats primary actions safely", () => {
-    expect(formatPrimaryActionHref({ type: "email", value: "jane@monogram.cv" })).toBe("mailto:jane@monogram.cv");
-    expect(formatPrimaryActionHref({ type: "email", value: "jane?subject=hi@monogram.cv" })).toBe(
-      "mailto:jane%3Fsubject%3Dhi@monogram.cv",
+    expect(formatPrimaryActionHref({ type: "email", value: "jane@monogram-cv.pages.dev" })).toBe("mailto:jane@monogram-cv.pages.dev");
+    expect(formatPrimaryActionHref({ type: "email", value: "jane?subject=hi@monogram-cv.pages.dev" })).toBe(
+      "mailto:jane%3Fsubject%3Dhi@monogram-cv.pages.dev",
     );
-    expect(formatPrimaryActionHref({ type: "email", value: "jane@monogram.cv?subject=hi" })).toBeNull();
+    expect(formatPrimaryActionHref({ type: "email", value: "jane@monogram-cv.pages.dev?subject=hi" })).toBeNull();
     expect(formatPrimaryActionHref({ type: "whatsapp", value: "+880 1700-000000" })).toBe("https://wa.me/8801700000000");
     expect(formatPrimaryActionHref({ type: "phone", value: "+1 555-010-2030" })).toBe("tel:+15550102030");
-    expect(formatPrimaryActionHref({ type: "booking", value: "https://monogram.cv/book" })).toBe("https://monogram.cv/book");
+    expect(formatPrimaryActionHref({ type: "booking", value: "https://monogram-cv.pages.dev/book" })).toBe("https://monogram-cv.pages.dev/book");
     expect(formatPrimaryActionHref({ type: "booking", value: "javascript:alert(1)" })).toBeNull();
-    expect(formatPrimaryActionHref({ type: "url", value: "http://monogram.cv" })).toBeNull();
+    expect(formatPrimaryActionHref({ type: "url", value: "http://monogram-cv.pages.dev" })).toBeNull();
   });
 
   it("SafeLink opens https in a new tab, mailto/tel in-tab, invalid as span", () => {
-    const https = render(<SafeLink href="https://monogram.cv">Site</SafeLink>);
+    const https = render(<SafeLink href="https://monogram-cv.pages.dev">Site</SafeLink>);
     expect(https).toContain('target="_blank"');
     expect(https).toContain('rel="noopener noreferrer"');
-    const mail = render(<SafeLink href="mailto:jane@monogram.cv">Mail</SafeLink>);
+    const mail = render(<SafeLink href="mailto:jane@monogram-cv.pages.dev">Mail</SafeLink>);
     expect(mail).toContain("<a");
     expect(mail).not.toContain("target=");
     const bad = render(<SafeLink href="javascript:alert(1)">Nope</SafeLink>);
@@ -699,7 +726,7 @@ describe("MonogramAvatar & contrast", () => {
   it("renders an eager img only for safe image avatars", () => {
     const good = render(
       <MonogramAvatar
-        avatar={{ mode: "image", initials: "JD", accentColor: "#0F172A", imageUrl: "https://assets.monogram.cv/users/u1/avatar.webp" }}
+        avatar={{ mode: "image", initials: "JD", accentColor: "#0F172A", imageUrl: "https://monogram-cv.pages.dev/media/users/u1/avatar.webp" }}
         fullName="Jane Doe"
       />,
     );
@@ -726,8 +753,8 @@ describe("MonogramAvatar & contrast", () => {
 
 describe("FooterBadge & plan enforcement", () => {
   it("FooterBadge renders link only when showBadge is true", () => {
-    expect(render(<FooterBadge showBadge={true} />)).toContain("Built with monogram.cv");
-    expect(render(<FooterBadge showBadge={true} />)).toContain('href="https://monogram.cv"');
+    expect(render(<FooterBadge showBadge={true} />)).toContain("Built with Monogram");
+    expect(render(<FooterBadge showBadge={true} />)).toContain('href="https://monogram-cv.pages.dev"');
     expect(render(<FooterBadge showBadge={false} />)).toBe("");
   });
 
@@ -747,12 +774,12 @@ describe("FooterBadge & plan enforcement", () => {
 
   it("buildPublishedPayload defaults to plan free + showBadge true", () => {
     const portfolio = makePortfolio();
-    const payload = buildPublishedPayload(portfolio, "jane-doe.monogram.cv");
+    const payload = buildPublishedPayload(portfolio, "jane-doe.monogram-cv.pages.dev");
     expect(payload.plan).toBe("free");
     expect(payload.showBadge).toBe(true);
     expect(payload.userId).toBe("user_1");
     expect(payload.portfolioId).toBe("p1");
-    const pro = buildPublishedPayload(portfolio, "x.monogram.cv", "pro");
+    const pro = buildPublishedPayload(portfolio, "x.monogram-cv.pages.dev", "pro");
     expect(pro.plan).toBe("pro");
   });
 });
@@ -818,12 +845,12 @@ describe("tenant resolver plan/showBadge/effectiveThemeId", () => {
     const profile = makeValidProfile({ theme: { id: "editorial-profile", accentColor: "#172554", hideFooterBadge: true } });
     const portfolio = makePortfolio({ publishedJson: profile });
     const result = await resolveTenantByHost({
-      hostname: "jane-doe.monogram.cv",
+      hostname: "jane-doe.monogram-cv.pages.dev",
       cache,
       portfolioRepo: { ...stubPortfolioRepo, getBySlug: async () => portfolio },
       domainRepo: stubDomainRepo,
       userRepo: fakeUserRepo("pro"),
-      appHost: "monogram.cv",
+      appHost: "monogram-cv.pages.dev",
     });
     expect(result.status).toBe("found");
     if (result.status === "found") {
@@ -841,12 +868,12 @@ describe("tenant resolver plan/showBadge/effectiveThemeId", () => {
     const profile = makeValidProfile({ theme: { id: "gallery-room", accentColor: "#B45309", hideFooterBadge: true } });
     const portfolio = makePortfolio({ publishedJson: profile });
     const result = await resolveTenantByHost({
-      hostname: "jane-doe.monogram.cv",
+      hostname: "jane-doe.monogram-cv.pages.dev",
       cache,
       portfolioRepo: { ...stubPortfolioRepo, getBySlug: async () => portfolio },
       domainRepo: stubDomainRepo,
       userRepo: fakeUserRepo("free"),
-      appHost: "monogram.cv",
+      appHost: "monogram-cv.pages.dev",
     });
     expect(result.status).toBe("found");
     if (result.status === "found") {
@@ -860,9 +887,9 @@ describe("tenant resolver plan/showBadge/effectiveThemeId", () => {
     const cache = new FakeCache();
     await syncPublishedPortfolioToCache({
       cache, domainRepo: stubDomainRepo, userRepo: fakeUserRepo("pro"),
-      appHost: "monogram.cv", portfolio: makePortfolio(),
+      appHost: "monogram-cv.pages.dev", portfolio: makePortfolio(),
     });
-    const cached = await cache.get("jane-doe.monogram.cv");
+    const cached = await cache.get("jane-doe.monogram-cv.pages.dev");
     expect(cached?.status).toBe("published");
     if (cached?.status === "published") expect(cached.plan).toBe("pro");
   });
@@ -873,33 +900,33 @@ describe("SEO / JSON-LD builder (tenant shell)", () => {
     const profile = makeValidProfile({
       identity: {
         ...makeValidProfile().identity,
-        avatar: { mode: "image", initials: "JD", accentColor: "#0F172A", imageUrl: "https://assets.monogram.cv/users/u1/avatar.webp" },
+        avatar: { mode: "image", initials: "JD", accentColor: "#0F172A", imageUrl: "https://monogram-cv.pages.dev/media/users/u1/avatar.webp" },
       },
     });
-    const seo = buildSeoMeta(profile, "https://jane-doe.monogram.cv/");
+    const seo = buildSeoMeta(profile, "https://jane-doe.monogram-cv.pages.dev/");
     expect(seo.title).toBe("Dr Jane Doe");
     expect(seo.description).toBe("Portfolio of Dr Jane Doe");
-    expect(seo.canonical).toBe("https://jane-doe.monogram.cv/");
-    expect(seo.image).toContain("assets.monogram.cv");
+    expect(seo.canonical).toBe("https://jane-doe.monogram-cv.pages.dev/");
+    expect(seo.image).toContain("monogram-cv.pages.dev/media");
     expect(seo.sameAs).toContain("https://www.linkedin.com/in/janedoe");
   });
 
   it("omits og image for monogram avatars and unsafe image URLs", () => {
-    expect(buildSeoMeta(makeValidProfile(), "https://x.monogram.cv/").image).toBeNull();
+    expect(buildSeoMeta(makeValidProfile(), "https://x.monogram-cv.pages.dev/").image).toBeNull();
     const evil = makeValidProfile();
     evil.identity.avatar = { mode: "image", initials: "JD", accentColor: "#0F172A", imageUrl: "https://127.0.0.1/a.webp" } as Profile["identity"]["avatar"];
-    expect(buildSeoMeta(evil, "https://x.monogram.cv/").image).toBeNull();
+    expect(buildSeoMeta(evil, "https://x.monogram-cv.pages.dev/").image).toBeNull();
   });
 
   it("serializeJsonLd escapes < so </script> injection is blocked", () => {
     const profile = makeValidProfile();
     profile.identity.fullName = "</script><script>alert(1)</script>";
-    const json = serializeJsonLd(buildPersonJsonLd(profile, "https://x.monogram.cv/"));
+    const json = serializeJsonLd(buildPersonJsonLd(profile, "https://x.monogram-cv.pages.dev/"));
     expect(json).not.toContain("</script>");
     expect(json).toContain("\\u003c/script>");
     const parsed = JSON.parse(json) as { name: string };
     expect(parsed.name).toContain("</script>");
-    expect(buildPersonJsonLd(profile, "https://x.monogram.cv/")["@type"]).toBe("Person");
+    expect(buildPersonJsonLd(profile, "https://x.monogram-cv.pages.dev/")["@type"]).toBe("Person");
   });
 });
 
@@ -919,6 +946,7 @@ describe("_tenant.astro shell contract (source assertions)", () => {
     expect(source).toContain("DEFAULT_THEME_ID");
     expect(source).toContain("readInquiryFormState");
     expect(source).toContain("KvInquiryDraftStore");
+    expect(source).toContain("inquiryActionHost");
     expect(source).toContain("appHost={appHost}");
     expect(source).toContain("portfolioId={tenant?.status === \"found\" ? tenant.portfolioId : undefined}");
     expect(source).toContain("portfolioSlug={tenant?.status === \"found\" ? tenant.slug : undefined}");

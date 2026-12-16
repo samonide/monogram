@@ -2,6 +2,7 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import WizardFlow from "../components/wizard/WizardFlow";
 import type { ProfessionPreset } from "../lib/schema/portfolio";
+import { DEFAULT_APP_HOST } from "../lib/routing/host";
 
 export const prerender = false;
 
@@ -23,12 +24,12 @@ const initialStep =
   Number.isInteger(stepRaw) && stepRaw >= 1 && stepRaw <= 5 ? stepRaw : null;
 ---
 <BaseLayout
-  title="Build your portfolio — monogram.cv"
-  description="Answer five guided questions and preview your personal portfolio at yourname.monogram.cv — no account, no AI, no layout controls."
+  title="Build your portfolio — Monogram"
+  description={`Answer five guided questions and preview your personal portfolio at ${DEFAULT_APP_HOST}/p/your-name — no account, no AI, no layout controls.`}
 >
   <header class="border-b border-slate-200">
     <div class="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
-      <a href="/" class="text-lg font-extrabold tracking-tight">monogram<span class="text-slate-400">.cv</span></a>
+      <a href="/" class="text-lg font-extrabold tracking-tight">Monogram</a>
       <nav class="flex items-center gap-4 text-sm font-medium">
         <a href="/" class="hidden text-slate-600 hover:text-slate-900 sm:inline">Home</a>
         <a href="/preview" class="hidden text-slate-600 hover:text-slate-900 sm:inline">Preview</a>

@@ -1,5 +1,5 @@
 import type { PortfolioRecord } from "../db/schema";
-import { normalizeHost } from "../routing/host";
+import { DEFAULT_APP_HOST, normalizeHost } from "../routing/host";
 import { TOMBSTONE_TTL_SECONDS } from "../repos/kv-cache-store";
 import {
   DEFAULT_THEME_ID,
@@ -44,6 +44,8 @@ export type TenantResolution =
       showBadge: boolean;
       /** Free plan + Pro theme in profile → clamped to Precision Index. */
       effectiveThemeId: ThemeId;
+      /** Canonical public URL when resolved on the path-based Pages host. */
+      canonicalUrl?: string;
     }
   | {
       status: "not_found";
@@ -134,7 +136,7 @@ export async function resolveTenantByHost(
   input: ResolveTenantInput,
 ): Promise<TenantResolution> {
   const hostname = normalizeHost(input.hostname);
-  const appHost = normalizeHost(input.appHost ?? "monogram.cv") || "monogram.cv";
+  const appHost = normalizeHost(input.appHost ?? DEFAULT_APP_HOST) || DEFAULT_APP_HOST;
   const slug = subdomainSlug(hostname, appHost) ?? undefined;
 
   // 1. KV read-through (re-validate cached payload against schema).
@@ -222,6 +224,28 @@ export async function resolveTenantByHost(
   return { status: "not_found", source: "d1", hostname, slug };
 }
 
+export type ResolveTenantBySlugInput = Omit<ResolveTenantInput, "hostname"> & {
+  slug: string;
+};
+
+/**
+ * Resolve a published portfolio by slug on the single app host by
+ * delegating to the host-keyed resolver with the synthetic
+ * `<slug>.<appHost>` hostname, so existing KV keys (`slug.appHost`) and
+ * the D1 slug lookup keep working unchanged.
+ */
+export async function resolveTenantBySlug(
+  input: ResolveTenantBySlugInput,
+): Promise<TenantResolution> {
+  const appHost = normalizeHost(input.appHost ?? DEFAULT_APP_HOST) || DEFAULT_APP_HOST;
+  const { slug, ...rest } = input;
+  return resolveTenantByHost({
+    ...rest,
+    appHost,
+    hostname: `${slug}.${appHost}`,
+  });
+}
+
 export interface TenantResolverDeps {
   cache: CacheStore;
   portfolioRepo: PortfolioRepo;
@@ -267,7 +291,7 @@ export interface SyncPublishedInput {
 export async function syncPublishedPortfolioToCache(
   input: SyncPublishedInput,
 ): Promise<void> {
-  const appHost = normalizeHost(input.appHost ?? "monogram.cv") || "monogram.cv";
+  const appHost = normalizeHost(input.appHost ?? DEFAULT_APP_HOST) || DEFAULT_APP_HOST;
   const { portfolio } = input;
   const hosts = [`${portfolio.slug}.${appHost}`];
 
@@ -293,7 +317,7 @@ export interface PurgeInput {
 
 /** Delete KV entries for both the subdomain and any custom domain. */
 export async function purgePortfolioFromCache(input: PurgeInput): Promise<void> {
-  const appHost = normalizeHost(input.appHost ?? "monogram.cv") || "monogram.cv";
+  const appHost = normalizeHost(input.appHost ?? DEFAULT_APP_HOST) || DEFAULT_APP_HOST;
   const slug = input.slug ?? input.portfolio?.slug;
   const hosts: string[] = [];
   if (slug) hosts.push(`${slug}.${appHost}`);

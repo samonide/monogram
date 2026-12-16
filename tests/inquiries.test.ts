@@ -42,6 +42,8 @@ function makeDeps(portfolio: PortfolioRecord, opts: {
   limiter?: InquiryRateLimiter;
   draftStore?: InquiryDraftStore;
   domainHosts?: string[];
+  appHost?: string;
+  isLocalHost?: boolean;
 } = {}) {
   const stored: InquiryRecord[] = [];
   const deps: InquiryServiceDeps = {
@@ -61,7 +63,8 @@ function makeDeps(portfolio: PortfolioRecord, opts: {
     },
     rateLimiter: opts.limiter ?? new MemoryInquiryRateLimiter(100, 600),
     draftStore: opts.draftStore,
-    appHost: "monogram.cv",
+    appHost: opts.appHost ?? "monogram-cv.pages.dev",
+    isLocalHost: opts.isLocalHost,
     domainHostsForPortfolio: async () => opts.domainHosts ?? [],
     createId: () => "abcdef123456",
     now: () => 100000,
@@ -71,11 +74,11 @@ function makeDeps(portfolio: PortfolioRecord, opts: {
 
 function formRequest(fields: Record<string, string>, headers: Record<string, string> = {}): Request {
   const body = new URLSearchParams(fields).toString();
-  return new Request("https://monogram.cv/api/inquiries", {
+  return new Request("https://monogram-cv.pages.dev/api/inquiries", {
     method: "POST",
     headers: {
       "content-type": "application/x-www-form-urlencoded",
-      origin: "https://jane-doe.monogram.cv",
+      origin: "https://jane-doe.monogram-cv.pages.dev",
       "cf-connecting-ip": "203.0.113.5",
       ...headers,
     },
@@ -102,7 +105,7 @@ describe("inquiry submission", () => {
     const { deps, stored } = makeDeps(portfolio);
     const outcome = await submitInquiry(deps, formRequest(validFields));
     expect(outcome.status).toBe(303);
-    expect(outcome.redirect).toContain("https://jane-doe.monogram.cv/?");
+    expect(outcome.redirect).toContain("https://jane-doe.monogram-cv.pages.dev/p/jane-doe?");
     expect(outcome.redirect).toContain("inquiry=sent");
     expect(outcome.redirect).toContain("ref=ABCDEF12");
     expect(stored).toHaveLength(1);
@@ -128,6 +131,90 @@ describe("inquiry submission", () => {
     );
     expect(outcome.status).toBe(303);
     expect(outcome.redirect).toContain("https://janedoe.com/?");
+  });
+
+  it("redirects an app-host origin back to the path-based portfolio URL", async () => {
+    const portfolio = makePortfolio();
+    const { deps } = makeDeps(portfolio);
+    const outcome = await submitInquiry(
+      deps,
+      formRequest(validFields, { origin: "https://monogram-cv.pages.dev" }),
+    );
+    expect(outcome.status).toBe(303);
+    expect(outcome.redirect).toContain("https://monogram-cv.pages.dev/p/jane-doe?");
+    expect(outcome.redirect).toContain("inquiry=sent");
+  });
+
+  it("accepts Pages preview origins and redirects back to the path-based portfolio URL", async () => {
+    const portfolio = makePortfolio();
+    const { deps, stored } = makeDeps(portfolio);
+    const previewOrigin = "https://feature-pages-dev-migration.monogram-cv.pages.dev";
+    const outcome = await submitInquiry(
+      deps,
+      formRequest(validFields, { origin: previewOrigin }),
+    );
+    expect(outcome.status).toBe(303);
+    expect(outcome.redirect).toBe(
+      `${previewOrigin}/p/jane-doe?inquiry=sent&ref=ABCDEF12#inquiry`,
+    );
+    expect(stored).toHaveLength(1);
+  });
+
+  it("rejects another project's pages.dev origin (no open redirect)", async () => {
+    const portfolio = makePortfolio();
+    const { deps, stored } = makeDeps(portfolio);
+    const outcome = await submitInquiry(
+      deps,
+      formRequest(validFields, { origin: "https://evil-project.pages.dev" }),
+    );
+    expect(outcome.status).toBe(403);
+    expect(outcome.json?.code).toBe("ORIGIN_NOT_ALLOWED");
+    expect(stored).toHaveLength(0);
+  });
+
+  it("does not allow Pages preview origins when APP_HOST is not on pages.dev", async () => {
+    const portfolio = makePortfolio();
+    const { deps } = makeDeps(portfolio, { appHost: "example.com" });
+    const outcome = await submitInquiry(
+      deps,
+      formRequest(validFields, { origin: "https://feature-pages-dev-migration.monogram-cv.pages.dev" }),
+    );
+    expect(outcome.status).toBe(403);
+    expect(outcome.json?.code).toBe("ORIGIN_NOT_ALLOWED");
+  });
+
+  it("accepts local dev http origins on localhost/127 with a port and redirects to the path URL", async () => {
+    const portfolio = makePortfolio();
+    for (const { appHost, origin } of [
+      { appHost: "localhost", origin: "http://localhost:4321" },
+      { appHost: "127.0.0.1", origin: "http://127.0.0.1:4321" },
+    ]) {
+      const { deps } = makeDeps(portfolio, { appHost, isLocalHost: true });
+      const outcome = await submitInquiry(
+        deps,
+        formRequest(validFields, { origin }),
+      );
+      expect(outcome.status, origin).toBe(303);
+      expect(outcome.redirect, origin).toContain(`${origin}/p/jane-doe?`);
+      expect(outcome.redirect, origin).toContain("inquiry=sent");
+    }
+  });
+
+  it("falls back to the app-host path URL when origin headers are absent in local dev", async () => {
+    const portfolio = makePortfolio();
+    const { deps } = makeDeps(portfolio, { appHost: "localhost:4321", isLocalHost: true });
+    const body = new URLSearchParams(validFields).toString();
+    const request = new Request("http://localhost:4321/api/inquiries", {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        "cf-connecting-ip": "203.0.113.5",
+      },
+      body,
+    });
+    const outcome = await submitInquiry(deps, request);
+    expect(outcome.status).toBe(303);
+    expect(outcome.redirect).toContain("http://localhost:4321/p/jane-doe?");
   });
 
   it("honeypot submissions get a neutral redirect and are not stored", async () => {
@@ -158,9 +245,9 @@ describe("inquiry submission", () => {
       const outcome = await submitInquiry(deps, formRequest({ ...validFields, ...patch }));
       expect(outcome.redirect).toContain(expected);
     }
-    const unknown = await submitInquiry(deps, formRequest({ ...validFields, ["" + "hacker"]: "x" }) && new Request("https://monogram.cv/api/inquiries", {
+    const unknown = await submitInquiry(deps, formRequest({ ...validFields, ["" + "hacker"]: "x" }) && new Request("https://monogram-cv.pages.dev/api/inquiries", {
       method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded", origin: "https://jane-doe.monogram.cv" },
+      headers: { "content-type": "application/x-www-form-urlencoded", origin: "https://jane-doe.monogram-cv.pages.dev" },
       body: new URLSearchParams({ ...validFields, extraField: "x" }).toString(),
     }));
     expect(unknown.status).toBe(400);

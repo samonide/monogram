@@ -117,7 +117,7 @@ describe("isSafeWebpDataUrl", () => {
     ["svg data url", "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="],
     ["html data url", "data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=="],
     ["javascript url", "javascript:alert(1)"],
-    ["https url", "https://assets.monogram.cv/users/u1/avatar.webp"],
+    ["https url", "https://monogram-cv.pages.dev/media/users/u1/avatar.webp"],
     ["empty payload", "data:image/webp;base64,"],
     ["missing comma", "data:image/webp;base64AAAA"],
     ["uppercase mime", "data:image/WEBP;base64,AAAA"],
@@ -629,8 +629,9 @@ describe("PreSignupPreview (SSR)", () => {
 
   it("renders a valid draft with target URL, all 4 themes, viewport toggle, edit + claim CTAs", () => {
     const html = render(<PreSignupPreview draft={makeDraft()} />);
-    expect(html).toContain("dr-jane-doe.monogram.cv");
-    expect(html).toContain("Publish &amp; Claim dr-jane-doe.monogram.cv");
+    expect(html).toContain("monogram-cv.pages.dev/p/dr-jane-doe");
+    expect(html).toContain("Publish &amp; Claim monogram-cv.pages.dev/p/dr-jane-doe");
+    expect(html).not.toContain("dr-jane-doe.monogram-cv.pages.dev");
     expect(html).toContain('href="/sign-up?redirect_url=%2Fdashboard%3Fonboarding%3Dclaim"');
     expect(html).toContain('href="/wizard?step=2"');
     expect(html).toContain("Edit Answers");
@@ -642,7 +643,7 @@ describe("PreSignupPreview (SSR)", () => {
     expect(html).toContain("Mobile");
     // Real theme component rendered live (doctor default = field-notes).
     expect(html).toContain("Dr. Jane Doe");
-    expect(html).toContain("Built with monogram.cv"); // showBadge=true in preview
+    expect(html).toContain("Built with Monogram"); // showBadge=true in preview
   });
 
   it("renders the safe webp preview avatar inside the theme", () => {
@@ -687,7 +688,7 @@ describe("preview avatar isolation (MonogramAvatar + themes + tenant)", () => {
           mode: "image",
           initials: "AR",
           accentColor: "#14532D",
-          imageUrl: "https://assets.monogram.cv/users/u1/avatar.webp",
+          imageUrl: "https://monogram-cv.pages.dev/media/users/u1/avatar.webp",
         },
       },
     };
@@ -695,7 +696,7 @@ describe("preview avatar isolation (MonogramAvatar + themes + tenant)", () => {
     const withPreview = render(
       <Component profile={profile} showBadge={true} previewAvatarDataUrl={VALID_WEBP} />,
     );
-    expect(withPreview).toContain("https://assets.monogram.cv/users/u1/avatar.webp");
+    expect(withPreview).toContain("https://monogram-cv.pages.dev/media/users/u1/avatar.webp");
     expect(withPreview).not.toContain(VALID_WEBP);
 
     const monogramProfile = buildDefaultPreviewProfile("doctor", "precision-index");
@@ -733,7 +734,7 @@ describe("preview avatar isolation (MonogramAvatar + themes + tenant)", () => {
 describe("ThemeShowcase (SSR)", () => {
   it("renders the live product example with its controls, address, and sample label", () => {
     const html = render(<ThemeShowcase />);
-    expect(html).toContain("dr-rahman.monogram.cv");
+    expect(html).toContain("monogram-cv.pages.dev/p/dr-rahman");
     expect(html).toContain("Sample portfolio");
     expect(html).toContain("aria-label=\"Profession sample\"");
     expect(html).toContain("Dr. Ayesha Rahman");

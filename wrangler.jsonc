@@ -1,12 +1,12 @@
 {
-  // monogram.cv — single Astro SSR Cloudflare Pages project (app plane + tenant plane).
+  // monogram-cv.pages.dev — single Astro SSR Cloudflare Pages project (app plane + tenant plane).
   "name": "monogram-cv",
   "pages_build_output_dir": "./dist",
   "compatibility_date": "2025-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
     "APP_HOST": "monogram-cv.pages.dev",
-    "ASSETS_BASE_URL": "https://assets.monogram.cv",
+    "ASSETS_BASE_URL": "https://monogram-cv.pages.dev/media",
     "BILLING_PROVIDER": "stub",
     "PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_cmVhbC1idXJyby0zNjc4LmNsZXJrLmFjY291bnRzLmRldiQ"
   },

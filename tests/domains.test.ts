@@ -61,7 +61,7 @@ describe("isValidExternalDomain", () => {
   });
 
   it("rejects the app host family", () => {
-    for (const host of ["monogram.cv", "www.monogram.cv", "*.monogram.cv", "jane.monogram.cv"]) {
+    for (const host of ["monogram-cv.pages.dev", "www.monogram-cv.pages.dev", "*.monogram-cv.pages.dev", "jane.monogram-cv.pages.dev"]) {
       const r = isValidExternalDomain(host);
       expect(r.ok, host).toBe(false);
       expect(r.error, host).toBeTruthy();
@@ -422,7 +422,7 @@ function makeWorld() {
     portfolioRepo,
     domainRepo,
     cache,
-    appHost: "monogram.cv",
+    appHost: "monogram-cv.pages.dev",
     createId,
   };
   const saas = fakeSaas();
@@ -432,7 +432,7 @@ function makeWorld() {
     domainRepo,
     cache,
     saas,
-    appHost: "monogram.cv",
+    appHost: "monogram-cv.pages.dev",
     createId,
   };
   return { userRepo, portfolioRepo, domainRepo, cache, saas, portfolioDeps, domainDeps };
@@ -461,7 +461,7 @@ describe("connect domain (POST /api/domains)", () => {
 
     const outcome = await connectDomainForUser(world.domainDeps, AUTH, { hostname: "DrJane.com." });
     expect(outcome.status).toBe(201);
-    expect(outcome.body.cnameTarget).toBe("fallback.monogram.cv");
+    expect(outcome.body.cnameTarget).toBe("fallback.monogram-cv.pages.dev");
     const domain = outcome.body.domain as DomainRecord;
     expect(domain).toMatchObject({
       hostname: "drjane.com",
@@ -492,7 +492,7 @@ describe("connect domain (POST /api/domains)", () => {
   it("400 INVALID_DOMAIN for app-host/IP/localhost values", async () => {
     const world = makeWorld();
     await seedUserWithPortfolio(world, "pro");
-    for (const hostname of ["monogram.cv", "*.monogram.cv", "192.168.1.1", "localhost", "not a domain"]) {
+    for (const hostname of ["monogram-cv.pages.dev", "*.monogram-cv.pages.dev", "192.168.1.1", "localhost", "not a domain"]) {
       const outcome = await connectDomainForUser(world.domainDeps, AUTH, { hostname });
       expect(outcome.status, hostname).toBe(400);
       expect(outcome.body.code, hostname).toBe("INVALID_DOMAIN");
@@ -547,7 +547,7 @@ async function seedConnectedPublished(plan: "free" | "pro" = "pro") {
   const published = await publishPortfolioForUser(world.portfolioDeps, AUTH);
   expect(published.status).toBe(200);
   // publish with a pending domain syncs only the slug host
-  expect(await world.cache.get("jane-doe.monogram.cv")).toMatchObject({ status: "published" });
+  expect(await world.cache.get("jane-doe.monogram-cv.pages.dev")).toMatchObject({ status: "published" });
   expect(await world.cache.get("drjane.com")).toBeNull();
   world.cache.deleted.length = 0;
   return { ...world, portfolio };
@@ -589,7 +589,7 @@ describe("verify domain (POST /api/domains/verify)", () => {
     expect(outcome.status).toBe(200);
     expect(outcome.body).toMatchObject({ active: true, portfolioPublished: true });
 
-    const slugEntry = await cache.get("jane-doe.monogram.cv");
+    const slugEntry = await cache.get("jane-doe.monogram-cv.pages.dev");
     const customEntry = await cache.get("drjane.com");
     expect(slugEntry?.status).toBe("published");
     expect(customEntry?.status).toBe("published");
@@ -731,13 +731,13 @@ describe("dual-host KV sync (publish/unpublish/slug rename)", () => {
 
     const published = await publishPortfolioForUser(world.portfolioDeps, AUTH);
     expect(published.status).toBe(200);
-    expect((await world.cache.get("jane-doe.monogram.cv"))?.status).toBe("published");
+    expect((await world.cache.get("jane-doe.monogram-cv.pages.dev"))?.status).toBe("published");
     expect((await world.cache.get("drjane.com"))?.status).toBe("published");
 
     const renamed = await updatePortfolioForUser(world.portfolioDeps, AUTH, { slug: "jane-md" });
     expect(renamed.status).toBe(200);
-    expect(await world.cache.get("jane-doe.monogram.cv")).toBeNull();
-    const newSlugEntry = await world.cache.get("jane-md.monogram.cv");
+    expect(await world.cache.get("jane-doe.monogram-cv.pages.dev")).toBeNull();
+    const newSlugEntry = await world.cache.get("jane-md.monogram-cv.pages.dev");
     expect(newSlugEntry?.status).toBe("published");
     const customEntry = await world.cache.get("drjane.com");
     expect(customEntry?.status).toBe("published");
@@ -745,9 +745,9 @@ describe("dual-host KV sync (publish/unpublish/slug rename)", () => {
 
     const unpublished = await unpublishPortfolioForUser(world.portfolioDeps, AUTH);
     expect(unpublished.status).toBe(200);
-    expect(await world.cache.get("jane-md.monogram.cv")).toBeNull();
+    expect(await world.cache.get("jane-md.monogram-cv.pages.dev")).toBeNull();
     expect(await world.cache.get("drjane.com")).toBeNull();
-    expect(world.cache.deleted).toEqual(expect.arrayContaining(["jane-md.monogram.cv", "drjane.com"]));
+    expect(world.cache.deleted).toEqual(expect.arrayContaining(["jane-md.monogram-cv.pages.dev", "drjane.com"]));
   });
 
   it("publish with active hostname but pending SSL syncs only the slug host", async () => {
@@ -755,7 +755,7 @@ describe("dual-host KV sync (publish/unpublish/slug rename)", () => {
     await seedWithDomain(world, "pending");
     const published = await publishPortfolioForUser(world.portfolioDeps, AUTH);
     expect(published.status).toBe(200);
-    expect((await world.cache.get("jane-doe.monogram.cv"))?.status).toBe("published");
+    expect((await world.cache.get("jane-doe.monogram-cv.pages.dev"))?.status).toBe("published");
     expect(await world.cache.get("drjane.com")).toBeNull();
   });
 });
@@ -769,7 +769,7 @@ describe("domain routes auth", () => {
 
   it("POST /api/domains 401s unauthenticated", async () => {
     const res = await domainsPOST({
-      request: new Request("https://monogram.cv/api/domains", {
+      request: new Request("https://monogram-cv.pages.dev/api/domains", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ hostname: "drjane.com" }),
@@ -781,7 +781,7 @@ describe("domain routes auth", () => {
 
   it("DELETE /api/domains 401s unauthenticated", async () => {
     const res = await domainsDELETE({
-      request: new Request("https://monogram.cv/api/domains", { method: "DELETE" }),
+      request: new Request("https://monogram-cv.pages.dev/api/domains", { method: "DELETE" }),
       locals: unauthLocals,
     } as never);
     expect(res.status).toBe(401);
@@ -791,7 +791,7 @@ describe("domain routes auth", () => {
 describe("DomainSettings SSR", () => {
   it("Free without a domain shows the Pro upgrade callout and no connect form", () => {
     const html = render(
-      h(DomainSettings, { plan: "free", appHost: "monogram.cv", domain: null, isPublished: false }),
+      h(DomainSettings, { plan: "free", appHost: "monogram-cv.pages.dev", domain: null, isPublished: false }),
     );
     expect(html).toContain("Custom domain");
     expect(html).toContain("Custom domains are a Pro feature");
@@ -800,11 +800,11 @@ describe("DomainSettings SSR", () => {
 
   it("Pro without a domain shows the connect form and DNS instructions", () => {
     const html = render(
-      h(DomainSettings, { plan: "pro", appHost: "monogram.cv", domain: null, isPublished: false }),
+      h(DomainSettings, { plan: "pro", appHost: "monogram-cv.pages.dev", domain: null, isPublished: false }),
     );
     expect(html).toContain("Connect domain");
     expect(html).toContain("yourdomain.com");
-    expect(html).toContain("fallback.monogram.cv");
+    expect(html).toContain("fallback.monogram-cv.pages.dev");
     expect(html).toContain("CNAME");
   });
 
@@ -812,7 +812,7 @@ describe("DomainSettings SSR", () => {
     const html = render(
       h(DomainSettings, {
         plan: "pro",
-        appHost: "monogram.cv",
+        appHost: "monogram-cv.pages.dev",
         domain: {
           hostname: "drjane.com",
           status: "pending",
@@ -828,7 +828,7 @@ describe("DomainSettings SSR", () => {
     expect(html).toContain("SSL pending");
     expect(html).toContain("Verify DNS &amp; SSL");
     expect(html).toContain("Disconnect");
-    expect(html).toContain("fallback.monogram.cv");
+    expect(html).toContain("fallback.monogram-cv.pages.dev");
     expect(html).toContain("Waiting for DNS propagation");
     // draft-publish reminder
     expect(html).toContain("publish your site");
@@ -838,7 +838,7 @@ describe("DomainSettings SSR", () => {
     const html = render(
       h(DomainSettings, {
         plan: "free",
-        appHost: "monogram.cv",
+        appHost: "monogram-cv.pages.dev",
         domain: { hostname: "drjane.com", status: "active", sslStatus: "active", lastError: null },
         isPublished: false,
       }),

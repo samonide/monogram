@@ -5,6 +5,7 @@ import {
   ROLE_PRESETS,
   deriveMonogramInitials,
 } from "../../lib/presets/roles";
+import { DEFAULT_APP_HOST } from "../../lib/routing/host";
 import {
   validateSlug,
   type PortfolioSchemaV1 as Profile,
@@ -224,7 +225,7 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
         const data = (await res.json()) as { available?: boolean; valid?: boolean; error?: string | null };
         if (controller.signal.aborted) return;
         if (data.available) {
-          setSlugCheck({ status: "available", message: `${slug}.monogram.cv is available` });
+          setSlugCheck({ status: "available", message: `monogram-cv.pages.dev/p/${slug} is available` });
         } else {
           setSlugCheck({
             status: "taken",
@@ -1003,7 +1004,8 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
 
             <div class="rounded-2xl border border-slate-200 bg-slate-50 p-5">
               <label class={labelCls} htmlFor="wz-slug">Your address</label>
-              <div class="mt-1.5 flex flex-wrap items-stretch overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:border-slate-900">
+              <div class="mt-1.5 flex items-stretch overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:border-slate-900">
+                <span class="grid shrink-0 place-items-center bg-slate-100 px-2.5 font-mono text-[11px] font-semibold text-slate-600 sm:text-xs">{DEFAULT_APP_HOST}/p/</span>
                 <input
                   id="wz-slug"
                   class="min-w-0 flex-1 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none"
@@ -1017,7 +1019,6 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
                     update({ slug: (e.target as HTMLInputElement).value.trim().toLowerCase() });
                   }}
                 />
-                <span class="grid place-items-center bg-slate-100 px-4 text-sm font-semibold text-slate-600">.monogram.cv</span>
               </div>
               <p class={hintCls}>Lowercase letters, digits, and hyphens — 1 character, or 3–32.</p>
               <FieldError message={errors.slug} />

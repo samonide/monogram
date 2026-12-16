@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { DEFAULT_APP_HOST } from "../../lib/routing/host";
 import type { ThemeId } from "../../lib/schema/portfolio";
 import {
   loadWizardDraft,
@@ -57,7 +58,7 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
     return (
       <div class="mx-auto w-full max-w-xl px-6 py-20">
         <div class="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm sm:p-10">
-          <p class="text-sm font-semibold tracking-wide text-slate-500 uppercase">monogram.cv preview</p>
+          <p class="text-sm font-semibold tracking-wide text-slate-500 uppercase">Monogram preview</p>
           <h1 class="mt-3 text-3xl font-extrabold tracking-tight">Your preview isn&rsquo;t ready yet</h1>
           <p class="mt-3 leading-relaxed text-slate-600">
             Answer five quick questions and we&rsquo;ll build a live preview of your portfolio —
@@ -99,7 +100,7 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
       <div class="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div>
           <p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Your address</p>
-          <p class="mt-0.5 font-mono text-base font-bold text-slate-900">{slug}.monogram.cv</p>
+          <p class="mt-0.5 break-all font-mono text-base font-bold text-slate-900">{DEFAULT_APP_HOST}/p/{slug}</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Theme">
@@ -160,7 +161,7 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
             onClick={persistThemeAndGo}
             class="inline-flex items-center rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
           >
-            Publish &amp; Claim {slug}.monogram.cv
+            Publish &amp; Claim {DEFAULT_APP_HOST}/p/{slug}
           </a>
         </div>
       </div>
@@ -180,8 +181,8 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
       </div>
 
       <p class="mt-4 text-center text-sm text-slate-400">
-        Preview only — create your free account to publish at {slug}.monogram.cv. Pro themes are
-        highlighted; you can switch before publishing.
+        Preview only — create your free account to publish at {DEFAULT_APP_HOST}/p/{slug}. Pro themes are
+        highlighted; you can switch before publishing. Paid plans and custom domains are coming soon.
       </p>
     </div>
   );

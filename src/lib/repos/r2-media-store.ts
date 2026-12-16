@@ -10,7 +10,7 @@ import type {
  *   users/<userId>/avatar.webp
  *   users/<userId>/projects/<itemId>.webp
  * Fixed keys mean re-uploads overwrite in place (paired with immutable
- * caching on assets.monogram.cv, the console busts by re-publishing).
+ * caching on the media CDN, the console busts by re-publishing).
  *
  * Direct browser uploads (Phase 5) never flow through the Worker: the
  * console asks `POST /api/media/upload-url` for a 60-second presigned
@@ -76,7 +76,7 @@ export const R2_WEBP_CONTENT_TYPE = "image/webp";
 export const R2_IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 export const PRESIGNED_UPLOAD_EXPIRES_SECONDS = 60;
 export const DEFAULT_R2_BUCKET_NAME = "monogram-assets";
-export const DEFAULT_ASSETS_BASE_URL = "https://assets.monogram.cv";
+export const DEFAULT_ASSETS_BASE_URL = "https://monogram-cv.pages.dev/media";
 
 /** Minimal signer surface (AwsClient-compatible) for DI in tests. */
 export interface AwsSignerLike {

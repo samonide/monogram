@@ -2,51 +2,34 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 
 export const prerender = false;
-
-// Keep these local-development stub landings out of production once real
-// billing is configured. Customers should only reach Polar checkout/portal.
-const runtimeEnv = (
-  Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
-).runtime?.env;
-const billingProvider = runtimeEnv?.BILLING_PROVIDER?.trim().toLowerCase();
-const polarConfigured = Boolean(
-  runtimeEnv?.POLAR_ACCESS_TOKEN?.trim() &&
-    runtimeEnv?.POLAR_PRO_PRODUCT_ID?.trim() &&
-    runtimeEnv?.POLAR_WEBHOOK_SECRET?.trim(),
-);
-if (billingProvider === "polar" || (billingProvider !== "stub" && polarConfigured)) {
-  return new Response("Not Found", { status: 404 });
-}
-
-// Local-dev stub portal landing (StubBillingGateway). Same-origin
-// returnUrl only; otherwise fall back to /dashboard.
-const rawReturn = Astro.url.searchParams.get("returnUrl") ?? "";
-let backHref = "/dashboard";
-try {
-  const resolved = new URL(rawReturn, Astro.url);
-  if (rawReturn && resolved.origin === Astro.url.origin) backHref = resolved.href;
-} catch {
-  backHref = "/dashboard";
-}
 ---
 <BaseLayout
-  title="Stub billing portal — monogram.cv"
-  description="Local development stub billing portal."
+  title="Billing portal — Monogram"
+  description="Paid plans and custom domains are coming soon. Your Free Monogram page works now."
 >
   <main class="mx-auto w-full max-w-xl px-6 py-20">
     <div class="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm sm:p-10">
-      <h1 class="text-2xl font-extrabold tracking-tight">Stub billing portal</h1>
+      <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Paid plans</p>
+      <h1 class="mt-3 text-2xl font-extrabold tracking-tight">Paid plans are coming soon</h1>
       <p class="mt-3 leading-relaxed text-slate-600">
-        This is the local-development billing stub — there is no subscription to manage here.
-        Configure Polar (<span class="font-mono">BILLING_PROVIDER=polar</span>) for the real
-        customer portal.
+        Paid plans and custom domains are not available just yet. Your Free page at
+        monogram-cv.pages.dev/p/your-name works now, and your plan and page stay exactly as they are.
       </p>
-      <a
-        href={backHref}
-        class="mt-6 inline-flex items-center justify-center rounded-full bg-slate-900 px-6 py-3 font-semibold text-white hover:opacity-90"
+      <button
+        type="button"
+        disabled
+        class="mt-6 inline-flex cursor-not-allowed items-center justify-center rounded-full bg-slate-200 px-6 py-3 font-semibold text-slate-500"
       >
-        Back to your console →
-      </a>
+        Upgrade to Pro — coming soon
+      </button>
+      <p class="mt-4">
+        <a
+          href="/dashboard"
+          class="inline-flex items-center justify-center rounded-full bg-slate-900 px-6 py-3 font-semibold text-white hover:opacity-90"
+        >
+          Back to your dashboard →
+        </a>
+      </p>
     </div>
   </main>
 </BaseLayout>

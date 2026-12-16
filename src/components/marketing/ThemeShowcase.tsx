@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { DEFAULT_APP_HOST } from "../../lib/routing/host";
 import type { ProfessionPreset, ThemeId } from "../../lib/schema/portfolio";
 import { initPortfolioInteractive } from "../../themes/tenant-interactive";
 import { THEME_LIST, THEME_REGISTRY, buildDefaultPreviewProfile } from "../../themes/registry";
@@ -84,7 +85,7 @@ export function ThemeShowcase() {
             <span class="h-3 w-3 rounded-full bg-emerald-400" />
           </span>
           <span class="showcase-address">
-            {sample.slug}.monogram.cv
+            {DEFAULT_APP_HOST}/p/{sample.slug}
           </span>
           <span class="showcase-sample">Sample portfolio</span>
         </div>

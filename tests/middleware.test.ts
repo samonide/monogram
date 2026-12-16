@@ -19,20 +19,25 @@ interface MockContext {
   locals: Record<string, unknown>;
 }
 
-function makeContext(url: string, host: string, method = "GET"): MockContext {
+function makeContext(
+  url: string,
+  host: string,
+  method = "GET",
+  appHost = "monogram-cv.pages.dev",
+): MockContext {
   return {
     request: new Request(url, { method, headers: { host } }),
-    locals: { runtime: { env: { APP_HOST: "monogram.cv" } } },
+    locals: { runtime: { env: { APP_HOST: appHost } } },
   };
 }
 
 const CLERK_ENV = {
-  APP_HOST: "monogram.cv",
+  APP_HOST: "monogram-cv.pages.dev",
   PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_fake",
   CLERK_SECRET_KEY: "sk_test_fake",
 };
 
-function makeClerkContext(url: string, host = "monogram.cv", method = "GET"): MockContext {
+function makeClerkContext(url: string, host = "monogram-cv.pages.dev", method = "GET"): MockContext {
   return {
     request: new Request(url, { method, headers: { host } }),
     locals: { runtime: { env: { ...CLERK_ENV } } },
@@ -51,15 +56,15 @@ function fakeClerkRunner(userId: string | null, counter: { calls: number }): Cle
 }
 
 describe("host-first middleware", () => {
-  it("redirects www.monogram.cv to https://monogram.cv preserving path and query", async () => {
+  it("redirects www.monogram-cv.pages.dev to https://monogram-cv.pages.dev preserving path and query", async () => {
     const next = vi.fn(async () => new Response("app-ok"));
     const res = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
-      makeContext("https://www.monogram.cv/pricing?ref=bio", "www.monogram.cv"),
+      makeContext("https://www.monogram-cv.pages.dev/pricing?ref=bio", "www.monogram-cv.pages.dev"),
       next,
     ))!;
 
     expect(res.status).toBe(301);
-    expect(res.headers.get("location")).toBe("https://monogram.cv/pricing?ref=bio");
+    expect(res.headers.get("location")).toBe("https://monogram-cv.pages.dev/pricing?ref=bio");
     expect(next).not.toHaveBeenCalled();
   });
 
@@ -68,7 +73,7 @@ describe("host-first middleware", () => {
     for (const p of paths) {
       const next = vi.fn(async () => new Response("should-not-run"));
       const res = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
-        makeContext(`https://monogram.cv${p}`, "monogram.cv"),
+        makeContext(`https://monogram-cv.pages.dev${p}`, "monogram-cv.pages.dev"),
         next,
       ))!;
       expect(res.status, `Expected 404 for ${p}`).toBe(404);
@@ -79,12 +84,48 @@ describe("host-first middleware", () => {
   it("passes normal app routes through", async () => {
     const next = vi.fn(async () => new Response("app-home", { status: 200 }));
     const res = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
-      makeContext("https://monogram.cv/", "monogram.cv"),
+      makeContext("https://monogram-cv.pages.dev/", "monogram-cv.pages.dev"),
       next,
     ))!;
 
     expect(res.status).toBe(200);
     expect(next).toHaveBeenCalledWith();
+  });
+
+  it("serves app routes on Pages branch preview hosts without tenant interception", async () => {
+    const previewHost = "feature-pages-dev-migration.monogram-cv.pages.dev";
+    const next = vi.fn(async () => new Response("app-home", { status: 200 }));
+    const res = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
+      makeContext(`https://${previewHost}/wizard`, previewHost),
+      next,
+    ))!;
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("app-home");
+    expect(next).toHaveBeenCalledWith();
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+
+    const previewCtx = makeContext(`https://${previewHost}/p/jane-doe`, previewHost);
+    const previewNext = vi.fn(async (target?: string) => new Response(`rewrote:${target}`));
+    const previewRes = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
+      previewCtx,
+      previewNext,
+    ))!;
+    expect(previewRes.status).toBe(200);
+    expect(previewNext).toHaveBeenCalledWith("/tenant");
+    expect((previewCtx.locals.tenant as { slug?: string })?.slug).toBe("jane-doe");
+  });
+
+  it("keeps optional subdomain tenant routing for non-Pages app hosts", async () => {
+    const ctx = makeContext("https://jane.example.com/", "jane.example.com", "GET", "example.com");
+    const next = vi.fn(async (target?: string) => new Response(`rewrote:${target}`));
+    const res = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
+      ctx,
+      next,
+    ))!;
+    expect(res.status).toBe(200);
+    expect(next).toHaveBeenCalledWith("/tenant");
+    expect((ctx.locals.tenant as { status?: string; hostname?: string })?.status).toBe("not_found");
+    expect((ctx.locals.tenant as { hostname?: string })?.hostname).toBe("jane.example.com");
   });
 
   it("rejects invalid/raw-IP hosts with 400", async () => {
@@ -101,7 +142,7 @@ describe("host-first middleware", () => {
   it("rejects non-GET/HEAD requests on tenant hosts with 405", async () => {
     const next = vi.fn(async () => new Response("ok"));
     const res = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
-      makeContext("https://jane.monogram.cv/", "jane.monogram.cv", "POST"),
+      makeContext("https://jane.example.com/", "jane.example.com", "POST"),
       next,
     ))!;
 
@@ -113,14 +154,14 @@ describe("host-first middleware", () => {
   it("serves /robots.txt on tenant hosts and 404s unknown paths", async () => {
     const next = vi.fn(async () => new Response("ok"));
     const robotsRes = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
-      makeContext("https://jane.monogram.cv/robots.txt", "jane.monogram.cv"),
+      makeContext("https://jane.example.com/robots.txt", "jane.example.com"),
       next,
     ))!;
     expect(robotsRes.status).toBe(200);
     expect(await robotsRes.text()).toContain("Allow: /");
 
     const subPathRes = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
-      makeContext("https://jane.monogram.cv/about", "jane.monogram.cv"),
+      makeContext("https://jane.example.com/about", "jane.example.com"),
       next,
     ))!;
     expect(subPathRes.status).toBe(404);
@@ -128,7 +169,7 @@ describe("host-first middleware", () => {
   });
 
   it("rewrites tenant root / to /tenant and populates locals.tenant", async () => {
-    const ctx = makeContext("https://jane.monogram.cv/", "jane.monogram.cv");
+    const ctx = makeContext("https://jane.example.com/", "jane.example.com");
     const next = vi.fn(async (target?: string) => new Response(`rewrote:${target}`));
     const res = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
       ctx,
@@ -149,7 +190,7 @@ describe("host-first middleware", () => {
       "?utm_source=bio&inquiry=sent&ref=XYZ98765",
     ];
     for (const search of searches) {
-      const ctx = makeContext(`https://jane.monogram.cv/${search}`, "jane.monogram.cv");
+      const ctx = makeContext(`https://jane.example.com/${search}`, "jane.example.com");
       const next = vi.fn(async (target?: string) => new Response(`rewrote:${target}`));
       const res = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
         ctx,
@@ -162,15 +203,86 @@ describe("host-first middleware", () => {
 
     const postNext = vi.fn(async () => new Response("should-not-run"));
     const postRes = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
-      makeContext("https://jane.monogram.cv/?inquiry=sent&ref=ABC12345", "jane.monogram.cv", "POST"),
+      makeContext("https://jane.example.com/?inquiry=sent&ref=ABC12345", "jane.example.com", "POST"),
       postNext,
     ))!;
     expect(postRes.status).toBe(405);
     expect(postNext).not.toHaveBeenCalled();
   });
+
+  it("rewrites GET /p/jane-doe to /tenant preserving query and sets locals.tenant", async () => {
+    const ctx = makeContext(
+      "https://monogram-cv.pages.dev/p/jane-doe?inquiry=sent&ref=ABC12345",
+      "monogram-cv.pages.dev",
+    );
+    const next = vi.fn(async (target?: string) => new Response(`rewrote:${target}`));
+    const res = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
+      ctx,
+      next,
+    ))!;
+
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("rewrote:/tenant?inquiry=sent&ref=ABC12345");
+    expect(next).toHaveBeenCalledWith("/tenant?inquiry=sent&ref=ABC12345");
+    expect(ctx.locals.tenant).toMatchObject({ status: "not_found", slug: "jane-doe" });
+  });
+
+  it("allows trailing slash on /p/<slug> and rejects malformed or extra path segments", async () => {
+    const okCtx = makeContext("https://monogram-cv.pages.dev/p/jane-doe/", "monogram-cv.pages.dev");
+    const okNext = vi.fn(async (target?: string) => new Response(`rewrote:${target}`));
+    const okRes = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
+      okCtx,
+      okNext,
+    ))!;
+    expect(okRes.status).toBe(200);
+    expect(okNext).toHaveBeenCalledWith("/tenant");
+
+    for (const p of ["/p", "/p/", "/p/Jane-Doe", "/p/jane%2Fdoe", "/p/jane-doe/extra", "/p/-bad"]) {
+      const next = vi.fn(async () => new Response("should-not-run"));
+      const res = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
+        makeContext(`https://monogram-cv.pages.dev${p}`, "monogram-cv.pages.dev"),
+        next,
+      ))!;
+      expect(res.status, p).toBe(404);
+      expect(next, p).not.toHaveBeenCalled();
+    }
+  });
+
+  it("rejects non-GET/HEAD requests on /p/<slug> with 405", async () => {
+    const next = vi.fn(async () => new Response("should-not-run"));
+    const res = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
+      makeContext("https://monogram-cv.pages.dev/p/jane-doe", "monogram-cv.pages.dev", "POST"),
+      next,
+    ))!;
+    expect(res.status).toBe(405);
+    expect(res.headers.get("allow")).toBe("GET, HEAD");
+    expect(next).not.toHaveBeenCalled();
+  });
 });
 
 describe("host-first Clerk isolation (Phase 4)", () => {
+  it("never invokes Clerk for path-based portfolios (/p/<slug>)", async () => {
+    const counter = { calls: 0 };
+    const handler = createOnRequest({
+      runClerkMiddleware: fakeClerkRunner(null, counter),
+    }) as unknown as Handler;
+    const next = vi.fn(async (target?: string) => new Response(`next:${target}`));
+
+    const getRes = await handler(
+      makeClerkContext("https://monogram-cv.pages.dev/p/jane-doe?inquiry=sent"),
+      next,
+    );
+    expect(getRes.status).toBe(200);
+    expect(next).toHaveBeenCalledWith("/tenant?inquiry=sent");
+
+    const postRes = await handler(
+      makeClerkContext("https://monogram-cv.pages.dev/p/jane-doe", "monogram-cv.pages.dev", "POST"),
+      next,
+    );
+    expect(postRes.status).toBe(405);
+    expect(counter.calls).toBe(0);
+  });
+
   it("never invokes Clerk for tenant hosts (subdomain, robots, invalid)", async () => {
     const counter = { calls: 0 };
     const handler = createOnRequest({
@@ -180,13 +292,13 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     const next = vi.fn(async (target?: string) => new Response(`next:${target ?? "app"}`));
 
     const sub = await handler(
-      makeClerkContext("https://jane.monogram.cv/", "jane.monogram.cv"),
+      makeClerkContext("https://jane.example.com/", "jane.example.com"),
       next,
     );
     expect(sub.status).toBe(200);
 
     const robots = await handler(
-      makeClerkContext("https://jane.monogram.cv/robots.txt", "jane.monogram.cv"),
+      makeClerkContext("https://jane.example.com/robots.txt", "jane.example.com"),
       next,
     );
     expect(robots.status).toBe(200);
@@ -204,7 +316,7 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     expect(invalid.status).toBe(400);
 
     const post = await handler(
-      makeClerkContext("https://jane.monogram.cv/", "jane.monogram.cv", "POST"),
+      makeClerkContext("https://jane.example.com/", "jane.example.com", "POST"),
       next,
     );
     expect(post.status).toBe(405);
@@ -220,7 +332,7 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     const next = vi.fn(async () => new Response("public-ok"));
 
     for (const path of ["/", "/wizard", "/preview", "/sign-in", "/sign-up"]) {
-      const res = await handler(makeClerkContext(`https://monogram.cv${path}`), next);
+      const res = await handler(makeClerkContext(`https://monogram-cv.pages.dev${path}`), next);
       expect(res.status, path).toBe(200);
     }
     expect(counter.calls).toBe(0);
@@ -234,7 +346,7 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     }) as unknown as Handler;
     const next = vi.fn(async () => new Response("dashboard"));
 
-    const res = await handler(makeClerkContext("https://monogram.cv/dashboard"), next);
+    const res = await handler(makeClerkContext("https://monogram-cv.pages.dev/dashboard"), next);
     expect(counter.calls).toBe(1);
     expect(res.status).toBeGreaterThanOrEqual(300);
     expect(res.status).toBeLessThan(400);
@@ -252,7 +364,7 @@ describe("host-first Clerk isolation (Phase 4)", () => {
 
     for (const path of ["/api/portfolio", "/api/portfolio/publish", "/api/media/upload-url", "/api/domains"]) {
       const res = await handler(
-        makeClerkContext(`https://monogram.cv${path}`, "monogram.cv", "POST"),
+        makeClerkContext(`https://monogram-cv.pages.dev${path}`, "monogram-cv.pages.dev", "POST"),
         next,
       );
       expect(res.status, path).toBe(401);
@@ -272,11 +384,11 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     }) as unknown as Handler;
     const next = vi.fn(async () => new Response("secret-ok"));
 
-    const dash = await handler(makeClerkContext("https://monogram.cv/dashboard"), next);
+    const dash = await handler(makeClerkContext("https://monogram-cv.pages.dev/dashboard"), next);
     expect(dash.status).toBe(200);
     expect(await dash.text()).toBe("secret-ok");
 
-    const api = await handler(makeClerkContext("https://monogram.cv/api/portfolio"), next);
+    const api = await handler(makeClerkContext("https://monogram-cv.pages.dev/api/portfolio"), next);
     expect(api.status).toBe(200);
     expect(counter.calls).toBe(2);
   });
@@ -289,20 +401,20 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     const next = vi.fn(async () => new Response("ok", { status: 200 }));
 
     // Public routes unaffected with no Clerk keys.
-    const home = await handler(makeContext("https://monogram.cv/", "monogram.cv"), next);
+    const home = await handler(makeContext("https://monogram-cv.pages.dev/", "monogram-cv.pages.dev"), next);
     expect(home.status).toBe(200);
     const health = await handler(
-      makeContext("https://monogram.cv/api/health", "monogram.cv"),
+      makeContext("https://monogram-cv.pages.dev/api/health", "monogram-cv.pages.dev"),
       next,
     );
     expect(health.status).toBe(200);
 
-    const dash = await handler(makeContext("https://monogram.cv/dashboard", "monogram.cv"), next);
+    const dash = await handler(makeContext("https://monogram-cv.pages.dev/dashboard", "monogram-cv.pages.dev"), next);
     expect(dash.status).toBeGreaterThanOrEqual(300);
     expect(dash.status).toBeLessThan(400);
     expect(dash.headers.get("location")).toContain("/sign-in");
 
-    const api = await handler(makeContext("https://monogram.cv/api/portfolio", "monogram.cv"), next);
+    const api = await handler(makeContext("https://monogram-cv.pages.dev/api/portfolio", "monogram-cv.pages.dev"), next);
     expect(api.status).toBe(401);
     expect(((await api.json()) as { code: string }).code).toBe("UNAUTHORIZED");
 
@@ -377,7 +489,7 @@ describe("host-first Clerk isolation (Phase 4)", () => {
 
     for (const path of ["/api/billing/checkout", "/api/billing/portal"]) {
       const res = await handler(
-        makeClerkContext(`https://monogram.cv${path}`, "monogram.cv", "POST"),
+        makeClerkContext(`https://monogram-cv.pages.dev${path}`, "monogram-cv.pages.dev", "POST"),
         next,
       );
       expect(res.status, path).toBe(401);
@@ -397,7 +509,7 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     const next = vi.fn(async () => new Response("webhook-ok", { status: 200 }));
 
     const res = await handler(
-      makeClerkContext("https://monogram.cv/api/webhooks/billing", "monogram.cv", "POST"),
+      makeClerkContext("https://monogram-cv.pages.dev/api/webhooks/billing", "monogram-cv.pages.dev", "POST"),
       next,
     );
 
@@ -414,7 +526,7 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     }) as unknown as Handler;
     const next = vi.fn(async () => new Response("app-home", { status: 200 }));
 
-    const res = await handler(makeClerkContext("https://monogram.cv/"), next);
+    const res = await handler(makeClerkContext("https://monogram-cv.pages.dev/"), next);
     expect(res.status).toBe(200);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
@@ -422,7 +534,7 @@ describe("host-first Clerk isolation (Phase 4)", () => {
 
     // Auth-failure responses on the app plane carry the same headers.
     const unauth = await handler(
-      makeClerkContext("https://monogram.cv/api/billing/checkout", "monogram.cv", "POST"),
+      makeClerkContext("https://monogram-cv.pages.dev/api/billing/checkout", "monogram-cv.pages.dev", "POST"),
       next,
     );
     expect(unauth.status).toBe(401);
@@ -439,7 +551,7 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     const next = vi.fn(async (target?: string) => new Response(`rewrote:${target}`));
 
     const res = await handler(
-      makeClerkContext("https://jane.monogram.cv/", "jane.monogram.cv"),
+      makeClerkContext("https://jane.example.com/", "jane.example.com"),
       next,
     );
     expect(res.status).toBe(200);
@@ -448,7 +560,7 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     expect(res.headers.get("x-frame-options")).toBeNull();
 
     const robots = await handler(
-      makeClerkContext("https://jane.monogram.cv/robots.txt", "jane.monogram.cv"),
+      makeClerkContext("https://jane.example.com/robots.txt", "jane.example.com"),
       next,
     );
     expect(robots.headers.get("x-content-type-options")).toBe("nosniff");
@@ -477,8 +589,8 @@ describe("owner inquiry routes (public POST, Clerk-context GET/PATCH/DELETE)", (
 
     for (const method of ["GET", "PATCH", "DELETE"]) {
       const ctx = makeClerkContext(
-        method === "GET" ? "https://monogram.cv/api/inquiries" : "https://monogram.cv/api/inquiries/inq1",
-        "monogram.cv",
+        method === "GET" ? "https://monogram-cv.pages.dev/api/inquiries" : "https://monogram-cv.pages.dev/api/inquiries/inq1",
+        "monogram-cv.pages.dev",
         method,
       );
       const res = await handler(ctx, next);
@@ -494,10 +606,10 @@ describe("owner inquiry routes (public POST, Clerk-context GET/PATCH/DELETE)", (
     const handler = createOnRequest({
       runClerkMiddleware: fakeClerkRunner("user_owner", counter),
     }) as unknown as Handler;
-    const next = vi.fn(async () => new Response(null, { status: 303, headers: { Location: "https://jane.monogram.cv/?inquiry=sent" } }));
+    const next = vi.fn(async () => new Response(null, { status: 303, headers: { Location: "https://jane.example.com/?inquiry=sent" } }));
 
     const res = await handler(
-      makeClerkContext("https://monogram.cv/api/inquiries", "monogram.cv", "POST"),
+      makeClerkContext("https://monogram-cv.pages.dev/api/inquiries", "monogram-cv.pages.dev", "POST"),
       next,
     );
     expect(res.status).toBe(303);
@@ -512,7 +624,7 @@ describe("owner inquiry routes (public POST, Clerk-context GET/PATCH/DELETE)", (
       runClerkMiddleware: fakeClerkRunner("user_owner", counter),
     }) as unknown as Handler;
     const next = vi.fn(async () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 }));
-    const res = await handler(makeContext("https://monogram.cv/api/inquiries", "monogram.cv"), next);
+    const res = await handler(makeContext("https://monogram-cv.pages.dev/api/inquiries", "monogram-cv.pages.dev"), next);
     expect(res.status).toBe(401);
     expect(counter.calls).toBe(0);
     expect(next).toHaveBeenCalledWith();

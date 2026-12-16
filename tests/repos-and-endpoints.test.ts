@@ -66,15 +66,15 @@ describe("KvCacheStore — key format", () => {
     } as unknown as KVNamespace;
     const store = new KvCacheStore(kv);
 
-    await store.putPublished("Jane-DOE.monogram.cv", {
+    await store.putPublished("Jane-DOE.monogram-cv.pages.dev", {
       status: "published",
       slug: "jane-doe",
-      hostname: "jane-doe.monogram.cv",
+      hostname: "jane-doe.monogram-cv.pages.dev",
       profile: makeValidProfile(),
       publishedAt: null,
     });
-    expect(data.has("host:jane-doe.monogram.cv")).toBe(true);
-    expect((await store.get("jane-doe.monogram.cv"))?.status).toBe("published");
+    expect(data.has("host:jane-doe.monogram-cv.pages.dev")).toBe(true);
+    expect((await store.get("jane-doe.monogram-cv.pages.dev"))?.status).toBe("published");
 
     await store.putTombstone("ghost.example.com");
     expect(options.get("host:ghost.example.com")).toEqual({ expirationTtl: 60 });
@@ -99,14 +99,14 @@ describe("StubBillingGateway", () => {
     const checkout = await gateway.createCheckoutUrl({
       userId: "user_1",
       email: "jane@example.com",
-      returnUrl: "https://monogram.cv/dashboard",
+      returnUrl: "https://monogram-cv.pages.dev/dashboard",
     });
     expect(checkout).toContain("user_1");
     expect(checkout).toContain("jane%40example.com");
 
     const portal = await gateway.createPortalUrl({
       externalCustomerId: "cus_1",
-      returnUrl: "https://monogram.cv/dashboard",
+      returnUrl: "https://monogram-cv.pages.dev/dashboard",
     });
     expect(portal).toContain("cus_1");
 

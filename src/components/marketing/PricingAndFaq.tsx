@@ -7,10 +7,10 @@ import {
 const FREE_FEATURES = [
   "Precision Index & Field Notes themes",
   "Up to 4 work items",
-  "One portfolio at yourname.monogram.cv",
-  "Automatic HTTPS on your monogram.cv address",
+  "One portfolio at monogram-cv.pages.dev/p/your-name",
+  "Automatic HTTPS on your monogram-cv.pages.dev page",
   "QR code download as SVG & PNG",
-  "Built with monogram.cv footer badge",
+  "Built with Monogram footer badge",
 ] as const;
 
 const PRO_FEATURES = [
@@ -18,7 +18,7 @@ const PRO_FEATURES = [
   "Gallery Room & Editorial Profile themes",
   "Up to 8 work items",
   "Custom domain via CNAME with automatic HTTPS",
-  "Hide the monogram.cv footer badge",
+  "Hide the Monogram footer badge",
 ] as const;
 
 function CheckIcon({ tone = "muted" }: { tone?: "muted" | "light" }) {
@@ -50,12 +50,12 @@ export function PricingSection() {
         <div>
           <p class="mk-eyebrow">Simple, transparent pricing</p>
           <h2 class="mk-display mt-3 max-w-[20ch] text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] text-slate-900 [text-wrap:balance] sm:text-[44px]">
-            Start free today. Upgrade when you connect your domain.
+            Start free today. Paid plans are coming soon.
           </h2>
         </div>
 
         <span class="text-[12.5px] font-medium text-slate-500">
-          No hidden fees · Cancel or downgrade anytime
+          Free forever · Paid upgrades coming soon
         </span>
       </div>
 
@@ -111,14 +111,14 @@ export function PricingSection() {
                   Pro
                 </h3>
                 <span class="rounded-full bg-blue-500/20 px-3 py-1 text-[11.5px] font-semibold text-blue-200 ring-1 ring-inset ring-blue-400/30">
-                  For custom domains
+                  Coming soon
                 </span>
               </div>
               <p class="mt-2 text-[14px] leading-[1.55] text-slate-300">
-                Both Pro themes, a custom domain, and unbranded publishing.
+                Both Pro themes, a custom domain, and unbranded publishing — launching later.
               </p>
               <p class="mt-6 text-[13px] font-medium text-blue-300">
-                Upgrade from your Dashboard subscription tab
+                Paid plans are coming soon. Your Free page works today.
               </p>
             </div>
 
@@ -133,13 +133,13 @@ export function PricingSection() {
           </div>
 
           <div class="mt-8 pt-2">
-            <a
-              href={buildSignUpHref({ plan: "pro" })}
-              class="mk-btn mk-btn--primary mk-btn--lg mk-btn--block"
+            <button
+              type="button"
+              disabled
+              class="mk-btn mk-btn--primary mk-btn--lg mk-btn--block cursor-not-allowed opacity-70"
             >
-              Start Pro Account
-              <span class="mk-btn__arrow" aria-hidden="true">→</span>
-            </a>
+              Pro — coming soon
+            </button>
           </div>
         </article>
       </div>

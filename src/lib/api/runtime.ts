@@ -7,14 +7,12 @@ import {
 import { D1DomainRepo } from "../repos/d1-domain-repo";
 import { D1InquiryRepo } from "../repos/d1-inquiry-repo";
 import { D1PortfolioRepo } from "../repos/d1-portfolio-repo";
+import { DEFAULT_APP_HOST } from "../routing/host";
 import { KvCacheStore } from "../repos/kv-cache-store";
 import { PolarBillingGateway } from "../repos/polar-billing-gateway";
 import { StubBillingGateway } from "../repos/stub-billing-gateway";
 import type { BillingGateway } from "../repos/types";
-import {
-  DEFAULT_ASSETS_BASE_URL,
-  DEFAULT_R2_BUCKET_NAME,
-} from "../repos/r2-media-store";
+import { DEFAULT_R2_BUCKET_NAME } from "../repos/r2-media-store";
 import type { BillingServiceDeps } from "./billing-service";
 import type { DomainServiceDeps } from "./domain-service";
 import type { InquiryServiceDeps } from "./inquiry-service";
@@ -45,7 +43,7 @@ export function buildPortfolioServiceDeps(locals: App.Locals): PortfolioServiceD
       portfolioRepo,
       domainRepo: new D1DomainRepo(db),
       cache: new KvCacheStore(env.KV as KVNamespace),
-      appHost: env.APP_HOST ?? "monogram.cv",
+      appHost: env.APP_HOST ?? DEFAULT_APP_HOST,
       assetsBaseUrl: getAssetsBaseUrl(env),
     };
   } catch {
@@ -59,19 +57,19 @@ export function buildPortfolioServiceDeps(locals: App.Locals): PortfolioServiceD
 
 type RuntimeEnv = Partial<Env>;
 
-function runtimeEnv(locals: App.Locals): RuntimeEnv {
+export function runtimeEnv(locals: App.Locals): RuntimeEnv {
   return (locals as RuntimeLocals).runtime?.env ?? {};
 }
 
-/** App host (`APP_HOST`), defaulting to `monogram.cv`. */
+/** App host (`APP_HOST`), defaulting to `monogram-cv.pages.dev`. */
 export function getAppHost(env: RuntimeEnv): string {
-  return env.APP_HOST?.trim().toLowerCase().replace(/\.$/, "") || "monogram.cv";
+  return env.APP_HOST?.trim().toLowerCase().replace(/\.$/, "") || DEFAULT_APP_HOST;
 }
 
-/** Public R2 CDN base (`ASSETS_BASE_URL`), default `https://assets.monogram.cv`. */
+/** Public media/CDN base (`ASSETS_BASE_URL`), default `https://<appHost>/media`. */
 export function getAssetsBaseUrl(env: RuntimeEnv): string {
   const raw = env.ASSETS_BASE_URL?.trim();
-  if (!raw) return DEFAULT_ASSETS_BASE_URL;
+  if (!raw) return `https://${getAppHost(env)}/media`;
   return raw.replace(/\/+$/, "");
 }
 
@@ -99,7 +97,34 @@ export function getR2Config(env: RuntimeEnv): R2Config {
   };
 }
 
-/** Media service deps from `locals.runtime.env` (uses KV free tier when R2 is unconfigured). */
+/**
+ * True when `assetsBaseUrl` points at this Pages app's KV-backed /media
+ * route. R2 presigned uploads cannot be served there, so uploads must stay
+ * on the signed KV path or their publicUrl 404s.
+ */
+export function isAppMediaRouteBase(
+  env: RuntimeEnv,
+  assetsBaseUrl: string,
+  requestOrigin?: string,
+): boolean {
+  const normalized = assetsBaseUrl.trim().replace(/\/+$/, "").toLowerCase();
+  if (!normalized) return false;
+  const candidates = [`https://${getAppHost(env)}/media`];
+  if (requestOrigin) {
+    try {
+      candidates.push(`${new URL(requestOrigin).origin}/media`);
+    } catch {
+      // Ignore malformed request origins; APP_HOST still covers production.
+    }
+  }
+  return candidates.some((candidate) => candidate.toLowerCase() === normalized);
+}
+
+/**
+ * Media service deps from `locals.runtime.env`. Uses the signed KV upload
+ * path when R2 is unconfigured, or when R2 is configured but ASSETS_BASE_URL
+ * points at our own KV-backed /media route (where R2 objects are not served).
+ */
 export function buildMediaServiceDeps(
   locals: App.Locals,
   requestOrigin?: string,
@@ -107,8 +132,9 @@ export function buildMediaServiceDeps(
   const env = runtimeEnv(locals);
   const config = getR2Config(env);
   const hasKv = Boolean(env.KV);
+  const useR2 = config.configured && !isAppMediaRouteBase(env, config.assetsBaseUrl, requestOrigin);
   return {
-    r2: config,
+    r2: useR2 ? config : null,
     bucketName: config.bucketName,
     assetsBaseUrl: config.assetsBaseUrl,
     ...(hasKv
@@ -170,14 +196,35 @@ export function buildDomainServiceDeps(locals: App.Locals): DomainServiceDeps | 
  * or when the provider is not explicitly `"stub"` and all Polar
  * credentials are configured; otherwise the local Stub gateway.
  */
+function polarBillingConfigured(env: RuntimeEnv): boolean {
+  return Boolean(
+    env.POLAR_ACCESS_TOKEN?.trim() &&
+      env.POLAR_PRO_PRODUCT_ID?.trim() &&
+      env.POLAR_WEBHOOK_SECRET?.trim(),
+  );
+}
+
+/**
+ * True only when Polar access token, Pro product ID and webhook secret are
+ * all set and `BILLING_PROVIDER` is not explicitly `"stub"`.
+ */
+export function isBillingConfigured(env: RuntimeEnv): boolean {
+  const provider = env.BILLING_PROVIDER?.trim().toLowerCase();
+  return provider !== "stub" && polarBillingConfigured(env);
+}
+
+/** True when Cloudflare for SaaS API token and zone ID are both set. */
+export function isSaasConfigured(env: RuntimeEnv): boolean {
+  return getCloudflareConfig(env).configured;
+}
+
 export function getBillingGateway(env: RuntimeEnv): BillingGateway {
   const provider = env.BILLING_PROVIDER?.trim().toLowerCase();
   const accessToken = env.POLAR_ACCESS_TOKEN?.trim() ?? "";
   const productId = env.POLAR_PRO_PRODUCT_ID?.trim() ?? "";
   const webhookSecret = env.POLAR_WEBHOOK_SECRET?.trim() ?? "";
-  const polarConfigured = Boolean(accessToken && productId && webhookSecret);
 
-  if (provider === "polar" || (provider !== "stub" && polarConfigured)) {
+  if (provider !== "stub" && polarBillingConfigured(env)) {
     return new PolarBillingGateway({
       accessToken,
       productId,

@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { DEFAULT_APP_HOST, buildPortfolioPath } from "../../lib/routing/host";
 import type { Plan } from "../../lib/schema/portfolio";
 import { redirectToBillingCheckout } from "./BillingSettings";
 
@@ -22,6 +23,9 @@ export interface DomainSettingsDomain {
 export interface DomainSettingsProps {
   plan: Plan;
   appHost?: string;
+  slug?: string;
+  /** When false, custom-domain setup is not wired yet: show coming-soon state. */
+  domainsAvailable?: boolean;
   domain?: DomainSettingsDomain | null;
   isPublished?: boolean;
   onDomainChange?: (domain: DomainSettingsDomain | null) => void;
@@ -71,7 +75,9 @@ export function domainSslStatusLabel(status: string): string {
 
 export function DomainSettings({
   plan,
-  appHost = "monogram.cv",
+  appHost = DEFAULT_APP_HOST,
+  slug,
+  domainsAvailable = true,
   domain = null,
   isPublished = false,
   onDomainChange,
@@ -83,6 +89,7 @@ export function DomainSettings({
   const [error, setError] = useState<string | null>(null);
 
   const cnameTarget = `fallback.${appHost}`;
+  const pageAddress = slug ? `${appHost}${buildPortfolioPath(slug)}` : `${appHost}/p/your-name`;
   const isActive = domain?.status === "active" && domain?.sslStatus === "active";
   const isPro = plan === "pro";
 
@@ -129,13 +136,18 @@ export function DomainSettings({
       }
     });
 
-  const upgrade = () =>
-    run(async () => {
+  const upgrade = () => {
+    if (!domainsAvailable) {
+      onNotice?.("Custom domains are coming soon.");
+      return Promise.resolve();
+    }
+    return run(async () => {
       const result = onUpgrade ? await onUpgrade() : await redirectToBillingCheckout();
       if (typeof result === "string" && result && typeof window !== "undefined") {
         window.location.href = result;
       }
     });
+  };
 
   const disconnect = () =>
     run(async () => {
@@ -155,11 +167,19 @@ export function DomainSettings({
     >
       <h2 class="text-lg font-bold text-slate-900">Custom domain</h2>
 
-      {!isPro && (
+      {!domainsAvailable ? (
+        <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+          <strong>Custom domains are coming soon.</strong>{" "}
+          {isPro
+            ? "Custom domain setup will launch later. Your existing page keeps working in the meantime."
+            : "Pro custom domains will launch later. Your Free page works now."}{" "}
+          Your page is available at <span class="font-mono">{pageAddress}</span>.
+        </div>
+      ) : !isPro ? (
         <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
           <strong>Custom domains are a Pro feature.</strong> Upgrade to Pro to connect your
-          own domain (e.g. yourdomain.com) with one CNAME record — your{" "}
-          <span class="font-mono">{appHost}</span> address keeps working meanwhile.
+          own domain (e.g. yourdomain.com) with one CNAME record — your page at{" "}
+          <span class="font-mono">{pageAddress}</span> keeps working meanwhile.
           <span class="mt-2 block">
             <button
               type="button"
@@ -171,7 +191,7 @@ export function DomainSettings({
             </button>
           </span>
         </div>
-      )}
+      ) : null}
 
       {domain ? (
         <div class="mt-4 space-y-3">
@@ -187,25 +207,31 @@ export function DomainSettings({
 
           {domain.status === "suspended" && (
             <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              Suspended (Free plan) — this domain is paused until you upgrade to Pro again.
-              {!isPro ? " Upgrade below, then choose Verify DNS & SSL to reactivate it." : " Choose Verify DNS & SSL below to reactivate it."}
+              Suspended (Free plan) — this domain is paused until you upgrade to Pro again.{" "}
+              {!domainsAvailable
+                ? "Custom domain management is coming soon."
+                : !isPro
+                  ? "Upgrade below, then choose Verify DNS & SSL to reactivate it."
+                  : "Choose Verify DNS & SSL below to reactivate it."}
             </p>
           )}
 
-          <div class="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
-            <p>
-              Point your domain at us with a <strong>CNAME</strong> record:{" "}
-              <code class="rounded bg-white px-1.5 py-0.5 font-mono text-slate-900">@</code> or{" "}
-              <code class="rounded bg-white px-1.5 py-0.5 font-mono text-slate-900">www</code>{" "}
-              → <code class="rounded bg-white px-1.5 py-0.5 font-mono text-slate-900">{cnameTarget}</code>
-            </p>
-            <p class="mt-2 text-slate-600">
-              For an apex (root) domain like <span class="font-mono">{domain.hostname}</span>,
-              use CNAME flattening / ALIAS at your DNS provider so the root points to{" "}
-              <span class="font-mono">{cnameTarget}</span>. Then choose{" "}
-              <strong>Verify DNS &amp; SSL</strong> below — HTTPS is issued automatically.
-            </p>
-          </div>
+          {domainsAvailable && (
+            <div class="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
+              <p>
+                Point your domain at us with a <strong>CNAME</strong> record:{" "}
+                <code class="rounded bg-white px-1.5 py-0.5 font-mono text-slate-900">@</code> or{" "}
+                <code class="rounded bg-white px-1.5 py-0.5 font-mono text-slate-900">www</code>{" "}
+                → <code class="rounded bg-white px-1.5 py-0.5 font-mono text-slate-900">{cnameTarget}</code>
+              </p>
+              <p class="mt-2 text-slate-600">
+                For an apex (root) domain like <span class="font-mono">{domain.hostname}</span>,
+                use CNAME flattening / ALIAS at your DNS provider so the root points to{" "}
+                <span class="font-mono">{cnameTarget}</span>. Then choose{" "}
+                <strong>Verify DNS &amp; SSL</strong> below — HTTPS is issued automatically.
+              </p>
+            </div>
+          )}
 
           {domain.lastError && (
             <p role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -222,7 +248,7 @@ export function DomainSettings({
           )}
 
           <div class="flex flex-wrap gap-2">
-            {isPro && (
+            {isPro && domainsAvailable && (
               <button
                 type="button"
                 disabled={busy}
@@ -243,10 +269,11 @@ export function DomainSettings({
           </div>
         </div>
       ) : (
-        isPro && (
+        isPro && domainsAvailable && (
           <div class="mt-4 space-y-3">
             <p class="text-sm text-slate-600">
-              Use your own domain instead of <span class="font-mono">*.{appHost}</span>. After
+              Use your own domain instead of your free page at{" "}
+              <span class="font-mono">{pageAddress}</span>. After
               connecting, add a <strong>CNAME</strong> record for{" "}
               <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono">@</code> /{" "}
               <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono">www</code> pointing to{" "}

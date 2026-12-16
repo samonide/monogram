@@ -1,16 +1,17 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import PreSignupPreview from "../components/wizard/PreSignupPreview";
+import { DEFAULT_APP_HOST } from "../lib/routing/host";
 
 export const prerender = false;
 ---
 <BaseLayout
-  title="Your preview — monogram.cv"
-  description="Preview your portfolio live, switch themes, then publish at yourname.monogram.cv."
+  title="Your preview — Monogram"
+  description={`Preview your portfolio live, switch themes, then publish at ${DEFAULT_APP_HOST}/p/your-name.`}
 >
   <header class="border-b border-slate-200">
     <div class="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
-      <a href="/" class="text-lg font-extrabold tracking-tight">monogram<span class="text-slate-400">.cv</span></a>
+      <a href="/" class="text-lg font-extrabold tracking-tight">Monogram</a>
       <nav class="flex items-center gap-4 text-sm font-medium">
         <a href="/wizard" class="text-slate-600 hover:text-slate-900">Wizard</a>
         <a href="/sign-in" class="text-slate-600 hover:text-slate-900">Sign in</a>

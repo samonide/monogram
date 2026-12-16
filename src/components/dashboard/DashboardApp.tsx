@@ -5,7 +5,12 @@ import type {
   Plan,
   PortfolioSchemaV1 as PortfolioProfile,
 } from "../../lib/schema/portfolio";
-import { buildTenantBaseUrl } from "../../lib/routing/host";
+import {
+  DEFAULT_APP_HOST,
+  buildPortfolioPath,
+  buildPortfolioUrl,
+  buildTenantBaseUrl,
+} from "../../lib/routing/host";
 import {
   claimDraftWithSlug,
   reconcileOnboardingClaim,
@@ -33,6 +38,8 @@ export interface DashboardAppProps {
   appHost?: string;
   hasClerk?: boolean;
   initialTab?: DashboardTab;
+  billingAvailable?: boolean;
+  domainsAvailable?: boolean;
 }
 
 type DashboardStatus = "loading" | "ready" | "empty" | "conflict" | "error";
@@ -80,9 +87,11 @@ const secondaryBtn = `inline-flex min-h-[44px] items-center justify-center round
 const primaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 ${focusRing}`;
 
 export function DashboardApp({
-  appHost = "monogram.cv",
+  appHost = DEFAULT_APP_HOST,
   hasClerk = false,
   initialTab = "overview",
+  billingAvailable = true,
+  domainsAvailable = true,
 }: DashboardAppProps) {
   const [status, setStatus] = useState<DashboardStatus>("loading");
   const [tab, setTab] = useState<DashboardTab>(initialTab);
@@ -394,7 +403,7 @@ export function DashboardApp({
       const published = body.portfolio as PortfolioRecord;
       applyPortfolio(published, { plan } as UserRecord, undefined, { syncDraft: true });
       setNotice(
-        `Published at ${String(body.liveUrl ?? `${published.slug}.${appHost}`)}`,
+        `Published at ${String(body.liveUrl ?? buildPortfolioUrl(published.slug, appHost))}`,
       );
     } catch (err) {
       // Keep the draft and dirty flag so the user can retry.
@@ -440,12 +449,16 @@ export function DashboardApp({
       setShowAddressEditor(false);
       setNotice(
         updated.isPublished
-          ? `Your site moved to ${nextSlug}.${appHost} — the old address now returns 404.`
+          ? `Your site moved to ${appHost}${buildPortfolioPath(nextSlug)} — the old address now returns 404.`
           : "Page address updated.",
       );
     });
 
   const openBillingCheckout = async (): Promise<void> => {
+    if (!billingAvailable) {
+      setNotice("Paid plans are coming soon. Your Free page works now.");
+      return;
+    }
     const returnUrl = `${window.location.origin}/dashboard?billing=success`;
     const { status: code, body } = await fetchJson("/api/billing/checkout", {
       method: "POST",
@@ -458,6 +471,10 @@ export function DashboardApp({
   };
 
   const openBillingPortal = async (): Promise<void> => {
+    if (!billingAvailable) {
+      setNotice("Paid plan management is coming soon.");
+      return;
+    }
     const returnUrl = `${window.location.origin}/dashboard`;
     const { status: code, body } = await fetchJson("/api/billing/portal", {
       method: "POST",
@@ -498,7 +515,7 @@ export function DashboardApp({
   const liveUrl = slug
     ? activeDomain
       ? buildTenantBaseUrl(activeDomain, devPort)
-      : buildTenantBaseUrl(`${slug}.${appHost}`, devPort)
+      : buildPortfolioUrl(slug, appHost, devPort)
     : "";
   const pageTitle = profile?.identity.fullName ?? "Your page";
 
@@ -517,7 +534,7 @@ export function DashboardApp({
         <div class="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div class="flex min-w-0 items-center gap-3">
             <a href="/" class={`text-lg font-extrabold tracking-tight ${focusRing}`}>
-              monogram<span class="text-slate-400">.cv</span>
+              Monogram
             </a>
             <span class="h-4 w-px bg-slate-200" aria-hidden="true" />
             <span class="text-sm font-semibold text-slate-700">Dashboard</span>
@@ -668,7 +685,7 @@ export function DashboardApp({
       >
         <h1 class="text-2xl font-extrabold tracking-tight">That handle is taken</h1>
         <p class="mt-3 leading-relaxed text-slate-600">
-          {conflict.slug}.{appHost} was just claimed by someone else. Pick a different handle and
+          {appHost}{buildPortfolioPath(conflict.slug)} was just claimed by someone else. Pick a different handle and
           we&rsquo;ll publish your preview under it straight away — your answers are saved.
         </p>
         <label class="mt-6 block text-left">
@@ -676,6 +693,7 @@ export function DashboardApp({
             New handle
           </span>
           <span class="mt-1 flex items-center gap-2">
+            <span class="shrink-0 font-mono text-sm text-slate-400">{appHost}/p/</span>
             <input
               class="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-slate-900 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
               value={retrySlug}
@@ -683,7 +701,6 @@ export function DashboardApp({
               aria-label="New handle"
               onInput={(e) => setRetrySlug((e.target as HTMLInputElement).value)}
             />
-            <span class="font-mono text-sm text-slate-400">.{appHost}</span>
           </span>
         </label>
         <button
@@ -725,7 +742,7 @@ export function DashboardApp({
       : "Precision Index and Field Notes themes, up to 4 work items. Pro adds Gallery Room, Editorial Profile, custom domains, and badge hiding.";
   const domainSummary = domain
     ? `${domainStatusLabel(domain.status)} · ${domainSslStatusLabel(domain.sslStatus)}`
-    : "Using your monogram.cv subdomain.";
+    : `Using your ${appHost} page address.`;
 
   const overview = (
     <div class="space-y-6">
@@ -735,7 +752,7 @@ export function DashboardApp({
             <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Your page</p>
             <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">{pageTitle}</h1>
             <p class="mt-1 flex flex-wrap items-center gap-2 font-mono text-sm font-semibold text-slate-700">
-              <span class="break-all">{slug}.{appHost}</span>
+              <span class="break-all">{appHost}{buildPortfolioPath(slug)}</span>
               <span
                 class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                   isPublished ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
@@ -784,6 +801,7 @@ export function DashboardApp({
               Page address
             </label>
             <div class="mt-2 flex flex-wrap items-center gap-2">
+              <span class="font-mono text-sm text-slate-500">{appHost}/p/</span>
               <input
                 id="overview-page-address"
                 class="min-h-[44px] w-52 rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm focus:border-slate-900 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
@@ -791,7 +809,6 @@ export function DashboardApp({
                 aria-label="Page address handle"
                 onInput={(e) => setSlugInput((e.target as HTMLInputElement).value)}
               />
-              <span class="font-mono text-sm text-slate-500">.{appHost}</span>
               <button
                 type="button"
                 disabled={busy || slugInput.trim().toLowerCase() === slug}
@@ -802,7 +819,7 @@ export function DashboardApp({
               </button>
             </div>
             <p class="mt-2 text-sm text-slate-600">
-              Your page lives at <span class="font-mono">{slug}.{appHost}</span>. The old address stops working once changed.
+              Your page lives at <span class="font-mono">{appHost}{buildPortfolioPath(slug)}</span>. The old address stops working once changed.
             </p>
           </div>
         )}
@@ -814,13 +831,28 @@ export function DashboardApp({
           <p class="mt-2 text-lg font-bold text-slate-900">{planLabel} plan</p>
           <p class="mt-1 text-sm text-slate-600">{planFact}</p>
           {plan === "free" ? (
-            <button
-              type="button"
-              onClick={() => void runAction(openBillingCheckout)}
-              class={`mt-4 ${primaryBtn}`}
-            >
-              Upgrade to Pro
-            </button>
+            billingAvailable ? (
+              <button
+                type="button"
+                onClick={() => void runAction(openBillingCheckout)}
+                class={`mt-4 ${primaryBtn}`}
+              >
+                Upgrade to Pro
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled
+                  class={`mt-4 ${primaryBtn} cursor-not-allowed`}
+                >
+                  Upgrade to Pro — coming soon
+                </button>
+                <p class="mt-2 text-sm text-slate-600">
+                  Paid plans are coming soon. Your Free page works now.
+                </p>
+              </>
+            )
           ) : (
             <button
               type="button"
@@ -835,7 +867,7 @@ export function DashboardApp({
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Custom domain</p>
           <p class="mt-2 break-all text-lg font-bold text-slate-900">
-            {domain ? domain.hostname : `${slug}.${appHost}`}
+            {domain ? domain.hostname : `${appHost}${buildPortfolioPath(slug)}`}
           </p>
           <p class="mt-1 text-sm text-slate-600">{domainSummary}</p>
           <button
@@ -857,6 +889,7 @@ export function DashboardApp({
       appHost={appHost}
       slug={slug}
       liveUrl={liveUrl}
+      billingAvailable={billingAvailable}
       isPublished={isPublished}
       dirty={dirty}
       saving={saving}
@@ -882,6 +915,8 @@ export function DashboardApp({
       <DomainSettings
         plan={plan}
         appHost={appHost}
+        slug={slug}
+        domainsAvailable={domainsAvailable}
         domain={domain as DomainSettingsDomain | null}
         isPublished={isPublished}
         onDomainChange={(next) => setDomain(next as DomainRecord | null)}
@@ -899,6 +934,7 @@ export function DashboardApp({
         currentPeriodEnd={currentPeriodEnd}
         hasCustomerPortal={hasCustomerPortal}
         billingProvider={billingProvider}
+        billingAvailable={billingAvailable}
         onUpgrade={openBillingCheckout}
         onManageSubscription={openBillingPortal}
       />

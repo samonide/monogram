@@ -15,8 +15,10 @@ interface RuntimeEnvLocals {
 }
 
 /**
- * GET /media/<key> — serves WebP avatars and project thumbnails stored in
- * Cloudflare Workers KV (free tier, no R2 credit card required).
+ * GET /media/<key> — serves WebP avatars, thumbnails and gallery images
+ * stored in Cloudflare Workers KV (free tier, no R2 credit card required).
+ * R2 presigned uploads are only issued when ASSETS_BASE_URL is an R2-served
+ * origin, never for this KV-backed route.
  */
 export const GET: APIRoute = async (context) => {
   const rawKey = context.params.key ?? "";

@@ -4,6 +4,7 @@ import {
   TenantResolver,
   purgePortfolioFromCache,
   resolveTenantByHost,
+  resolveTenantBySlug,
   syncPublishedPortfolioToCache,
   type WaitUntilFn,
 } from "../src/lib/cache/tenant-resolver";
@@ -16,7 +17,7 @@ import type {
 } from "../src/lib/repos/types";
 import { makeValidProfile } from "./fixtures";
 
-const APP_HOST = "monogram.cv";
+const APP_HOST = "monogram-cv.pages.dev";
 const PROFILE = makeValidProfile();
 
 function makePortfolio(overrides: Partial<PortfolioRecord> = {}): PortfolioRecord {
@@ -128,15 +129,15 @@ describe("resolveTenantByHost — KV hits", () => {
   it("KV published hit returns immediately without touching D1", async () => {
     const cache = new FakeCache();
     const repos = new FakeRepos();
-    cache.entries.set("jane-doe.monogram.cv", {
+    cache.entries.set("jane-doe.monogram-cv.pages.dev", {
       status: "published",
       slug: "jane-doe",
-      hostname: "jane-doe.monogram.cv",
+      hostname: "jane-doe.monogram-cv.pages.dev",
       profile: PROFILE,
       publishedAt: "2026-01-01T00:00:00.000Z",
     });
     const result = await resolveTenantByHost({
-      hostname: "jane-doe.monogram.cv",
+      hostname: "jane-doe.monogram-cv.pages.dev",
       cache,
       portfolioRepo: repos.portfolioRepo,
       domainRepo: repos.domainRepo,
@@ -161,16 +162,16 @@ describe("resolveTenantByHost — KV hits", () => {
       theme: { ...base.theme, id: "editorial-serif" },
       work: { ...base.work, items: Array.from({ length: 6 }, (_, i) => ({ id: `w${i}`, title: `Work ${i}`, description: "x" })) },
     };
-    cache.entries.set("jane-doe.monogram.cv", {
+    cache.entries.set("jane-doe.monogram-cv.pages.dev", {
       status: "published",
       slug: "jane-doe",
-      hostname: "jane-doe.monogram.cv",
+      hostname: "jane-doe.monogram-cv.pages.dev",
       profile: legacy as never,
       publishedAt: "2026-01-01T00:00:00.000Z",
       plan: "free",
     });
     const result = await resolveTenantByHost({
-      hostname: "jane-doe.monogram.cv",
+      hostname: "jane-doe.monogram-cv.pages.dev",
       cache,
       portfolioRepo: repos.portfolioRepo,
       domainRepo: repos.domainRepo,
@@ -187,12 +188,12 @@ describe("resolveTenantByHost — KV hits", () => {
   it("KV tombstone hit returns not_found without touching D1", async () => {
     const cache = new FakeCache();
     const repos = new FakeRepos();
-    cache.entries.set("ghost.monogram.cv", {
+    cache.entries.set("ghost.monogram-cv.pages.dev", {
       status: "tombstone",
-      hostname: "ghost.monogram.cv",
+      hostname: "ghost.monogram-cv.pages.dev",
     });
     const result = await resolveTenantByHost({
-      hostname: "ghost.monogram.cv",
+      hostname: "ghost.monogram-cv.pages.dev",
       cache,
       portfolioRepo: repos.portfolioRepo,
       domainRepo: repos.domainRepo,
@@ -206,6 +207,73 @@ describe("resolveTenantByHost — KV hits", () => {
   });
 });
 
+describe("resolveTenantBySlug — path-based lookup", () => {
+  it("KV published hit on the synthetic slug.appHost key skips D1", async () => {
+    const cache = new FakeCache();
+    const repos = new FakeRepos();
+    cache.entries.set("jane-doe.monogram-cv.pages.dev", {
+      status: "published",
+      slug: "jane-doe",
+      hostname: "jane-doe.monogram-cv.pages.dev",
+      profile: PROFILE,
+      publishedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const result = await resolveTenantBySlug({
+      slug: "jane-doe",
+      cache,
+      portfolioRepo: repos.portfolioRepo,
+      domainRepo: repos.domainRepo,
+      appHost: APP_HOST,
+    });
+    expect(result.status).toBe("found");
+    if (result.status === "found") {
+      expect(result.source).toBe("kv");
+      expect(result.slug).toBe("jane-doe");
+      expect(result.hostname).toBe("jane-doe.monogram-cv.pages.dev");
+    }
+    expect(repos.getBySlugCalls).toBe(0);
+    expect(repos.getByIdCalls).toBe(0);
+    expect(repos.getActiveByHostnameCalls).toBe(0);
+  });
+
+  it("D1 hit backfills the synthetic key and D1 miss tombstones it", async () => {
+    const cache = new FakeCache();
+    const repos = new FakeRepos();
+    repos.portfolio = makePortfolio();
+    const { waitUntil, flush } = waitUntilCollector();
+
+    const hit = await resolveTenantBySlug({
+      slug: "jane-doe",
+      cache,
+      portfolioRepo: repos.portfolioRepo,
+      domainRepo: repos.domainRepo,
+      appHost: APP_HOST,
+      waitUntil,
+    });
+    expect(hit.status).toBe("found");
+    if (hit.status === "found") expect(hit.source).toBe("d1");
+    expect(repos.getBySlugCalls).toBe(1);
+    await flush();
+    expect((await cache.get("jane-doe.monogram-cv.pages.dev"))?.status).toBe("published");
+
+    const missCache = new FakeCache();
+    const miss = await resolveTenantBySlug({
+      slug: "missing-person",
+      cache: missCache,
+      portfolioRepo: repos.portfolioRepo,
+      domainRepo: repos.domainRepo,
+      appHost: APP_HOST,
+    });
+    expect(miss).toMatchObject({
+      status: "not_found",
+      source: "d1",
+      hostname: "missing-person.monogram-cv.pages.dev",
+      slug: "missing-person",
+    });
+    expect((await missCache.get("missing-person.monogram-cv.pages.dev"))?.status).toBe("tombstone");
+  });
+});
+
 describe("resolveTenantByHost — KV miss → D1", () => {
   it("subdomain miss queries D1 by slug and backfills KV via waitUntil", async () => {
     const cache = new FakeCache();
@@ -214,7 +282,7 @@ describe("resolveTenantByHost — KV miss → D1", () => {
     const { promises, waitUntil, flush } = waitUntilCollector();
 
     const resultPromise = resolveTenantByHost({
-      hostname: "jane-doe.monogram.cv",
+      hostname: "jane-doe.monogram-cv.pages.dev",
       cache,
       portfolioRepo: repos.portfolioRepo,
       domainRepo: repos.domainRepo,
@@ -231,7 +299,7 @@ describe("resolveTenantByHost — KV miss → D1", () => {
     // Backfill was scheduled through waitUntil, not awaited inline.
     expect(promises).toHaveLength(1);
     await flush();
-    const cached = await cache.get("jane-doe.monogram.cv");
+    const cached = await cache.get("jane-doe.monogram-cv.pages.dev");
     expect(cached?.status).toBe("published");
     if (cached?.status === "published") {
       expect(cached.profile.identity.fullName).toBe("Jane Doe");
@@ -284,7 +352,7 @@ describe("resolveTenantByHost — KV miss → D1", () => {
     const { promises, waitUntil, flush } = waitUntilCollector();
 
     const result = await resolveTenantByHost({
-      hostname: "nobody.monogram.cv",
+      hostname: "nobody.monogram-cv.pages.dev",
       cache,
       portfolioRepo: repos.portfolioRepo,
       domainRepo: repos.domainRepo,
@@ -295,8 +363,8 @@ describe("resolveTenantByHost — KV miss → D1", () => {
     if (result.status === "not_found") expect(result.source).toBe("d1");
     expect(promises).toHaveLength(1);
     await flush();
-    expect(cache.tombstonePuts).toEqual([{ host: "nobody.monogram.cv", ttl: 60 }]);
-    expect((await cache.get("nobody.monogram.cv"))?.status).toBe("tombstone");
+    expect(cache.tombstonePuts).toEqual([{ host: "nobody.monogram-cv.pages.dev", ttl: 60 }]);
+    expect((await cache.get("nobody.monogram-cv.pages.dev"))?.status).toBe("tombstone");
   });
 
   it("unpublished portfolio is treated as not found + tombstone", async () => {
@@ -305,14 +373,14 @@ describe("resolveTenantByHost — KV miss → D1", () => {
     repos.portfolio = makePortfolio({ isPublished: false, publishedJson: null });
 
     const result = await resolveTenantByHost({
-      hostname: "jane-doe.monogram.cv",
+      hostname: "jane-doe.monogram-cv.pages.dev",
       cache,
       portfolioRepo: repos.portfolioRepo,
       domainRepo: repos.domainRepo,
       appHost: APP_HOST,
     });
     expect(result.status).toBe("not_found");
-    expect(cache.tombstonePuts).toEqual([{ host: "jane-doe.monogram.cv", ttl: 60 }]);
+    expect(cache.tombstonePuts).toEqual([{ host: "jane-doe.monogram-cv.pages.dev", ttl: 60 }]);
   });
 
   it("without waitUntil the backfill still completes before returning", async () => {
@@ -321,14 +389,14 @@ describe("resolveTenantByHost — KV miss → D1", () => {
     repos.portfolio = makePortfolio();
 
     const result = await resolveTenantByHost({
-      hostname: "jane-doe.monogram.cv",
+      hostname: "jane-doe.monogram-cv.pages.dev",
       cache,
       portfolioRepo: repos.portfolioRepo,
       domainRepo: repos.domainRepo,
       appHost: APP_HOST,
     });
     expect(result.status).toBe("found");
-    expect((await cache.get("jane-doe.monogram.cv"))?.status).toBe("published");
+    expect((await cache.get("jane-doe.monogram-cv.pages.dev"))?.status).toBe("published");
   });
 
   it("TenantResolver class form resolves the same way", async () => {
@@ -341,7 +409,7 @@ describe("resolveTenantByHost — KV miss → D1", () => {
       domainRepo: repos.domainRepo,
       appHost: APP_HOST,
     });
-    const result = await resolver.resolve("jane-doe.monogram.cv");
+    const result = await resolver.resolve("jane-doe.monogram-cv.pages.dev");
     expect(result.status).toBe("found");
   });
 });
@@ -360,9 +428,9 @@ describe("publish sync & purge — dual-host", () => {
     });
 
     expect(new Set(cache.publishedPuts)).toEqual(
-      new Set(["jane-doe.monogram.cv", "janedoe.com"]),
+      new Set(["jane-doe.monogram-cv.pages.dev", "janedoe.com"]),
     );
-    expect((await cache.get("jane-doe.monogram.cv"))?.status).toBe("published");
+    expect((await cache.get("jane-doe.monogram-cv.pages.dev"))?.status).toBe("published");
     expect((await cache.get("janedoe.com"))?.status).toBe("published");
   });
 
@@ -378,7 +446,7 @@ describe("publish sync & purge — dual-host", () => {
       portfolio: makePortfolio(),
     });
 
-    expect(cache.publishedPuts).toEqual(["jane-doe.monogram.cv"]);
+    expect(cache.publishedPuts).toEqual(["jane-doe.monogram-cv.pages.dev"]);
   });
 
   it("sync with no domain row writes only the subdomain", async () => {
@@ -392,7 +460,7 @@ describe("publish sync & purge — dual-host", () => {
       portfolio: makePortfolio(),
     });
 
-    expect(cache.publishedPuts).toEqual(["jane-doe.monogram.cv"]);
+    expect(cache.publishedPuts).toEqual(["jane-doe.monogram-cv.pages.dev"]);
   });
 
   it("purge deletes BOTH hosts", async () => {
@@ -413,8 +481,8 @@ describe("publish sync & purge — dual-host", () => {
       portfolio: makePortfolio(),
     });
 
-    expect(new Set(cache.deletes)).toEqual(new Set(["jane-doe.monogram.cv", "janedoe.com"]));
-    expect(await cache.get("jane-doe.monogram.cv")).toBeNull();
+    expect(new Set(cache.deletes)).toEqual(new Set(["jane-doe.monogram-cv.pages.dev", "janedoe.com"]));
+    expect(await cache.get("jane-doe.monogram-cv.pages.dev")).toBeNull();
     expect(await cache.get("janedoe.com")).toBeNull();
   });
 
@@ -426,7 +494,7 @@ describe("publish sync & purge — dual-host", () => {
       slug: "jane-doe",
       customHostname: "janedoe.com",
     });
-    expect(new Set(cache.deletes)).toEqual(new Set(["jane-doe.monogram.cv", "janedoe.com"]));
+    expect(new Set(cache.deletes)).toEqual(new Set(["jane-doe.monogram-cv.pages.dev", "janedoe.com"]));
   });
 });
 
@@ -435,16 +503,16 @@ describe("schema safety on cache/D1 read", () => {
     const cache = new FakeCache();
     const repos = new FakeRepos();
     repos.portfolio = makePortfolio();
-    await cache.putPublished("jane-doe.monogram.cv", {
+    await cache.putPublished("jane-doe.monogram-cv.pages.dev", {
       status: "published",
       slug: "jane-doe",
-      hostname: "jane-doe.monogram.cv",
+      hostname: "jane-doe.monogram-cv.pages.dev",
       profile: { broken: true } as unknown as ReturnType<typeof makeValidProfile>,
       publishedAt: null,
     });
 
     const result = await resolveTenantByHost({
-      hostname: "jane-doe.monogram.cv",
+      hostname: "jane-doe.monogram-cv.pages.dev",
       cache,
       portfolioRepo: repos.portfolioRepo,
       domainRepo: repos.domainRepo,
@@ -457,7 +525,7 @@ describe("schema safety on cache/D1 read", () => {
       expect(result.profile.identity.fullName).toBe("Jane Doe");
     }
     expect(repos.getBySlugCalls).toBe(1);
-    const healed = await cache.get("jane-doe.monogram.cv");
+    const healed = await cache.get("jane-doe.monogram-cv.pages.dev");
     expect(healed?.status).toBe("published");
   });
 
@@ -469,7 +537,7 @@ describe("schema safety on cache/D1 read", () => {
     });
 
     const result = await resolveTenantByHost({
-      hostname: "jane-doe.monogram.cv",
+      hostname: "jane-doe.monogram-cv.pages.dev",
       cache,
       portfolioRepo: repos.portfolioRepo,
       domainRepo: repos.domainRepo,

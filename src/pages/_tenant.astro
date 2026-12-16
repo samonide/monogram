@@ -7,6 +7,7 @@ import { buildPersonJsonLd, buildSeoMeta, serializeJsonLd } from "../themes/seo"
 import { TENANT_INTERACTIVE_SCRIPT } from "../themes/tenant-interactive";
 import { readInquiryFormState, type InquiryFormState } from "../lib/api/inquiry-service";
 import { KvInquiryDraftStore } from "../lib/api/kv-inquiry-store";
+import { DEFAULT_APP_HOST, inquiryActionHost } from "../lib/routing/host";
 import "../styles/global.css";
 
 // Zero-JS tenant shell (Phase 2): renders the pure Preact theme for the
@@ -56,8 +57,11 @@ const effectiveThemeId =
 const ThemeComponent = THEME_REGISTRY[effectiveThemeId].Component;
 
 const host =
-  Astro.request.headers.get("host") ?? Astro.url.host ?? "monogram.cv";
-const canonical = `https://${host}/`;
+  Astro.request.headers.get("host") ?? Astro.url.host ?? DEFAULT_APP_HOST;
+const canonical =
+  tenant?.status === "found" && tenant.canonicalUrl
+    ? tenant.canonicalUrl
+    : `https://${host}/`;
 const seo = profile ? buildSeoMeta(profile, canonical) : null;
 const jsonLd = profile ? serializeJsonLd(buildPersonJsonLd(profile, canonical)) : null;
 const ogImage =
@@ -68,8 +72,11 @@ const ogImage =
 const runtimeEnv = (
   Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
 ).runtime?.env;
-const appHost =
-  runtimeEnv?.APP_HOST?.trim().toLowerCase().replace(/\.$/, "") || "monogram.cv";
+const configuredAppHost =
+  runtimeEnv?.APP_HOST?.trim().toLowerCase().replace(/\.$/, "") || DEFAULT_APP_HOST;
+// Pages previews and local dev serve /p/<slug> + /api/inquiries on the
+// request host; custom domains/subdomains still post to the app host.
+const appHost = inquiryActionHost(host, configuredAppHost);
 const kv = runtimeEnv?.KV as
   | {
       get(key: string): Promise<unknown>;
@@ -86,7 +93,7 @@ const inquiryFormState: InquiryFormState = profile
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{seo ? seo.title : "Page not found — monogram.cv"}</title>
+    <title>{seo ? seo.title : `Page not found — ${DEFAULT_APP_HOST}`}</title>
     {seo && <meta name="description" content={seo.description} />}
     {seo && <link rel="canonical" href={seo.canonical} />}
     {seo && <meta property="og:title" content={seo.title} />}
@@ -112,13 +119,13 @@ const inquiryFormState: InquiryFormState = profile
       />
     ) : (
       <main class="mx-auto max-w-[42rem] px-6 py-24 font-sans text-slate-900">
-        <p class="text-sm font-semibold tracking-wide text-slate-500">monogram.cv</p>
+        <p class="text-sm font-semibold tracking-wide text-slate-500">{DEFAULT_APP_HOST}</p>
         <h1 class="mt-4 text-4xl font-extrabold tracking-tight">This page isn&rsquo;t published yet.</h1>
         <p class="mt-4 text-lg leading-relaxed text-slate-600">
           The portfolio you&rsquo;re looking for doesn&rsquo;t exist or hasn&rsquo;t been published.
         </p>
         <p class="mt-8 text-sm text-slate-500">
-          <a href="https://monogram.cv" class="underline">monogram.cv</a>
+          <a href={`https://${DEFAULT_APP_HOST}`} class="underline">{DEFAULT_APP_HOST}</a>
         </p>
       </main>
     )}
