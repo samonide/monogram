@@ -140,6 +140,34 @@ describe("host-first middleware", () => {
     expect(next).toHaveBeenCalledWith("/tenant");
     expect((ctx.locals.tenant as { status: string })?.status).toBe("not_found");
   });
+
+  it("preserves tenant query params in the /tenant rewrite and still 405s POST", async () => {
+    const searches = [
+      "?inquiry=sent&ref=ABC12345",
+      "?inquiry=error&field=email&token=tok123",
+      "?inquiry=rate&retry=300",
+      "?utm_source=bio&inquiry=sent&ref=XYZ98765",
+    ];
+    for (const search of searches) {
+      const ctx = makeContext(`https://jane.monogram.cv/${search}`, "jane.monogram.cv");
+      const next = vi.fn(async (target?: string) => new Response(`rewrote:${target}`));
+      const res = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
+        ctx,
+        next,
+      ))!;
+      expect(res.status, search).toBe(200);
+      expect(await res.text(), search).toBe(`rewrote:/tenant${search}`);
+      expect(next, search).toHaveBeenCalledWith(`/tenant${search}`);
+    }
+
+    const postNext = vi.fn(async () => new Response("should-not-run"));
+    const postRes = (await (onRequest as unknown as (c: unknown, n: unknown) => Promise<Response>)(
+      makeContext("https://jane.monogram.cv/?inquiry=sent&ref=ABC12345", "jane.monogram.cv", "POST"),
+      postNext,
+    ))!;
+    expect(postRes.status).toBe(405);
+    expect(postNext).not.toHaveBeenCalled();
+  });
 });
 
 describe("host-first Clerk isolation (Phase 4)", () => {

@@ -10,6 +10,7 @@ import {
 } from "../src/lib/cache/tenant-resolver";
 import type { PortfolioRecord, UserRecord } from "../src/lib/db/schema";
 import { ROLE_PRESETS } from "../src/lib/presets/roles";
+import { readInquiryFormState, type InquiryDraftStore } from "../src/lib/api/inquiry-service";
 import type {
   CacheEntry,
   CacheStore,
@@ -283,6 +284,8 @@ describe("full-portfolio content in each theme", () => {
     expect(editorial).toContain("data-editorial-progress");
     expect(editorial).toContain("In their words");
     expect(editorial).toContain("A clear and careful collaborator.");
+    expect(editorial).toContain("md:grid-cols-[minmax(0,3fr)_minmax(220px,1fr)]");
+    expect(editorial).not.toContain("md:grid-cols-[minmax(0,1fr)_minmax(220px,3fr)]");
     // Real testimonials only: absent from themes / profiles without them.
     expect(renderTheme(profile, "precision-index")).not.toContain("A clear and careful collaborator.");
   });
@@ -536,6 +539,52 @@ describe("shared inquiry form states", () => {
     expect(html).toContain("Too many messages. Try again later.");
     expect(html).toContain("Try again in 5 minutes.");
     expect(html).toContain('role="alert"');
+  });
+
+  it("renders sent, error, and rate states resolved from tenant query params", async () => {
+    const drafts = new Map<string, Parameters<InquiryDraftStore["put"]>[1]>();
+    const draftStore: InquiryDraftStore = {
+      put: async (token, draft) => { drafts.set(token, draft); },
+      take: async (token) => drafts.get(token) ?? null,
+    };
+
+    const sentState = await readInquiryFormState(
+      new URLSearchParams("inquiry=sent&ref=ABC12345"),
+    );
+    const sentHtml = renderTheme(profile, "precision-index", { state: sentState });
+    expect(sentState.status).toBe("success");
+    expect(sentHtml).toContain("Message sent");
+    expect(sentHtml).toContain("ABC12345");
+
+    await draftStore.put("tok123", {
+      values: {
+        name: "Jane",
+        email: "bad-email",
+        organisation: "",
+        phone: "",
+        topic: "Speaking",
+        message: "A long enough message body.",
+      },
+      field: "email",
+      message: "Enter a valid email address.",
+    });
+    const errorState = await readInquiryFormState(
+      new URLSearchParams("inquiry=error&field=email&token=tok123"),
+      draftStore,
+    );
+    const errorHtml = renderTheme(profile, "precision-index", { state: errorState });
+    expect(errorState.field).toBe("email");
+    expect(errorHtml).toContain("Enter a valid email address.");
+    expect(errorHtml).toContain('aria-invalid="true"');
+    expect(errorHtml).toContain('value="bad-email"');
+    expect(errorHtml).toContain('value="Jane"');
+
+    const rateState = await readInquiryFormState(
+      new URLSearchParams("inquiry=rate&retry=300"),
+    );
+    const rateHtml = renderTheme(profile, "precision-index", { state: rateState });
+    expect(rateHtml).toContain("Too many messages. Try again later.");
+    expect(rateHtml).toContain("Try again in 5 minutes.");
   });
 
   it("owner-disabled hides form and shows direct contact message in all 4 themes", () => {

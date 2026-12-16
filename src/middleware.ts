@@ -291,8 +291,8 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
     const appHost = runtime.env?.APP_HOST ?? "monogram.cv";
     // INVARIANT: host classification runs FIRST, before any Clerk code.
     const classification = classifyHost(context.request.headers.get("host"), appHost);
-    const { pathname: rawPathname } = new URL(context.request.url);
-    const pathname = normalizePathname(rawPathname);
+    const requestUrl = new URL(context.request.url);
+    const pathname = normalizePathname(requestUrl.pathname);
     const allowFraming =
       classification.host === "localhost" ||
       classification.host === "127.0.0.1" ||
@@ -409,7 +409,9 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
     // context (locals preserved) without re-running middleware, which
     // would 404 on the non-root "/tenant" pathname. (context.rewrite()
     // re-enters middleware and hits exactly that rule.)
-    const tenantResponse = await next("/tenant");
+    // Preserve the full query string so tenant query params (inquiry=sent,
+    // inquiry=error&token, inquiry=rate, UTM params) reach _tenant.astro.
+    const tenantResponse = await next(`/tenant${requestUrl.search}`);
     return withSecurityHeaders(await stripTenantScriptTags(tenantResponse), "tenant");
   });
 }

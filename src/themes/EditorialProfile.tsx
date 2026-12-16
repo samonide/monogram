@@ -61,7 +61,7 @@ export function EditorialProfile({
       </div>
 
       <header class="editorial-spread mx-auto max-w-[1200px] px-5 pt-10 pb-12 sm:px-8 sm:pt-14">
-        <div class="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(220px,3fr)] md:items-end">
+        <div class="grid gap-8 md:grid-cols-[minmax(0,3fr)_minmax(220px,1fr)] md:items-end">
           <div>
             <p class="editorial-eyebrow" data-reveal="opening-line">Editorial Profile</p>
             <h1 class="editorial-title mt-4">
