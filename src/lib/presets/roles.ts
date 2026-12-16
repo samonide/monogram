@@ -90,7 +90,7 @@ export const ROLE_PRESETS: Record<ProfessionPreset, RolePreset> = {
   doctor: preset({
     id: "doctor",
     label: "Doctor",
-    defaultTheme: "compact-showcase",
+    defaultTheme: "field-notes",
     defaultSectionOrder: ["about", "highlights", "services", "credentials", "work", "contact"],
     workLabel: "Clinical Focus & Case Notes",
     workPlaceholder: "Minimally Invasive Knee Protocol",
@@ -103,7 +103,7 @@ export const ROLE_PRESETS: Record<ProfessionPreset, RolePreset> = {
   researcher: preset({
     id: "researcher",
     label: "Researcher",
-    defaultTheme: "editorial-serif",
+    defaultTheme: "editorial-profile",
     defaultSectionOrder: ["about", "highlights", "work", "credentials", "services", "contact"],
     workLabel: "Selected Publications & Grants",
     workPlaceholder: "Soil Microbiome Resilience (Nature, 2025)",
@@ -142,7 +142,7 @@ export const ROLE_PRESETS: Record<ProfessionPreset, RolePreset> = {
   educator: preset({
     id: "educator",
     label: "Educator",
-    defaultTheme: "warm-minimal",
+    defaultTheme: "field-notes",
     defaultSectionOrder: ["about", "highlights", "services", "work", "credentials", "contact"],
     workLabel: "Courses, Talks & Books",
     workPlaceholder: "Applied Biostatistics Workshop",

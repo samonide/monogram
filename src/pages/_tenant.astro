@@ -1,5 +1,5 @@
 ---
-import { FREE_THEME_IDS } from "../lib/schema/portfolio";
+import { DEFAULT_THEME_ID, FREE_THEME_IDS } from "../lib/schema/portfolio";
 import type { PortfolioSchemaV1 } from "../lib/schema/portfolio";
 import { THEME_REGISTRY } from "../themes/registry";
 import { formatSafeHttpsUrl } from "../themes/components/SafeLink";
@@ -39,8 +39,8 @@ const showBadge =
     : true;
 const effectiveThemeId =
   profile && plan === "free" && !FREE_THEME_IDS.includes(profile.theme.id)
-    ? "clean-swiss"
-    : (profile?.theme.id ?? "clean-swiss");
+    ? DEFAULT_THEME_ID
+    : (profile?.theme.id ?? DEFAULT_THEME_ID);
 const ThemeComponent = THEME_REGISTRY[effectiveThemeId].Component;
 
 const host =

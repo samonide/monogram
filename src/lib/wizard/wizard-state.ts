@@ -4,6 +4,7 @@ import {
   deriveMonogramInitials,
 } from "../presets/roles";
 import {
+  ALL_THEME_IDS,
   ContactPrimaryActionSchema,
   PortfolioSchemaV1,
   isHttpsUrl,
@@ -279,7 +280,7 @@ export function validateWizardStep(step: number, form: WizardFormState): WizardS
     if (!isHexColor(form.accentColor)) {
       errors.accentColor = "Choose an accent color";
     }
-    if (!["clean-swiss", "compact-showcase", "editorial-serif", "warm-minimal"].includes(form.themeId)) {
+    if (!ALL_THEME_IDS.includes(form.themeId)) {
       errors.themeId = "Choose a valid theme";
     }
     return Object.keys(errors).length ? fail(errors) : pass();
@@ -412,12 +413,7 @@ export function buildProfileFromWizardForm(form: WizardFormState): Profile {
     ? form.accentColor.trim()
     : PRESET_ACCENT_COLORS[preset];
 
-  const themeId: ThemeId = [
-    "clean-swiss",
-    "compact-showcase",
-    "editorial-serif",
-    "warm-minimal",
-  ].includes(form.themeId)
+  const themeId: ThemeId = ALL_THEME_IDS.includes(form.themeId)
     ? form.themeId
     : meta.defaultTheme;
 

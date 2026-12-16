@@ -2,8 +2,10 @@ import type { PortfolioRecord } from "../db/schema";
 import { normalizeHost } from "../routing/host";
 import { TOMBSTONE_TTL_SECONDS } from "../repos/kv-cache-store";
 import {
+  DEFAULT_THEME_ID,
   FREE_THEME_IDS,
   PortfolioSchemaV1,
+  migrateProfileTheme,
   type Plan,
   type PortfolioSchemaV1 as PortfolioProfile,
   type ThemeId,
@@ -38,7 +40,7 @@ export type TenantResolution =
       plan: Plan;
       /** Server-derived: Pro may hide, Free with tampered flag still shows. */
       showBadge: boolean;
-      /** Free plan + Pro theme in profile → clamped to "clean-swiss". */
+      /** Free plan + Pro theme in profile → clamped to Precision Index. */
       effectiveThemeId: ThemeId;
     }
   | {
@@ -69,7 +71,7 @@ export function deriveShowBadge(profile: PortfolioProfile, plan: Plan): boolean 
 /** Defense-in-depth theme clamp for downgraded / tampered Free profiles. */
 export function deriveEffectiveThemeId(profile: PortfolioProfile, plan: Plan): ThemeId {
   if (plan === "free" && !FREE_THEME_IDS.includes(profile.theme.id)) {
-    return "clean-swiss";
+    return DEFAULT_THEME_ID;
   }
   return profile.theme.id;
 }
@@ -135,7 +137,7 @@ export async function resolveTenantByHost(
   // 1. KV read-through (re-validate cached payload against schema).
   const cached = await input.cache.get(hostname);
   if (cached?.status === "published") {
-    const parsed = PortfolioSchemaV1.safeParse(cached.profile);
+    const parsed = PortfolioSchemaV1.safeParse(migrateProfileTheme(cached.profile));
     if (parsed.success) {
       // Plan is server-derived at publish/sync time and stored on the
       // payload; recompute badge/theme from it — never trust a cached
@@ -179,7 +181,7 @@ export async function resolveTenantByHost(
   }
 
   if (portfolio && portfolio.isPublished && portfolio.publishedJson) {
-    const parsed = PortfolioSchemaV1.safeParse(portfolio.publishedJson);
+    const parsed = PortfolioSchemaV1.safeParse(migrateProfileTheme(portfolio.publishedJson));
     if (parsed.success) {
       const plan = await fetchPlan(input.userRepo, portfolio.userId);
       const normalizedPortfolio: PortfolioRecord = {
