@@ -347,4 +347,43 @@ describe("isAllowedAssetUrl — R2 asset origin pinning", () => {
       ),
     ).toBe(true);
   });
+
+  it("allows KV media URLs on same-project *.monogram-cv.pages.dev preview hosts", () => {
+    const assets = "https://monogram-cv.pages.dev/media";
+    const appHost = "monogram-cv.pages.dev";
+    const preview = "https://feature-pages-dev-migration.monogram-cv.pages.dev";
+    expect(
+      isAllowedAssetUrl(
+        `${preview}/media/users/user_123/avatar.webp?v=1`,
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedAssetUrl(
+        `${preview}/media/users/user_123/projects/w1/g1.webp`,
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedAssetUrl(
+        `${preview}/media/users/other_user/avatar.webp`,
+        assets,
+        "user_123",
+        appHost,
+      ),
+    ).toBe(false);
+    for (const bad of [
+      "https://monogram-cv.pages.dev.evil.example/media/users/user_123/avatar.webp",
+      "https://other-project.pages.dev/media/users/user_123/avatar.webp",
+      "https://evilmonogram-cv.pages.dev/media/users/user_123/avatar.webp",
+      "https://u:p@feature-pages-dev-migration.monogram-cv.pages.dev/media/users/user_123/avatar.webp",
+      "http://feature-pages-dev-migration.monogram-cv.pages.dev/media/users/user_123/avatar.webp",
+    ]) {
+      expect(isAllowedAssetUrl(bad, assets, "user_123", appHost), bad).toBe(false);
+    }
+  });
 });

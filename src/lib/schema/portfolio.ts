@@ -539,6 +539,35 @@ function isAllowedR2AssetUrl(url: URL, assetsBaseUrl: string, userId?: string): 
   }
 }
 
+const PAGES_DEV_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
+
+/** Project root for a Cloudflare Pages hostname: `<project>.pages.dev`. */
+function pagesProjectRoot(hostname: string): string | null {
+  const labels = hostname.toLowerCase().replace(/\.$/, "").split(".");
+  if (labels.length < 3) return null;
+  const root = labels.slice(-3);
+  if (root[1] !== "pages" || root[2] !== "dev") return null;
+  if (!PAGES_DEV_LABEL_RE.test(root[0] ?? "")) return null;
+  return root.join(".");
+}
+
+/**
+ * Match the configured app host or a same-project Cloudflare Pages preview
+ * hostname (`<branch>.<project>.pages.dev`), e.g. preview deployments.
+ */
+function isSameKvMediaHost(hostname: string, appHostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  const app = appHostname.toLowerCase().replace(/\.$/, "");
+  if (host === app) return true;
+  const root = pagesProjectRoot(app);
+  if (!root) return false;
+  if (host === root) return true;
+  const suffix = `.${root}`;
+  if (!host.endsWith(suffix)) return false;
+  const prefix = host.slice(0, -suffix.length);
+  return prefix.split(".").every((label) => PAGES_DEV_LABEL_RE.test(label));
+}
+
 function isAllowedKvMediaUrl(url: URL, appHost: string | undefined, userId?: string): boolean {
   if (!userId || !appHost) return false;
   const raw = appHost.trim();
@@ -555,7 +584,9 @@ function isAllowedKvMediaUrl(url: URL, appHost: string | undefined, userId?: str
     ) {
       return false;
     }
-    if (url.origin !== app.origin) return false;
+    if (url.port !== app.port || !isSameKvMediaHost(url.hostname, app.hostname)) {
+      return false;
+    }
     const prefix = `/media/users/${userId}/`;
     if (!url.pathname.startsWith(prefix)) return false;
     const rest = url.pathname.slice(prefix.length);

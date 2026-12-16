@@ -1084,6 +1084,42 @@ describe("Free-tier Workers KV media fallback", () => {
     }
   });
 
+  it("issues a preview-host KV upload URL that passes the production app-host allowlist", async () => {
+    const previewOrigin = "https://feature-pages-dev-migration.monogram-cv.pages.dev";
+    const { kv } = makeMemoryKv();
+    const res = await uploadUrlPOST({
+      request: new Request(`${previewOrigin}/api/media/upload-url`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: "avatar", contentType: "image/webp", sizeBytes: 1200 }),
+      }),
+      locals: {
+        auth: () => ({ userId: "user_preview" }),
+        runtime: {
+          env: {
+            APP_HOST: "monogram-cv.pages.dev",
+            KV: kv,
+            CLERK_SECRET_KEY: "test_secret",
+          },
+        },
+      },
+    } as unknown as Parameters<typeof uploadUrlPOST>[0]);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(String(body.uploadUrl)).toContain(`${previewOrigin}/api/media/upload?`);
+    expect(String(body.publicUrl)).toContain(
+      `${previewOrigin}/media/users/user_preview/avatar.webp?v=`,
+    );
+    expect(
+      isAllowedAssetUrl(
+        String(body.publicUrl),
+        "https://monogram-cv.pages.dev/media",
+        "user_preview",
+        "monogram-cv.pages.dev",
+      ),
+    ).toBe(true);
+  });
+
   it("rejects tampered HMAC signatures on PUT /api/media/upload", async () => {
     const { kv } = makeMemoryKv();
     const putRes = await uploadPUT({

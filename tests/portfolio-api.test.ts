@@ -577,6 +577,61 @@ describe("getPortfolioForUser", () => {
     );
   });
 
+  it("accepts preview-host KV /media/users/<userId>/ URLs on create, update, and publish", async () => {
+    const { deps } = makeDeps();
+    deps.appHost = "monogram-cv.pages.dev";
+    deps.assetsBaseUrl = "https://monogram-cv.pages.dev/media";
+    const auth = { userId: "user_jane", email: "jane@example.com" };
+    const origin = "https://feature-pages-dev-migration.monogram-cv.pages.dev";
+    const base = makeValidProfile();
+    const previewProfile = (version: string) =>
+      makeValidProfile({
+        identity: {
+          ...base.identity,
+          avatar: {
+            mode: "image",
+            initials: "JD",
+            accentColor: "#0F172A",
+            imageUrl: `${origin}/media/users/user_jane/avatar.webp?v=${version}`,
+          },
+        },
+        work: {
+          enabled: true,
+          items: [
+            {
+              ...base.work.items[0],
+              thumbnailUrl: `${origin}/media/users/user_jane/projects/w1.webp?v=${version}`,
+              gallery: [
+                {
+                  url: `${origin}/media/users/user_jane/projects/w1/g1.webp?v=${version}`,
+                  alt: "Gallery image",
+                },
+              ],
+            },
+          ],
+        },
+      });
+
+    const created = await createPortfolioForUser(deps, auth, {
+      slug: "jane-doe",
+      draftJson: previewProfile("1"),
+    });
+    expect(created.status).toBe(201);
+
+    const updated = await updatePortfolioForUser(deps, auth, {
+      draftJson: previewProfile("2"),
+    });
+    expect(updated.status).toBe(200);
+
+    const published = await publishPortfolioForUser(deps, auth);
+    expect(published.status).toBe(200);
+    const portfolio = published.body.portfolio as PortfolioRecord;
+    const publishedProfile = portfolio.publishedJson as ReturnType<typeof makeValidProfile>;
+    expect(publishedProfile.identity.avatar.imageUrl).toBe(
+      `${origin}/media/users/user_jane/avatar.webp?v=2`,
+    );
+  });
+
   it("still rejects external origins, other users, traversal, and http KV media URLs", async () => {
     const { deps } = makeDeps();
     deps.appHost = "monogram-cv.pages.dev";
