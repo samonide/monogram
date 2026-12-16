@@ -6,6 +6,7 @@ import {
   isBillingConfigured,
   isSaasConfigured,
 } from "../../lib/api/runtime";
+import { isClerkConfigured, type ClerkRuntimeLike } from "../../lib/auth/auth-flow";
 
 export const prerender = false;
 
@@ -25,10 +26,7 @@ const envForHost = runtimeEnv ?? {};
 const appHost = getAppHost(envForHost);
 const billingAvailable = isBillingConfigured(envForHost);
 const domainsAvailable = isSaasConfigured(envForHost);
-const publishableKey =
-  runtimeEnv?.PUBLIC_CLERK_PUBLISHABLE_KEY ??
-  import.meta.env.PUBLIC_CLERK_PUBLISHABLE_KEY;
-const hasClerk = Boolean(publishableKey);
+const hasClerk = isClerkConfigured(Astro.locals as unknown as ClerkRuntimeLike);
 const tabParam = Astro.url.searchParams.get("tab");
 const initialTab =
   tabParam === "editor" ||

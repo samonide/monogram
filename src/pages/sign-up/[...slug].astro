@@ -2,16 +2,25 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import "../../styles/marketing.css";
 import { SignUp } from "@clerk/astro/components";
+import {
+  isClerkConfigured,
+  resolvePostAuthRedirect,
+  sanitizeAuthRedirectUrl,
+  type ClerkRuntimeLike,
+} from "../../lib/auth/auth-flow";
 
 export const prerender = false;
 
-const runtimeEnv = (
-  Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
-).runtime?.env;
-const publishableKey =
-  runtimeEnv?.PUBLIC_CLERK_PUBLISHABLE_KEY ??
-  import.meta.env.PUBLIC_CLERK_PUBLISHABLE_KEY;
-const hasClerk = Boolean(publishableKey);
+const origin = Astro.url.origin;
+const rawRedirectUrl = Astro.url.searchParams.get("redirect_url");
+if (rawRedirectUrl && !sanitizeAuthRedirectUrl(rawRedirectUrl, origin)) {
+  const cleanUrl = new URL(Astro.url);
+  cleanUrl.searchParams.delete("redirect_url");
+  return Astro.redirect(`${cleanUrl.pathname}${cleanUrl.search}`, 302);
+}
+const hasClerk = isClerkConfigured(Astro.locals as unknown as ClerkRuntimeLike);
+const nextUrl = resolvePostAuthRedirect(Astro.url.searchParams, origin);
+const authQuery = Astro.url.search;
 ---
 <BaseLayout
   title="Create your account — Monogram"
@@ -147,7 +156,7 @@ const hasClerk = Boolean(publishableKey);
 
         <div class="flex items-center gap-2 text-[13px] text-slate-500">
           <span class="hidden sm:inline">Already have an account?</span>
-          <a href="/sign-in" class="mk-btn mk-btn--secondary mk-btn--sm">
+          <a href={`/sign-in${authQuery}`} class="mk-btn mk-btn--secondary mk-btn--sm">
             Log in
           </a>
         </div>
@@ -158,8 +167,8 @@ const hasClerk = Boolean(publishableKey);
           hasClerk ? (
             <SignUp
               path="/sign-up"
-              signInUrl="/sign-in"
-              fallbackRedirectUrl="/dashboard"
+              signInUrl={`/sign-in${authQuery}`}
+              fallbackRedirectUrl={nextUrl}
             />
           ) : (
             <div class="w-full max-w-md rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-slate-700">
