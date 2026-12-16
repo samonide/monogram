@@ -19,11 +19,12 @@ import type { ServiceOutcome } from "./portfolio-service";
 export const MAX_UPLOAD_BYTES = 250_000;
 export const UPLOAD_CONTENT_TYPE = "image/webp";
 
-export type MediaUploadKind = "avatar" | "project";
+export type MediaUploadKind = "avatar" | "project" | "gallery";
 
 export interface MediaUploadRequestInput {
   kind: unknown;
   itemId?: unknown;
+  imageId?: unknown;
   contentType: unknown;
   sizeBytes: unknown;
 }
@@ -88,6 +89,7 @@ function resolveUserId(auth: MediaAuthInput): string | null {
 export interface ValidatedMediaUpload {
   kind: MediaUploadKind;
   itemId?: string;
+  imageId?: string;
   contentType: typeof UPLOAD_CONTENT_TYPE;
   sizeBytes: number;
 }
@@ -101,11 +103,12 @@ export function validateMediaUploadRequest(
     outcome: errorOutcome(400, error, code),
   });
 
-  if (input.kind !== "avatar" && input.kind !== "project") {
-    return invalid('Upload kind must be "avatar" or "project"', "INVALID_KIND");
+  if (input.kind !== "avatar" && input.kind !== "project" && input.kind !== "gallery") {
+    return invalid('Upload kind must be "avatar", "project", or "gallery"', "INVALID_KIND");
   }
 
   let itemId: string | undefined;
+  let imageId: string | undefined;
   if (input.kind === "project") {
     if (typeof input.itemId !== "string" || !input.itemId) {
       return invalid("itemId is required for project thumbnail uploads", "INVALID_ITEM_ID");
@@ -116,6 +119,30 @@ export function validateMediaUploadRequest(
       return invalid(
         error instanceof Error ? error.message : "Invalid itemId",
         "INVALID_ITEM_ID",
+      );
+    }
+  }
+  if (input.kind === "gallery") {
+    if (typeof input.itemId !== "string" || !input.itemId) {
+      return invalid("itemId is required for gallery uploads", "INVALID_ITEM_ID");
+    }
+    if (typeof input.imageId !== "string" || !input.imageId) {
+      return invalid("imageId is required for gallery uploads", "INVALID_IMAGE_ID");
+    }
+    try {
+      itemId = assertSafePathSegment(input.itemId, "itemId");
+    } catch (error) {
+      return invalid(
+        error instanceof Error ? error.message : "Invalid itemId",
+        "INVALID_ITEM_ID",
+      );
+    }
+    try {
+      imageId = assertSafePathSegment(input.imageId, "imageId");
+    } catch (error) {
+      return invalid(
+        error instanceof Error ? error.message : "Invalid imageId",
+        "INVALID_IMAGE_ID",
       );
     }
   }
@@ -142,6 +169,7 @@ export function validateMediaUploadRequest(
     value: {
       kind: input.kind,
       ...(itemId ? { itemId } : {}),
+      ...(imageId ? { imageId } : {}),
       contentType: UPLOAD_CONTENT_TYPE,
       sizeBytes,
     },
@@ -219,6 +247,7 @@ export async function createMediaUploadUrl(
         userId,
         kind: validated.value.kind,
         itemId: validated.value.itemId,
+        imageId: validated.value.imageId,
         signingSecret: deps.kvFallback.signingSecret,
         version: resolvedVersion,
         now: resolvedNow,
@@ -242,6 +271,7 @@ export async function createMediaUploadUrl(
     userId,
     kind: validated.value.kind,
     itemId: validated.value.itemId,
+    imageId: validated.value.imageId,
     version: resolvedVersion,
     now: resolvedNow,
   };

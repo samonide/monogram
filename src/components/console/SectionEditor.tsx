@@ -24,8 +24,9 @@ export interface SectionEditorProps {
   /** Injectable uploader (tests); defaults to the R2 presigned flow. */
   uploadWebp?: (
     blob: Blob,
-    kind: "avatar" | "project",
+    kind: "avatar" | "project" | "gallery",
     itemId?: string,
+    imageId?: string,
   ) => Promise<string>;
 }
 
@@ -43,8 +44,9 @@ interface PresignedUploadResponse {
  */
 export async function uploadCompressedWebp(
   blob: Blob,
-  kind: "avatar" | "project",
+  kind: "avatar" | "project" | "gallery",
   itemId?: string,
+  imageId?: string,
 ): Promise<string> {
   const res = await fetch("/api/media/upload-url", {
     method: "POST",
@@ -52,6 +54,7 @@ export async function uploadCompressedWebp(
     body: JSON.stringify({
       kind,
       ...(itemId ? { itemId } : {}),
+      ...(imageId ? { imageId } : {}),
       contentType: "image/webp",
       sizeBytes: blob.size,
     }),
@@ -101,6 +104,27 @@ function newId(prefix: string, existing: string[]): string {
   return id;
 }
 
+const SAFE_UPLOAD_SEGMENT_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
+function randomAlnum(length: number): string {
+  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let out = "";
+  for (let i = 0; i < length; i += 1) {
+    out += alphabet[Math.floor(Math.random() * alphabet.length)] ?? "0";
+  }
+  return out;
+}
+
+function newGalleryImageId(): string {
+  return `g${Date.now().toString(36)}${randomAlnum(6)}`.slice(0, 64);
+}
+
+function safeUploadItemId(itemId: string): string {
+  return SAFE_UPLOAD_SEGMENT_RE.test(itemId)
+    ? itemId
+    : `w${Date.now().toString(36)}${randomAlnum(4)}`;
+}
+
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
@@ -128,6 +152,8 @@ export function SectionEditor({
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [thumbBusyId, setThumbBusyId] = useState<string | null>(null);
   const [thumbError, setThumbError] = useState<string | null>(null);
+  const [galleryBusyKey, setGalleryBusyKey] = useState<string | null>(null);
+  const [galleryError, setGalleryError] = useState<{ key: string; message: string } | null>(null);
   const doUpload = uploadWebp ?? uploadCompressedWebp;
 
   const sectionLabel =
@@ -298,6 +324,39 @@ export function SectionEditor({
       idx === galleryIndex ? { ...row, ...patch } : row,
     );
     updateWork(workIndex, { gallery });
+  };
+
+  const onGalleryFile = async (
+    workIndex: number,
+    galleryIndex: number,
+    itemId: string,
+    file: File | undefined,
+  ) => {
+    if (!file) return;
+    const rowKey = `${itemId}:${galleryIndex}`;
+    setGalleryBusyKey(rowKey);
+    setGalleryError(null);
+    try {
+      const compressed = await compressThumbnailToWebp(file, {
+        maxDimension: 1600,
+        quality: 0.85,
+      });
+      const imageId = newGalleryImageId();
+      const publicUrl = await doUpload(
+        compressed.blob,
+        "gallery",
+        safeUploadItemId(itemId),
+        imageId,
+      );
+      updateWorkGallery(workIndex, galleryIndex, { url: publicUrl });
+    } catch (error) {
+      setGalleryError({
+        key: rowKey,
+        message: error instanceof Error ? error.message : "Could not upload that image.",
+      });
+    } finally {
+      setGalleryBusyKey(null);
+    }
   };
 
   const identityError = (field: string) => fieldErrors[`field-identity-${field}`];
@@ -1101,8 +1160,39 @@ export function SectionEditor({
                         const urlId = `field-work-items-${i}-gallery-${g}-url`;
                         const altId = `field-work-items-${i}-gallery-${g}-alt`;
                         const captionId = `field-work-items-${i}-gallery-${g}-caption`;
+                        const rowKey = `${item.id}:${g}`;
+                        const galleryBusy = galleryBusyKey === rowKey;
+                        const galleryRowError =
+                          galleryError?.key === rowKey ? galleryError.message : null;
                         return (
                           <div key={g} class="space-y-2 rounded-lg border border-slate-200 p-2.5">
+                            <div class="flex flex-wrap items-center gap-3">
+                              <label class={`inline-flex cursor-pointer items-center ${smallBtnCls}`}>
+                                {galleryBusy ? "Uploading…" : image.url ? "Replace image" : "Upload image"}
+                                <input
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp"
+                                  class="sr-only"
+                                  aria-label={`Upload gallery image ${g + 1} for work ${i + 1}`}
+                                  disabled={galleryBusy}
+                                  onChange={(e) => {
+                                    const input = e.target as HTMLInputElement;
+                                    void onGalleryFile(i, g, item.id, input.files?.[0]);
+                                    input.value = "";
+                                  }}
+                                />
+                              </label>
+                              {image.url && (
+                                <img
+                                  src={image.url}
+                                  alt=""
+                                  class="h-14 w-20 rounded-lg object-cover"
+                                />
+                              )}
+                            </div>
+                            {galleryRowError && (
+                              <p role="alert" class="text-sm text-red-600">{galleryRowError}</p>
+                            )}
                             <div>
                               <label class={labelCls} for={urlId}>Image URL</label>
                               <input

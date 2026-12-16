@@ -179,6 +179,7 @@ describe("portfolio draft cleanup", () => {
     ]) {
       expect(work).toContain(label);
     }
+    expect(work).not.toContain('id="field-work-items-0-gallery-0-url"');
 
     const about = render(
       <SectionEditor profile={profile} plan="free" onChange={noop} activeSection="about" />,
@@ -198,6 +199,35 @@ describe("portfolio draft cleanup", () => {
     for (const label of ["Publications", "FAQ"]) {
       expect(credentials).toContain(label);
     }
+  });
+
+  it("renders an Upload image control for a gallery row and starts rows empty", () => {
+    const base = makeValidProfile();
+    const html = render(
+      <SectionEditor
+        profile={makeValidProfile({
+          work: {
+            enabled: true,
+            items: [
+              {
+                ...base.work.items[0],
+                gallery: [{ url: "", alt: "", caption: "" }],
+              },
+            ],
+          },
+        })}
+        plan="free"
+        onChange={noop}
+        activeSection="work"
+      />,
+    );
+    expect(html).toContain("Upload image");
+    expect(html).toContain('aria-label="Upload gallery image 1 for work 1"');
+    expect(html).toContain('accept="image/jpeg,image/png,image/webp"');
+    expect(html).toContain('id="field-work-items-0-gallery-0-url"');
+    expect(html).toMatch(/<input id="field-work-items-0-gallery-0-url"[^>]*value(?:\s|="")/);
+    expect(html).toContain("Alt text (optional)");
+    expect(html).toContain("Caption (optional)");
   });
 
   it("maps schema validation errors to the section and field id", () => {

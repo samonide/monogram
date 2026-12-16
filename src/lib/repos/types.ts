@@ -176,9 +176,11 @@ export interface CreateR2PresignedUploadUrlInput {
   bucketName?: string;
   assetsBaseUrl?: string;
   userId: string;
-  kind: "avatar" | "project";
-  /** Required when kind === "project". */
+  kind: "avatar" | "project" | "gallery";
+  /** Required when kind === "project" or "gallery". */
   itemId?: string;
+  /** Required when kind === "gallery". */
+  imageId?: string;
   /** Explicit deterministic key override (validated like derived keys). */
   key?: string;
   expiresInSeconds?: number;
@@ -192,6 +194,8 @@ export interface MediaStore {
   avatarKey(userId: string): string;
   /** `users/<userId>/projects/<itemId>.webp` */
   projectThumbnailKey(userId: string, itemId: string): string;
+  /** `users/<userId>/projects/<itemId>/<imageId>.webp` (optional adapter helper). */
+  projectGalleryKey?(userId: string, itemId: string, imageId: string): string;
   /** Optional on adapters that cannot presign (local fakes); R2 implements it. */
   createPresignedUploadUrl?: (
     input: CreateR2PresignedUploadUrlInput,
