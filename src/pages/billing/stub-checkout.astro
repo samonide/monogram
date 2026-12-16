@@ -3,6 +3,21 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 
 export const prerender = false;
 
+// Keep these local-development stub landings out of production once real
+// billing is configured. Customers should only reach Polar checkout/portal.
+const runtimeEnv = (
+  Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
+).runtime?.env;
+const billingProvider = runtimeEnv?.BILLING_PROVIDER?.trim().toLowerCase();
+const polarConfigured = Boolean(
+  runtimeEnv?.POLAR_ACCESS_TOKEN?.trim() &&
+    runtimeEnv?.POLAR_PRO_PRODUCT_ID?.trim() &&
+    runtimeEnv?.POLAR_WEBHOOK_SECRET?.trim(),
+);
+if (billingProvider === "polar" || (billingProvider !== "stub" && polarConfigured)) {
+  return new Response("Not Found", { status: 404 });
+}
+
 // Local-dev stub checkout landing (StubBillingGateway). The returnUrl
 // query param is only honored when it is same-origin; otherwise we
 // fall back to /dashboard so this page is never an open redirect.

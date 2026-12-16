@@ -17,7 +17,9 @@ const SAMPLE_PRESETS: Array<{ id: ProfessionPreset; label: string; slug: string 
  * the wizard preview uses.
  */
 export function ThemeShowcase() {
-  const [themeId, setThemeId] = useState<ThemeId>("clean-swiss");
+  const defaultThemeId =
+    (THEME_LIST.find((theme) => theme.tier === "free") ?? THEME_LIST[0]).id;
+  const [themeId, setThemeId] = useState<ThemeId>(defaultThemeId);
   const [presetId, setPresetId] = useState<ProfessionPreset>("doctor");
   const containerRef = useRef<HTMLDivElement>(null);
 

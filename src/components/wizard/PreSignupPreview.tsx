@@ -26,7 +26,11 @@ type Viewport = "desktop" | "mobile";
  */
 export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
   const [draft, setDraft] = useState<WizardDraft | null>(draftProp ?? null);
-  const [themeId, setThemeId] = useState<ThemeId>(draftProp?.profile?.theme.id ?? "clean-swiss");
+  const fallbackThemeId =
+    (THEME_LIST.find((theme) => theme.tier === "free") ?? THEME_LIST[0]).id;
+  const [themeId, setThemeId] = useState<ThemeId>(
+    draftProp?.profile?.theme.id ?? fallbackThemeId,
+  );
   const [viewport, setViewport] = useState<Viewport>("desktop");
   const themeTouchedRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -57,7 +61,7 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
           <h1 class="mt-3 text-3xl font-extrabold tracking-tight">Your preview isn&rsquo;t ready yet</h1>
           <p class="mt-3 leading-relaxed text-slate-600">
             Answer five quick questions and we&rsquo;ll build a live preview of your portfolio —
-            no account needed. It takes under three minutes.
+            no account needed.
           </p>
           <a
             href="/wizard"

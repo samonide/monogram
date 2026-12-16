@@ -10,7 +10,6 @@ import {
   verifyDomainRecord,
 } from "../../data/adminStore";
 import {
-  buildTenantPortfolioDocument,
   computeAdminKpis,
   computeThemeAdoption,
   filterTenants,
@@ -18,14 +17,12 @@ import {
   type AdminTenantRecord,
   type TenantStatus,
 } from "../../schema/admin";
+import type { Plan, ThemeId } from "../../lib/schema/portfolio";
 import {
-  renderMonogramSvgString,
-  STUDIO_THEME_CATALOG,
-  STUDIO_THEME_LIST,
-  type StudioPlan,
-  type StudioThemeId,
-} from "../../schema/portfolio";
-import { STUDIO_THEME_COMPONENTS } from "../../themes/studio";
+  buildDefaultPreviewProfile,
+  THEME_LIST,
+  THEME_REGISTRY,
+} from "../../themes/registry";
 
 type AdminTab = "tenants" | "domains" | "themes";
 
@@ -64,8 +61,8 @@ export function AdminConsoleApp() {
   const [hydrated, setHydrated] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>("tenants");
   const [searchQuery, setSearchQuery] = useState("");
-  const [planFilter, setPlanFilter] = useState<"all" | StudioPlan>("all");
-  const [themeFilter, setThemeFilter] = useState<"all" | StudioThemeId>("all");
+  const [planFilter, setPlanFilter] = useState<"all" | Plan>("all");
+  const [themeFilter, setThemeFilter] = useState<"all" | ThemeId>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | TenantStatus>("all");
   const [livePreviewTenant, setLivePreviewTenant] = useState<AdminTenantRecord | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -113,18 +110,39 @@ export function AdminConsoleApp() {
     [state.tenants, state.themeControls],
   );
 
-  const previewDoc = useMemo(
-    () => (livePreviewTenant ? buildTenantPortfolioDocument(livePreviewTenant) : null),
-    [livePreviewTenant],
-  );
-  const PreviewThemeComponent = previewDoc
-    ? STUDIO_THEME_COMPONENTS[previewDoc.themeId]
+  const previewProfile = useMemo(() => {
+    if (!livePreviewTenant) return null;
+    const base = buildDefaultPreviewProfile(
+      livePreviewTenant.rolePreset,
+      livePreviewTenant.themeId,
+    );
+    return {
+      ...base,
+      identity: {
+        ...base.identity,
+        fullName: livePreviewTenant.ownerName,
+        headline: livePreviewTenant.headline,
+        ...(livePreviewTenant.location ? { location: livePreviewTenant.location } : {}),
+        avatar: {
+          ...base.identity.avatar,
+          initials: livePreviewTenant.monogramInitials || base.identity.avatar.initials,
+        },
+      },
+      theme: {
+        ...base.theme,
+        id: livePreviewTenant.themeId,
+        hideFooterBadge: livePreviewTenant.plan === "pro",
+      },
+    };
+  }, [livePreviewTenant]);
+  const PreviewThemeComponent = previewProfile
+    ? THEME_REGISTRY[previewProfile.theme.id].Component
     : null;
 
   const handleTogglePlan = (tenant: AdminTenantRecord) => {
     const nextPlan = tenant.plan === "pro" ? "Free" : "Pro";
     setState((prev) => toggleTenantPlan(prev, tenant.id));
-    notify(`${tenant.ownerName} switched to ${nextPlan} — MRR updated`);
+    notify(`${tenant.ownerName} switched to ${nextPlan} — demo data updated`);
   };
 
   const handleToggleStatus = (tenant: AdminTenantRecord) => {
@@ -132,19 +150,19 @@ export function AdminConsoleApp() {
     setState((prev) => toggleTenantSuspended(prev, tenant.id));
     notify(
       restoring
-        ? `Restored ${tenant.ownerName} to Published`
-        : `Suspended ${tenant.ownerName}`,
+        ? `Demo: restored ${tenant.ownerName} to Published`
+        : `Demo: suspended ${tenant.ownerName}`,
     );
   };
 
   const handleVerifyDomain = (domainId: string, hostname: string) => {
     setState((prev) => verifyDomainRecord(prev, domainId));
-    notify(`Verified DNS & provisioned SSL for ${hostname}`);
+    notify(`Demo: marked DNS & SSL verified for ${hostname}`);
   };
 
   const handlePurgeEdge = () => {
     setState((prev) => purgeEdgeCache(prev));
-    notify("Edge KV tenant cache purged across all regions");
+    notify("Demo: edge cache state updated");
   };
 
   const handleResetSeed = () => {
@@ -154,15 +172,15 @@ export function AdminConsoleApp() {
     setPlanFilter("all");
     setThemeFilter("all");
     setStatusFilter("all");
-    notify("Owner console seed data restored");
+    notify("Demo seed data restored");
   };
 
   return (
     <div class="min-h-screen bg-[#0A0B0E] text-[#F3F2EE]">
-      {/* TOP BAR — 52px Linear/Vercel Obsidian Chrome */}
+      {/* TOP BAR — 52px admin chrome */}
       <header class="sticky top-0 z-40 h-[52px] border-b border-white/[0.08] bg-[#0A0B0E]/95 backdrop-blur-md">
         <div class="mx-auto flex h-full max-w-[1400px] items-center justify-between gap-4 px-4 sm:px-6">
-          {/* Left: Brand Mark + 3-Surface Switcher + Demo Badge */}
+          {/* Left: Brand Mark + Workspace Switcher + Demo Badge */}
           <div class="flex min-w-0 items-center gap-3">
             <a
               href="/"
@@ -187,12 +205,6 @@ export function AdminConsoleApp() {
                 Landing
               </a>
               <a
-                href="/studio"
-                class="marketing-press whitespace-nowrap rounded-[4px] px-2.5 py-1 text-white/55 hover:text-[#F3F2EE]"
-              >
-                Studio
-              </a>
-              <a
                 href="/admin"
                 aria-current="page"
                 class="marketing-press whitespace-nowrap rounded-[4px] bg-white/[0.1] px-2.5 py-1 font-medium text-[#F3F2EE]"
@@ -202,7 +214,7 @@ export function AdminConsoleApp() {
             </nav>
 
             <span class="hidden shrink-0 rounded-[3px] border border-[#B88B4A]/35 bg-[#B88B4A]/10 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#B88B4A] lg:inline-block">
-              Demo Mode · Local Store
+              Demo data · stored locally
             </span>
           </div>
 
@@ -270,21 +282,18 @@ export function AdminConsoleApp() {
 
           <div class="rounded-[6px] border border-white/[0.08] bg-[#13151A] p-4">
             <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em] text-white/50">
-              <span>Pro Subscribers · MRR</span>
-              <span class="text-[#B88B4A]">$9/seat</span>
+              <span>Pro Subscribers</span>
+              <span class="text-[#B88B4A]">Demo</span>
             </div>
             <div class="mt-2.5 flex items-baseline gap-2.5 studio-tabular">
               <span
-                data-testid="kpi-mrr"
+                data-testid="kpi-pro-count"
                 class="font-mono text-[28px] font-medium leading-none text-[#F3F2EE]"
               >
-                ${kpis.mrrUsd}
+                {kpis.proSubscribers}
               </span>
-              <span
-                data-testid="kpi-pro-count"
-                class="font-mono text-[12px] text-[#B88B4A]"
-              >
-                {kpis.proSubscribers} Pro active
+              <span class="font-mono text-[12px] text-[#B88B4A]">
+                / {kpis.totalPortfolios} portfolios
               </span>
             </div>
             <div class="mt-2 text-[11.5px] text-white/45">
@@ -342,7 +351,7 @@ export function AdminConsoleApp() {
             [
               { id: "tenants", label: "Tenants & Portfolios", count: state.tenants.length },
               { id: "domains", label: "Custom Domains & DNS Queue", count: state.domains.length },
-              { id: "themes", label: "Theme & Platform Controls", count: STUDIO_THEME_LIST.length },
+              { id: "themes", label: "Theme & Platform Controls", count: THEME_LIST.length },
             ] as const
           ).map((tab) => {
             const active = activeTab === tab.id;
@@ -395,7 +404,7 @@ export function AdminConsoleApp() {
                   id="admin-plan-filter"
                   value={planFilter}
                   onChange={(e) =>
-                    setPlanFilter((e.currentTarget as HTMLSelectElement).value as "all" | StudioPlan)
+                    setPlanFilter((e.currentTarget as HTMLSelectElement).value as "all" | Plan)
                   }
                   class="rounded-[4px] border border-white/[0.09] bg-[#0A0B0E] px-2.5 py-1.5 text-[12px] text-[#F3F2EE] focus:border-[#B88B4A]/65 focus:outline-none"
                 >
@@ -410,13 +419,13 @@ export function AdminConsoleApp() {
                   value={themeFilter}
                   onChange={(e) =>
                     setThemeFilter(
-                      (e.currentTarget as HTMLSelectElement).value as "all" | StudioThemeId,
+                      (e.currentTarget as HTMLSelectElement).value as "all" | ThemeId,
                     )
                   }
                   class="rounded-[4px] border border-white/[0.09] bg-[#0A0B0E] px-2.5 py-1.5 text-[12px] text-[#F3F2EE] focus:border-[#B88B4A]/65 focus:outline-none"
                 >
-                  <option value="all">Theme: All (6)</option>
-                  {STUDIO_THEME_LIST.map((t) => (
+                  <option value="all">Theme: All (4)</option>
+                  {THEME_LIST.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}
                     </option>
@@ -487,17 +496,7 @@ export function AdminConsoleApp() {
                   <tbody class="divide-y divide-white/[0.06] text-[12.5px]">
                     {filteredTenants.map((tenant) => {
                       const st = statusTone(tenant.status);
-                      const themeMeta = STUDIO_THEME_CATALOG[tenant.themeId];
-                      const monogramSvg = renderMonogramSvgString(
-                        {
-                          initials: tenant.monogramInitials,
-                          frame: "square",
-                          weight: "regular",
-                          finish: tenant.plan === "pro" ? "brass" : "obsidian",
-                        },
-                        themeMeta.defaultAccent,
-                        28,
-                      );
+                      const themeMeta = THEME_REGISTRY[tenant.themeId];
 
                       return (
                         <tr
@@ -507,11 +506,13 @@ export function AdminConsoleApp() {
                         >
                           <td class="py-3 pl-4 pr-2.5">
                             <div class="flex items-center gap-2.5">
-                              <div
-                                class="h-7 w-7 shrink-0"
+                              <span
+                                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-white/10 font-mono text-[10px] font-semibold text-[#F3F2EE]"
+                                style={{ backgroundColor: themeMeta.defaultAccent }}
                                 aria-hidden="true"
-                                dangerouslySetInnerHTML={{ __html: monogramSvg }}
-                              />
+                              >
+                                {tenant.monogramInitials}
+                              </span>
                               <div class="min-w-0 max-w-[180px]">
                                 <div class="truncate font-medium text-[#F3F2EE]">
                                   {tenant.ownerName}
@@ -582,14 +583,8 @@ export function AdminConsoleApp() {
                                 onClick={() => setLivePreviewTenant(tenant)}
                                 class="marketing-press whitespace-nowrap rounded-[3px] border border-white/[0.1] bg-[#0A0B0E] px-2 py-1 text-[11px] text-white/80 hover:border-white/30 hover:text-white"
                               >
-                                Open Live Site
+                                Preview sample
                               </button>
-                              <a
-                                href={`/studio?tenant=${encodeURIComponent(tenant.id)}`}
-                                class="marketing-press whitespace-nowrap rounded-[3px] border border-white/[0.1] bg-[#0A0B0E] px-2 py-1 text-[11px] text-white/80 hover:border-[#B88B4A]/55 hover:text-[#B88B4A]"
-                              >
-                                Impersonate
-                              </a>
                               <button
                                 type="button"
                                 onClick={() => handleTogglePlan(tenant)}
@@ -732,7 +727,7 @@ export function AdminConsoleApp() {
                   Theme Adoption & Edition Controls
                 </h2>
                 <p class="mt-0.5 text-[12px] text-white/50">
-                  Live distribution across all 6 themes. Adjust Free/Pro tier gating or landing page featured status.
+                  Demo distribution across the four real themes. Adjust Free/Pro tier gating or landing page featured status.
                 </p>
               </div>
 
@@ -852,7 +847,7 @@ export function AdminConsoleApp() {
                   Demo Repository Boundary
                 </div>
                 <h3 class="mt-1.5 text-[15px] font-semibold text-[#F3F2EE]">
-                  Reset Local Demo Seed
+                  Restore Local Demo Data
                 </h3>
                 <p class="mt-1.5 text-[12.5px] leading-[1.6] text-white/55">
                   Restore all 10 seeded professionals, 6 custom domain verification states, and default theme controls in local storage.
@@ -862,7 +857,7 @@ export function AdminConsoleApp() {
                   onClick={handleResetSeed}
                   class="marketing-press mt-4 w-full rounded-[4px] border border-white/[0.12] bg-[#0A0B0E] px-4 py-2 text-[11.5px] font-medium uppercase tracking-[0.11em] text-white/80 hover:border-white/30 hover:text-white"
                 >
-                  Reset Demo Seed
+                  Restore Demo Data
                 </button>
               </div>
             </div>
@@ -871,11 +866,11 @@ export function AdminConsoleApp() {
       </main>
 
       {/* FULLSCREEN LIVE TENANT SITE OVERLAY ("Open Live Site") */}
-      {livePreviewTenant && previewDoc && PreviewThemeComponent && (
+      {livePreviewTenant && previewProfile && PreviewThemeComponent && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Live site preview for ${livePreviewTenant.ownerName}`}
+          aria-label={`Sample site preview for ${livePreviewTenant.ownerName}`}
           class="studio-sheet-in fixed inset-0 z-50 flex flex-col bg-[#090A0D]"
         >
           <div class="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-white/[0.09] bg-[#0A0B0E] px-5">
@@ -888,18 +883,14 @@ export function AdminConsoleApp() {
                 ← Return to Owner Console (/admin)
               </button>
               <span class="hidden truncate font-mono text-[11px] text-white/55 sm:inline">
-                {livePreviewTenant.customDomain ?? `${livePreviewTenant.slug}.monogram.cv`} ·{" "}
-                {STUDIO_THEME_CATALOG[livePreviewTenant.themeId].name}
+                Sample site · {THEME_REGISTRY[livePreviewTenant.themeId].name} theme
               </span>
             </div>
 
             <div class="flex shrink-0 items-center gap-2">
-              <a
-                href={`/studio?tenant=${encodeURIComponent(livePreviewTenant.id)}`}
-                class="marketing-press whitespace-nowrap rounded-[4px] bg-[#B88B4A] px-3 py-1 text-[11px] font-semibold text-[#0A0B0E] hover:bg-[#CCA160]"
-              >
-                Impersonate in Studio →
-              </a>
+              <span class="rounded-[4px] border border-[#B88B4A]/35 bg-[#B88B4A]/10 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#B88B4A]">
+                Demo sample
+              </span>
               <button
                 type="button"
                 onClick={() => setLivePreviewTenant(null)}
@@ -910,8 +901,11 @@ export function AdminConsoleApp() {
             </div>
           </div>
 
-          <div class="studio-scroll flex-1 overflow-y-auto">
-            <PreviewThemeComponent doc={previewDoc} viewportMode="desktop" />
+          <div class="studio-scroll flex-1 overflow-y-auto bg-white">
+            <PreviewThemeComponent
+              profile={previewProfile}
+              showBadge={livePreviewTenant.plan !== "pro"}
+            />
           </div>
         </div>
       )}

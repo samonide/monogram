@@ -2,20 +2,17 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import "../styles/marketing.css";
 import { HeroHandleClaim, HeroProductPreview } from "../components/marketing/HeroHandleClaim";
-import LuxuryShowcase from "../components/marketing/LuxuryShowcase";
+import ThemeShowcase from "../components/marketing/ThemeShowcase";
 import WhySwitchInteractive from "../components/marketing/WhySwitchInteractive";
 import { PricingSection, FaqSection } from "../components/marketing/PricingAndFaq";
-import {
-  CUSTOMER_TESTIMONIALS,
-  WORKFLOW_STEPS,
-} from "../components/marketing/marketing-data";
-import { STUDIO_THEME_LIST } from "../schema/portfolio";
+import { WORKFLOW_STEPS } from "../components/marketing/marketing-data";
+import { ALL_THEME_IDS } from "../lib/schema/portfolio";
 
 export const prerender = false;
 ---
 <BaseLayout
-  title="monogram.cv — Build a portfolio that wins trust in five minutes."
-  description="Turn your credentials, projects, and case studies into a fast personal portfolio site—with 6 publication-grade themes, custom domain SSL, and an instant QR calling card."
+  title="monogram.cv — Build a portfolio that wins trust."
+  description="Turn your credentials, projects, and case studies into a personal portfolio site with four editorial themes, a custom domain on Pro, and QR code download as SVG and PNG."
   bodyClass="mk-page bg-white font-sans text-slate-900 antialiased overflow-x-clip"
 >
   <link
@@ -125,14 +122,14 @@ export const prerender = false;
               class="mk-display mk-enter mt-5 text-[42px] font-extrabold leading-[1.03] tracking-[-0.038em] text-slate-900 [text-wrap:balance] sm:text-[54px] lg:text-[60px]"
               style="--mk-delay: 80ms;"
             >
-              Build a portfolio that wins <span class="mk-mark">trust</span> in five minutes.
+              Build a portfolio that wins <span class="mk-mark">trust</span>.
             </h1>
 
             <p
               class="mk-enter mt-5 max-w-[46ch] text-[16.5px] leading-[1.65] text-slate-600 sm:text-[17px]"
               style="--mk-delay: 160ms;"
             >
-              Turn your credentials, publications, and case studies into a fast personal site — with {STUDIO_THEME_LIST.length} publication-grade themes, custom domain SSL, and a print-ready QR calling card.
+              Turn your credentials, publications, and case studies into a personal site — with {ALL_THEME_IDS.length} editorial themes (Precision Index and Field Notes on Free), a custom domain on Pro, and a QR code you can download as SVG or PNG.
             </p>
 
             <div class="mk-enter mt-8 w-full" style="--mk-delay: 240ms;">
@@ -151,7 +148,7 @@ export const prerender = false;
               aria-hidden="true"
             >
               <span class="h-2 w-2 rounded-full bg-emerald-500" />
-              <span>Auto TLS 1.3 · &lt; 45ms edge</span>
+              <span>4 themes · 2 free · 2 Pro</span>
             </div>
 
             <div
@@ -162,69 +159,69 @@ export const prerender = false;
               <span class="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-50 font-mono text-[11px] font-bold text-blue-700">
                 QR
               </span>
-              <span>Print calling card included</span>
+              <span>QR download · SVG &amp; PNG</span>
             </div>
           </div>
         </div>
 
-        {/* Full-Width Quantitative Proof Strip */}
+        {/* Full-Width Product Facts Strip */}
         <div
           data-reveal="fade"
           class="mk-card mt-14 grid grid-cols-2 divide-y divide-slate-100 overflow-hidden sm:grid-cols-4 sm:divide-x sm:divide-y-0"
         >
           <div class="p-5 sm:p-6">
             <div class="mk-display text-[26px] font-extrabold tracking-[-0.03em] text-slate-900 studio-tabular">
-              ~4 min
+              4 themes
             </div>
             <div class="mt-1 text-[13px] font-medium text-slate-500">
-              Average setup to live URL
+              Precision Index · Field Notes · Gallery Room · Editorial Profile
             </div>
           </div>
           <div class="p-5 sm:p-6">
             <div class="mk-display text-[26px] font-extrabold tracking-[-0.03em] text-slate-900 studio-tabular">
-              6 themes
+              4 / 8
             </div>
             <div class="mt-1 text-[13px] font-medium text-slate-500">
-              Instant lossless theme switch
+              Work items on Free / Pro
             </div>
           </div>
           <div class="p-5 sm:p-6">
             <div class="mk-display text-[26px] font-extrabold tracking-[-0.03em] text-slate-900 studio-tabular">
-              &lt; 45ms
+              SVG &amp; PNG
             </div>
             <div class="mt-1 text-[13px] font-medium text-slate-500">
-              Global edge delivery TTFB
+              QR code download
             </div>
           </div>
           <div class="p-5 sm:p-6">
             <div class="mk-display text-[26px] font-extrabold tracking-[-0.03em] text-slate-900 studio-tabular">
-              0 trackers
+              Free plan
             </div>
             <div class="mt-1 text-[13px] font-medium text-slate-500">
-              No ads, bloat, or AI slop
+              No credit card required
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    {/* 3. Interactive Live 6-Theme Product Stage */}
+    {/* 3. Interactive Live 4-Theme Product Stage */}
     <section id="themes" class="scroll-mt-20 border-b border-slate-200/80 bg-white">
       <div class="mx-auto max-w-[1200px] px-4 py-18 sm:px-6 lg:py-24">
         <div data-reveal class="mb-9 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
             <p class="mk-eyebrow">Interactive theme showcase</p>
             <h2 class="mk-display mt-3 max-w-[22ch] text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] text-slate-900 [text-wrap:balance] sm:text-[44px]">
-              Switch six distinct designs without re-entering a single word.
+              Switch four distinct designs without re-entering a single word.
             </h2>
           </div>
           <p class="max-w-[44ch] text-[15.5px] leading-[1.6] text-slate-600">
-            Test every theme across four realistic professional profiles in desktop or mobile view, then launch Studio pre-loaded with your exact pick.
+            Test every theme across sample professional profiles in desktop or mobile view. Every sample shown here is labelled, and every theme is a real theme you can choose in the wizard.
           </p>
         </div>
 
         <div data-reveal="scale">
-          <LuxuryShowcase client:load />
+          <ThemeShowcase client:load />
         </div>
       </div>
     </section>
@@ -240,7 +237,7 @@ export const prerender = false;
             </h2>
           </div>
           <p class="max-w-[44ch] text-[15.5px] leading-[1.6] text-slate-600">
-            Every feature is engineered to make your work easy to verify — from structured discipline fields to print-ready SVG & PNG calling cards and custom domains.
+            Every feature is engineered to make your work easy to verify — from structured discipline fields to QR code downloads in SVG & PNG and custom domains on Pro.
           </p>
         </div>
 
@@ -250,7 +247,7 @@ export const prerender = false;
       </div>
     </section>
 
-    {/* 5. Scroll-Driven How It Works Timeline + Attributable Proof */}
+    {/* 5. Scroll-Driven How It Works Timeline */}
     <section id="how-it-works" class="scroll-mt-20 border-b border-slate-200/80 bg-white">
       <div class="mx-auto max-w-[1200px] px-4 py-18 sm:px-6 lg:py-24">
         <div data-reveal class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -262,7 +259,7 @@ export const prerender = false;
           </div>
           <span class="inline-flex w-fit shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-slate-100 px-3.5 py-1.5 font-mono text-[12.5px] font-semibold text-slate-700 studio-tabular">
             <span class="h-1.5 w-1.5 rounded-full bg-blue-600" aria-hidden="true" />
-            Total time: ~4 minutes
+            Four themes · Free to start
           </span>
         </div>
 
@@ -282,14 +279,9 @@ export const prerender = false;
                 <div class="mk-step-node shrink-0">{step.index}</div>
 
                 <div class="mk-card mk-card--lift flex-1 p-6 lg:mt-6">
-                  <div class="flex items-center justify-between gap-3">
-                    <span class="font-mono text-[12px] font-semibold uppercase tracking-[0.06em] text-blue-700">
-                      Step {step.index}
-                    </span>
-                    <span class="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[11.5px] font-semibold text-slate-500 studio-tabular">
-                      {step.duration}
-                    </span>
-                  </div>
+                  <span class="font-mono text-[12px] font-semibold uppercase tracking-[0.06em] text-blue-700">
+                    Step {step.index}
+                  </span>
                   <h3 class="mk-display mt-3.5 text-[21px] font-bold tracking-[-0.02em] text-slate-900">
                     {step.title}
                   </h3>
@@ -302,51 +294,6 @@ export const prerender = false;
           </ol>
         </div>
 
-        {/* Attributable Customer Proof */}
-        <div class="mt-14 grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {CUSTOMER_TESTIMONIALS.map((item, index) => (
-            <figure
-              data-reveal
-              style={`--reveal-delay: ${index * 90}ms;`}
-              class="mk-card mk-card--lift flex flex-col justify-between p-7"
-            >
-              <div>
-                <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-[12px] font-semibold text-blue-700">
-                  {item.outcome}
-                </span>
-                <blockquote class="mt-4 text-[15px] leading-[1.65] text-slate-700">
-                  “{item.quote}”
-                </blockquote>
-              </div>
-
-              <figcaption class="mt-6 flex items-center gap-3 border-t border-slate-100 pt-4">
-                {item.avatarUrl ? (
-                  <img
-                    src={item.avatarUrl}
-                    alt={item.author}
-                    width={40}
-                    height={40}
-                    loading="lazy"
-                    referrerpolicy="no-referrer"
-                    class="h-10 w-10 shrink-0 rounded-full object-cover shadow-[0_0_0_1px_rgb(15_23_42/0.08)]"
-                  />
-                ) : (
-                  <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 font-mono text-[12px] font-semibold text-white">
-                    {item.initials}
-                  </span>
-                )}
-                <div class="min-w-0">
-                  <div class="text-[14px] font-bold leading-snug text-slate-900">
-                    {item.author}
-                  </div>
-                  <div class="text-[12.5px] leading-snug text-slate-500">
-                    {item.role} · {item.organization}
-                  </div>
-                </div>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
       </div>
     </section>
 
@@ -375,21 +322,21 @@ export const prerender = false;
           <div class="relative grid items-center gap-10 lg:grid-cols-12">
             <div class="lg:col-span-6">
               <p class="text-[13px] font-semibold uppercase tracking-[0.08em] text-blue-300">
-                Ready in five minutes
+                Ready when you are
               </p>
               <h2 class="mk-display mt-3 text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] text-white [text-wrap:balance] sm:text-[44px]">
                 Claim your address and publish your portfolio today.
               </h2>
               <p class="mt-4 max-w-[46ch] text-[15.5px] leading-[1.6] text-slate-300">
-                Reserve your permanent monogram.cv handle for free, preview all six editorial themes, and upgrade only when you connect a custom domain.
+                Reserve your permanent monogram.cv handle for free, preview all four editorial themes, and upgrade only when you connect a custom domain.
               </p>
               <div class="mt-7 flex flex-wrap items-center gap-3">
                 <a href="/sign-up" class="mk-btn mk-btn--light mk-btn--lg">
                   Create Free Account
                   <span class="mk-btn__arrow" aria-hidden="true">→</span>
                 </a>
-                <a href="/studio" class="mk-btn mk-btn--outline-light mk-btn--lg">
-                  Try Studio Demo
+                <a href="/wizard" class="mk-btn mk-btn--outline-light mk-btn--lg">
+                  Build a preview
                 </a>
               </div>
             </div>
@@ -433,9 +380,7 @@ export const prerender = false;
           <a href="#pricing" class="transition-colors hover:text-slate-900">Pricing</a>
           <a href="/sign-up" class="transition-colors hover:text-slate-900">Sign Up</a>
           <a href="/sign-in" class="transition-colors hover:text-slate-900">Log in</a>
-          <a href="/studio" class="transition-colors hover:text-slate-900">Studio</a>
-          <a href="/wizard" class="transition-colors hover:text-slate-900">Wizard</a>
-          <a href="/admin" class="transition-colors hover:text-slate-900">Owner</a>
+          <a href="/wizard" class="transition-colors hover:text-slate-900">Build a preview</a>
         </nav>
       </div>
 

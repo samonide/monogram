@@ -13,7 +13,7 @@ describe("ROLE_PRESETS — all 6 V1 presets (DESIGN.md §5)", () => {
     { theme: string; order: string[]; work: string; workPh: string; services: string; servicesPh: string; credentials: string }
   > = {
     doctor: {
-      theme: "compact-showcase",
+      theme: "field-notes",
       order: ["about", "highlights", "services", "credentials", "work", "contact"],
       work: "Clinical Focus & Case Notes",
       workPh: "Minimally Invasive Knee Protocol",
@@ -22,7 +22,7 @@ describe("ROLE_PRESETS — all 6 V1 presets (DESIGN.md §5)", () => {
       credentials: "Medical Board & Affiliations",
     },
     researcher: {
-      theme: "editorial-serif",
+      theme: "editorial-profile",
       order: ["about", "highlights", "work", "credentials", "services", "contact"],
       work: "Selected Publications & Grants",
       workPh: "Soil Microbiome Resilience (Nature, 2025)",
@@ -31,7 +31,7 @@ describe("ROLE_PRESETS — all 6 V1 presets (DESIGN.md §5)", () => {
       credentials: "Academic Appointments & Degrees",
     },
     consultant: {
-      theme: "clean-swiss",
+      theme: "precision-index",
       order: ["about", "highlights", "services", "work", "credentials", "contact"],
       work: "Featured Case Studies",
       workPh: "Supply Chain Turnaround for Retail Group",
@@ -40,7 +40,7 @@ describe("ROLE_PRESETS — all 6 V1 presets (DESIGN.md §5)", () => {
       credentials: "Certifications & Past Roles",
     },
     freelancer: {
-      theme: "clean-swiss",
+      theme: "precision-index",
       order: ["about", "work", "services", "highlights", "credentials", "contact"],
       work: "Selected Projects",
       workPh: "Fintech Onboarding Redesign",
@@ -49,7 +49,7 @@ describe("ROLE_PRESETS — all 6 V1 presets (DESIGN.md §5)", () => {
       credentials: "Tools & Recognition",
     },
     educator: {
-      theme: "warm-minimal",
+      theme: "field-notes",
       order: ["about", "highlights", "services", "work", "credentials", "contact"],
       work: "Courses, Talks & Books",
       workPh: "Applied Biostatistics Workshop",
@@ -58,7 +58,7 @@ describe("ROLE_PRESETS — all 6 V1 presets (DESIGN.md §5)", () => {
       credentials: "Academic Background",
     },
     general: {
-      theme: "clean-swiss",
+      theme: "precision-index",
       order: ["about", "work", "services", "highlights", "credentials", "contact"],
       work: "Featured Work",
       workPh: "Annual Sustainability Report",
