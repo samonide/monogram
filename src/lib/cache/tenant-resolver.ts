@@ -5,6 +5,7 @@ import {
   DEFAULT_THEME_ID,
   FREE_THEME_IDS,
   PortfolioSchemaV1,
+  enforcePlanEntitlements,
   type Plan,
   type PortfolioSchemaV1 as PortfolioProfile,
   type ThemeId,
@@ -145,11 +146,12 @@ export async function resolveTenantByHost(
       // payload; recompute badge/theme from it — never trust a cached
       // `showBadge: false` on a Free payload.
       const plan: Plan = cached.plan ?? "free";
-      const showBadge = deriveShowBadge(parsed.data, plan);
-      const effectiveThemeId = deriveEffectiveThemeId(parsed.data, plan);
+      const normalizedProfile = enforcePlanEntitlements(parsed.data, plan).profile;
+      const showBadge = deriveShowBadge(normalizedProfile, plan);
+      const effectiveThemeId = deriveEffectiveThemeId(normalizedProfile, plan);
       const payload: PublishedSitePayload = {
         ...cached,
-        profile: parsed.data,
+        profile: normalizedProfile,
         plan,
         showBadge,
       };
@@ -159,7 +161,7 @@ export async function resolveTenantByHost(
         hostname,
         slug: cached.slug ?? slug ?? "",
         portfolioId: cached.portfolioId,
-        profile: parsed.data,
+        profile: normalizedProfile,
         payload,
         plan,
         showBadge,
@@ -187,9 +189,10 @@ export async function resolveTenantByHost(
     const parsed = PortfolioSchemaV1.safeParse(migrateProfileTheme(portfolio.publishedJson));
     if (parsed.success) {
       const plan = await fetchPlan(input.userRepo, portfolio.userId);
+      const normalizedProfile = enforcePlanEntitlements(parsed.data, plan).profile;
       const normalizedPortfolio: PortfolioRecord = {
         ...portfolio,
-        publishedJson: parsed.data,
+        publishedJson: normalizedProfile,
       };
       const payload = buildPublishedPayload(normalizedPortfolio, hostname, plan);
       await scheduleWrite(
@@ -202,11 +205,11 @@ export async function resolveTenantByHost(
         hostname,
         slug: portfolio.slug,
         portfolioId: portfolio.id,
-        profile: parsed.data,
+        profile: normalizedProfile,
         payload,
         plan,
-        showBadge: deriveShowBadge(parsed.data, plan),
-        effectiveThemeId: deriveEffectiveThemeId(parsed.data, plan),
+        showBadge: deriveShowBadge(normalizedProfile, plan),
+        effectiveThemeId: deriveEffectiveThemeId(normalizedProfile, plan),
       };
     }
   }

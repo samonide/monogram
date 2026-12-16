@@ -100,6 +100,18 @@ export function isProtectedAppRoute(pathname: string): boolean {
   );
 }
 
+/**
+ * Owner inbox routes under /api/inquiries. The POST collection endpoint is
+ * public (tenant forms post cross-origin), while GET/PATCH/DELETE need Clerk
+ * session context populated into locals.auth. They are therefore not in
+ * PROTECTED_PREFIXES (which would 401 the public POST); middleware runs Clerk
+ * for non-POST requests on this prefix and the route handlers enforce 401.
+ */
+export function isOwnerInquiryRoute(pathname: string): boolean {
+  const path = normalizePathname(pathname);
+  return path === "/api/inquiries" || path.startsWith("/api/inquiries/");
+}
+
 export type ProtectedAccessDecision =
   | { kind: "allow" }
   | { kind: "redirect"; location: string }
@@ -322,6 +334,22 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
             "app",
             { allowFraming },
           );
+        }
+      }
+      if (isOwnerInquiryRoute(pathname) && context.request.method !== "POST") {
+        if (!isClerkConfigured(runtime)) {
+          return withSecurityHeaders(await next(), "app", { allowFraming });
+        }
+        try {
+          return withSecurityHeaders(
+            await runClerkMiddleware(middlewareContext, middlewareNext, ({ next: innerNext }) =>
+              innerNext(),
+            ),
+            "app",
+            { allowFraming },
+          );
+        } catch {
+          return withSecurityHeaders(await next(), "app", { allowFraming });
         }
       }
       return withSecurityHeaders(await next(), "app", { allowFraming });

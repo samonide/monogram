@@ -19,7 +19,10 @@ const profile: PortfolioSchemaV1 | null =
   tenant?.status === "found" ? tenant.profile : null;
 
 const inquiryQuery = Astro.url.searchParams.has("inquiry");
-if (profile && !inquiryQuery) {
+const inquiryEnabled = profile?.inquiry?.enabled === true;
+// Inquiry-enabled pages render a fill timestamp for spam control; keep them
+// uncached so the timestamp is fresh for no-JS submissions.
+if (profile && !inquiryQuery && !inquiryEnabled) {
   Astro.response.headers.set(
     "Cache-Control",
     "public, max-age=60, stale-while-revalidate=300",
@@ -27,7 +30,10 @@ if (profile && !inquiryQuery) {
   Astro.response.headers.set("X-Robots-Tag", "index, follow");
 } else if (profile) {
   Astro.response.headers.set("Cache-Control", "no-store");
-  Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  Astro.response.headers.set(
+    "X-Robots-Tag",
+    inquiryQuery ? "noindex, nofollow" : "index, follow",
+  );
 } else {
   Astro.response.status = 404;
   Astro.response.headers.set("Cache-Control", "no-store");

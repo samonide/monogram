@@ -299,6 +299,13 @@ export async function submitInquiry(
   }
   const input = parsed.data;
 
+  if (input.phone && profile.inquiry?.allowPhone !== true) {
+    return failValidation("phone", "Phone number is not enabled for this form.");
+  }
+  if (input.organisation && profile.inquiry?.allowOrganisation !== true) {
+    return failValidation("organisation", "Organisation is not enabled for this form.");
+  }
+
   const topics = allowedTopics(profile);
   if (input.topic && !topics.includes(input.topic)) {
     return failValidation("topic", "Choose one of the listed topics.");

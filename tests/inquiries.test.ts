@@ -167,6 +167,22 @@ describe("inquiry submission", () => {
     expect(stored).toHaveLength(0);
   });
 
+  it("rejects phone and organisation when the owner disabled those fields", async () => {
+    const noPhone = makePortfolio({ inquiry: { allowPhone: false, allowOrganisation: true } });
+    const phoneOutcome = await submitInquiry(
+      makeDeps(noPhone).deps,
+      formRequest({ ...validFields, phone: "+447700900000" }),
+    );
+    expect(phoneOutcome.redirect).toContain("inquiry=error&field=phone");
+
+    const noOrg = makePortfolio({ inquiry: { allowPhone: true, allowOrganisation: false } });
+    const orgOutcome = await submitInquiry(
+      makeDeps(noOrg).deps,
+      formRequest({ ...validFields, organisation: "Example Co" }),
+    );
+    expect(orgOutcome.redirect).toContain("inquiry=error&field=organisation");
+  });
+
   it("rate limits submissions with an honest retry redirect", async () => {
     const { deps, stored } = makeDeps(makePortfolio(), { limiter: new MemoryInquiryRateLimiter(1, 600) });
     const first = await submitInquiry(deps, formRequest(validFields));

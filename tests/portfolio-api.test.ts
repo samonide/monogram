@@ -460,6 +460,61 @@ describe("getPortfolioForUser", () => {
     expect(outcome.body.domain).toBeNull();
   });
 
+  it("clamps a migrated Pro theme and excess work items for Free users on load", async () => {
+    const { deps, portfolioRepo } = makeDeps();
+    const auth = { userId: "user_jane", email: "jane@example.com" };
+    await createPortfolioForUser(deps, auth, { slug: "jane-doe", draftJson: makeValidProfile() });
+    const row = [...portfolioRepo.rows.values()][0];
+    const legacyProfile = {
+      ...row.draftJson,
+      theme: { ...row.draftJson.theme, id: "editorial-serif" },
+      work: { ...row.draftJson.work, items: makeWorkItems(6) },
+    };
+    portfolioRepo.rows.set(row.id, { ...row, themeId: "editorial-serif" as never, draftJson: legacyProfile as never });
+
+    const outcome = await getPortfolioForUser(deps, auth);
+    expect(outcome.status).toBe(200);
+    expect(outcome.body.portfolio?.draftJson.theme.id).toBe("precision-index");
+    expect(outcome.body.portfolio?.draftJson.work.items).toHaveLength(4);
+    expect(outcome.body.portfolio?.themeId).toBe("precision-index");
+  });
+
+  it("rejects gallery URLs outside the assets allowlist", async () => {
+    const { deps, userRepo } = makeDeps();
+    deps.assetsBaseUrl = "https://assets.monogram.cv";
+    const auth = { userId: "user_jane", email: "jane@example.com" };
+    const base = makeValidProfile();
+    const external = makeValidProfile({
+      work: {
+        enabled: true,
+        items: [
+          {
+            ...base.work.items[0],
+            gallery: [{ url: "https://evil.example/tracker.png" }],
+          },
+        ],
+      },
+    });
+    const rejected = await createPortfolioForUser(deps, auth, { slug: "jane-doe", draftJson: external });
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.code).toBe("INVALID_ASSET_URL");
+
+    const owned = makeValidProfile({
+      work: {
+        enabled: true,
+        items: [
+          {
+            ...base.work.items[0],
+            gallery: [{ url: "https://assets.monogram.cv/users/user_jane/projects/g1.webp" }],
+          },
+        ],
+      },
+    });
+    const accepted = await createPortfolioForUser(deps, auth, { slug: "jane-doe", draftJson: owned });
+    expect(accepted.status).toBe(201);
+    expect(await userRepo.getUserById("user_jane")).not.toBeNull();
+  });
+
   it("migrates legacy theme ids when returning a stored portfolio", async () => {
     const { deps, portfolioRepo } = makeDeps();
     const auth = { userId: "user_jane", email: "jane@example.com" };

@@ -13,6 +13,7 @@ import {
   enforcePlanEntitlements,
   isAllowedAssetUrl,
   safeParsePortfolio,
+  type Plan,
   validateSlug,
   type PortfolioSchemaV1 as PortfolioProfile,
 } from "../schema/portfolio";
@@ -124,6 +125,9 @@ function assetUrlOutcome(
   }
   for (const item of profile.work.items) {
     if (item.thumbnailUrl) candidates.push({ label: "Project thumbnail", url: item.thumbnailUrl });
+    for (const image of item.gallery ?? []) {
+      candidates.push({ label: "Project gallery image", url: image.url });
+    }
   }
 
   for (const candidate of candidates) {
@@ -138,18 +142,26 @@ function assetUrlOutcome(
   return null;
 }
 
-/** Apply legacy theme migration to a stored portfolio record before returning it. */
-function migratePortfolioRecord(record: PortfolioRecord): PortfolioRecord {
+/**
+ * Apply legacy theme migration and plan clamping to a stored portfolio
+ * record before returning it. Free users never see a migrated Pro theme or
+ * over-limit rows in the editor/preview.
+ */
+function migratePortfolioRecord(record: PortfolioRecord, plan: Plan): PortfolioRecord {
   const draftParsed = safeParsePortfolio(record.draftJson);
-  const draftJson = draftParsed.success ? draftParsed.data : record.draftJson;
+  const draftJson = draftParsed.success
+    ? enforcePlanEntitlements(draftParsed.data, plan).profile
+    : record.draftJson;
   let publishedJson = record.publishedJson;
   if (record.publishedJson) {
     const publishedParsed = safeParsePortfolio(record.publishedJson);
-    if (publishedParsed.success) publishedJson = publishedParsed.data;
+    if (publishedParsed.success) {
+      publishedJson = enforcePlanEntitlements(publishedParsed.data, plan).profile;
+    }
   }
   return {
     ...record,
-    themeId: draftParsed.success ? draftParsed.data.theme.id : record.themeId,
+    themeId: draftParsed.success ? draftJson.theme.id : record.themeId,
     draftJson,
     publishedJson,
   };
@@ -208,7 +220,7 @@ export async function getPortfolioForUser(
 ): Promise<ServiceOutcome<{ user: PortfolioUserSummary; portfolio: PortfolioRecord | null; domain: DomainRecord | null }>> {
   const user = await ensureAuthenticatedUser(deps.userRepo, auth);
   const portfolio = await deps.portfolioRepo.getByUserId(auth.userId);
-  const migratedPortfolio = portfolio ? migratePortfolioRecord(portfolio) : null;
+  const migratedPortfolio = portfolio ? migratePortfolioRecord(portfolio, user.plan) : null;
   const domain = portfolio ? await deps.domainRepo.getByPortfolioId(portfolio.id) : null;
   return { status: 200, body: { user: toPortfolioUserSummary(user), portfolio: migratedPortfolio, domain } };
 }
