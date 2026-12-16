@@ -42,23 +42,47 @@ describe("classifyHost — app hosts", () => {
     expect(normalizeHost("Monogram-CV.Pages.Dev:443")).toBe("monogram-cv.pages.dev");
     expect(normalizeHost(" example.com. ")).toBe("example.com");
     expect(classifyHost("WWW.MONOGRAM-CV.PAGES.DEV", APP).canonicalRedirect).toBe("https://monogram-cv.pages.dev");
-    expect(classifyHost("jane.monogram-cv.pages.dev:443", APP).kind).toBe("subdomain");
+    expect(classifyHost("jane.monogram-cv.pages.dev:443", APP).kind).toBe("app");
   });
 });
 
-describe("classifyHost — subdomains", () => {
-  it("single-label subdomains of the app host are tenant subdomains", () => {
-    const r = classifyHost("dr-rahman.monogram-cv.pages.dev", APP);
-    expect(r.kind).toBe("subdomain");
-    expect(r.slug).toBe("dr-rahman");
-    expect(classifyHost("ab.monogram-cv.pages.dev", APP).slug).toBe("ab");
-    expect(classifyHost("a.monogram-cv.pages.dev", APP).slug).toBe("a");
+describe("classifyHost — Pages hosts stay on the app plane", () => {
+  it("classifies branch preview and tenant-shaped *.pages.dev hosts as app", () => {
+    for (const host of [
+      "feature-pages-dev-migration.monogram-cv.pages.dev",
+      "dr-rahman.monogram-cv.pages.dev",
+      "ab.monogram-cv.pages.dev",
+      "a.monogram-cv.pages.dev",
+      "foo.bar.monogram-cv.pages.dev",
+    ]) {
+      const r = classifyHost(host, APP);
+      expect(r.kind, host).toBe("app");
+      expect(r.slug, host).toBeUndefined();
+      expect(r.canonicalRedirect, host).toBeUndefined();
+    }
   });
 
-  it("multi-level or malformed subdomains are invalid", () => {
-    expect(classifyHost("foo.bar.monogram-cv.pages.dev", APP).kind).toBe("invalid");
+  it("rejects malformed *.pages.dev hostnames", () => {
     expect(classifyHost("-bad.monogram-cv.pages.dev", APP).kind).toBe("invalid");
     expect(classifyHost("bad-.monogram-cv.pages.dev", APP).kind).toBe("invalid");
+    expect(classifyHost("bad..monogram-cv.pages.dev", APP).kind).toBe("invalid");
+    expect(classifyHost(".monogram-cv.pages.dev", APP).kind).toBe("invalid");
+  });
+});
+
+describe("classifyHost — subdomains on non-Pages app hosts", () => {
+  it("single-label subdomains of a custom app host remain tenant subdomains", () => {
+    const r = classifyHost("dr-rahman.example.com", "example.com");
+    expect(r.kind).toBe("subdomain");
+    expect(r.slug).toBe("dr-rahman");
+    expect(classifyHost("ab.example.com", "example.com").slug).toBe("ab");
+    expect(classifyHost("a.example.com", "example.com").slug).toBe("a");
+  });
+
+  it("multi-level or malformed subdomains of a custom app host are invalid", () => {
+    expect(classifyHost("foo.bar.example.com", "example.com").kind).toBe("invalid");
+    expect(classifyHost("-bad.example.com", "example.com").kind).toBe("invalid");
+    expect(classifyHost("bad-.example.com", "example.com").kind).toBe("invalid");
   });
 });
 

@@ -214,9 +214,13 @@ export function isValidExternalDomain(
  *
  * - `app`: the configured app host (default `monogram-cv.pages.dev`),
  *   `www.<appHost>` (with `canonicalRedirect` to `https://<appHost>`),
- *   and local dev/preview hosts (`localhost`, `127.0.0.1`, `*.workers.dev`).
+ *   local dev/preview hosts (`localhost`, `127.0.0.1`, `*.workers.dev`),
+ *   and — when the app host is on `pages.dev` — every `*.pages.dev` host.
+ *   Cloudflare Pages branch previews use `<branch>.<project>.pages.dev`,
+ *   which has the same shape as a tenant subdomain, so the path-based
+ *   Pages host keeps the whole `pages.dev` space on the app plane.
  * - `subdomain`: `<slug>.<appHost>` — optional legacy/custom-host
- *   routing under the app host.
+ *   routing under a non-Pages app host.
  * - `custom_domain`: any other valid external FQDN (Cloudflare for SaaS).
  * - `invalid`: malformed hosts and raw IPs on tenant routes.
  */
@@ -240,6 +244,15 @@ export function classifyHost(
     return isLocalDevHost(app)
       ? make("app", host)
       : make("app", host, { canonicalRedirect: `https://${app}` });
+  }
+
+  // Pages branch previews share the <branch>.<project>.pages.dev shape with
+  // tenant subdomains. Portfolios on the Pages host are path-based (/p/<slug>),
+  // so *.pages.dev must classify as app-plane before the subdomain branch.
+  if (app.endsWith(".pages.dev") && host.endsWith(".pages.dev")) {
+    return isValidHostname(host)
+      ? make("app", host)
+      : make("invalid", host, { reason: "Malformed hostname" });
   }
 
   if (host.endsWith(`.${app}`)) {
