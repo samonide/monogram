@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type {
   Plan,
   PortfolioSchemaV1 as PortfolioProfile,
@@ -62,7 +62,36 @@ export function DashboardEditor({
   onUpgrade,
 }: DashboardEditorProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const previewTriggerRef = useRef<HTMLButtonElement>(null);
+  const previewCloseRef = useRef<HTMLButtonElement>(null);
   const busy = saving || publishing;
+
+  const closePreview = () => {
+    const dialog = dialogRef.current;
+    if (dialog?.open && typeof dialog.close === "function") {
+      dialog.close();
+    }
+    setPreviewOpen(false);
+    previewTriggerRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (typeof dialog.showModal === "function") {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
+    }
+    previewCloseRef.current?.focus();
+    return () => {
+      if (dialog.open && typeof dialog.close === "function") {
+        dialog.close();
+      }
+    };
+  }, [previewOpen]);
   const statusLabel = isPublished ? "Live" : "Draft";
 
   return (
@@ -105,6 +134,7 @@ export function DashboardEditor({
 
           <div class="flex flex-wrap items-center gap-2">
             <button
+              ref={previewTriggerRef}
               type="button"
               onClick={() => setPreviewOpen(true)}
               class={`${secondaryBtn} lg:hidden`}
@@ -223,17 +253,21 @@ export function DashboardEditor({
       </div>
 
       {previewOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
+        <dialog
+          ref={dialogRef}
           aria-label="Live preview"
-          class="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-slate-50 p-4 lg:hidden"
+          onCancel={(event) => {
+            event.preventDefault();
+            closePreview();
+          }}
+          class="fixed inset-0 z-50 m-0 h-full max-h-none w-full max-w-none overflow-y-auto border-0 bg-slate-50 p-4 backdrop:bg-slate-900/40 lg:hidden"
         >
           <div class="mb-3 flex items-center justify-between gap-3">
             <h2 class="text-lg font-bold text-slate-900">Preview</h2>
             <button
+              ref={previewCloseRef}
               type="button"
-              onClick={() => setPreviewOpen(false)}
+              onClick={closePreview}
               class={secondaryBtn}
             >
               Close
@@ -245,7 +279,7 @@ export function DashboardEditor({
             onChange={onProfileChange}
             onUpgrade={onUpgrade}
           />
-        </div>
+        </dialog>
       )}
     </div>
   );

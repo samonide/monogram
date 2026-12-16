@@ -79,7 +79,7 @@ const inputCls = `min-h-[44px] w-full rounded-lg border border-slate-300 bg-whit
 const labelCls = "block text-xs font-semibold tracking-wide text-slate-500 uppercase";
 const sectionCls = "rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6";
 const secondaryBtnCls = `min-h-[44px] rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
-const smallBtnCls = `min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
+const smallBtnCls = `min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
 const CONTACT_PLATFORMS = [
   "linkedin",
   "scholar",
@@ -229,6 +229,75 @@ export function SectionEditor({
       idx === index ? { ...link, ...patch } : link,
     );
     set({ contact: { ...profile.contact, links } });
+  };
+
+  const updateAvailability = (
+    patch: Partial<NonNullable<PortfolioProfile["availability"]>>,
+  ) => {
+    if (!profile.availability) return;
+    set({ availability: { ...profile.availability, ...patch } });
+  };
+
+  const updatePublication = (
+    index: number,
+    patch: Partial<NonNullable<PortfolioProfile["publications"]>[number]>,
+  ) => {
+    const publications = (profile.publications ?? []).map((row, idx) =>
+      idx === index ? { ...row, ...patch } : row,
+    );
+    set({ publications });
+  };
+
+  const updateTestimonial = (
+    index: number,
+    patch: Partial<NonNullable<PortfolioProfile["testimonials"]>[number]>,
+  ) => {
+    const testimonials = (profile.testimonials ?? []).map((row, idx) =>
+      idx === index ? { ...row, ...patch } : row,
+    );
+    set({ testimonials });
+  };
+
+  const updateFaq = (
+    index: number,
+    patch: Partial<NonNullable<PortfolioProfile["faq"]>[number]>,
+  ) => {
+    const faq = (profile.faq ?? []).map((row, idx) =>
+      idx === index ? { ...row, ...patch } : row,
+    );
+    set({ faq });
+  };
+
+  const updateInquiry = (
+    patch: Partial<NonNullable<PortfolioProfile["inquiry"]>>,
+  ) => {
+    const base: NonNullable<PortfolioProfile["inquiry"]> =
+      profile.inquiry ?? { enabled: false, topics: [] };
+    set({ inquiry: { ...base, ...patch } });
+  };
+
+  const updateWorkMetric = (
+    workIndex: number,
+    metricIndex: number,
+    patch: Partial<{ label: string; value: string }>,
+  ) => {
+    const item = profile.work.items[workIndex];
+    const metrics = (item.metrics ?? []).map((row, idx) =>
+      idx === metricIndex ? { ...row, ...patch } : row,
+    );
+    updateWork(workIndex, { metrics });
+  };
+
+  const updateWorkGallery = (
+    workIndex: number,
+    galleryIndex: number,
+    patch: Partial<{ url: string; alt: string; caption: string }>,
+  ) => {
+    const item = profile.work.items[workIndex];
+    const gallery = (item.gallery ?? []).map((row, idx) =>
+      idx === galleryIndex ? { ...row, ...patch } : row,
+    );
+    updateWork(workIndex, { gallery });
   };
 
   const identityError = (field: string) => fieldErrors[`field-identity-${field}`];
@@ -434,6 +503,145 @@ export function SectionEditor({
             }
           />
           <FieldError id="field-about-bio" message={fieldErrors["field-about-bio"]} />
+
+          <div class="mt-6 border-t border-slate-100 pt-5">
+            <h3 class="text-sm font-bold text-slate-900">Availability</h3>
+            <label class="mt-2 inline-flex min-h-[44px] items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                class={focusRing}
+                checked={Boolean(profile.availability)}
+                onChange={(e) => {
+                  if ((e.target as HTMLInputElement).checked) {
+                    set({ availability: { status: "available", note: "", updatedAt: "" } });
+                  } else {
+                    set({ availability: undefined });
+                  }
+                }}
+              />
+              Show availability
+            </label>
+            {profile.availability && (
+              <div class="mt-2 grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label class={labelCls} for="field-availability-status">Status</label>
+                  <select
+                    id="field-availability-status"
+                    class={inputCls}
+                    value={profile.availability.status}
+                    aria-invalid={Boolean(fieldErrors["field-availability-status"])}
+                    aria-describedby={describedBy("field-availability-status", fieldErrors["field-availability-status"])}
+                    onChange={(e) =>
+                      updateAvailability({
+                        status: (e.target as HTMLSelectElement)
+                          .value as NonNullable<PortfolioProfile["availability"]>["status"],
+                      })
+                    }
+                  >
+                    <option value="available">Available</option>
+                    <option value="limited">Limited</option>
+                    <option value="unavailable">Unavailable</option>
+                  </select>
+                  <FieldError id="field-availability-status" message={fieldErrors["field-availability-status"]} />
+                </div>
+                <div>
+                  <label class={labelCls} for="field-availability-note">Note (optional)</label>
+                  <input
+                    id="field-availability-note"
+                    class={inputCls}
+                    maxLength={160}
+                    placeholder="e.g. Booking from March"
+                    value={profile.availability.note ?? ""}
+                    aria-invalid={Boolean(fieldErrors["field-availability-note"])}
+                    aria-describedby={describedBy("field-availability-note", fieldErrors["field-availability-note"])}
+                    onInput={(e) => updateAvailability({ note: (e.target as HTMLInputElement).value })}
+                  />
+                  <FieldError id="field-availability-note" message={fieldErrors["field-availability-note"]} />
+                </div>
+                <div>
+                  <label class={labelCls} for="field-availability-updatedAt">Updated (optional)</label>
+                  <input
+                    id="field-availability-updatedAt"
+                    class={inputCls}
+                    maxLength={40}
+                    placeholder="e.g. Updated January 2026"
+                    value={profile.availability.updatedAt ?? ""}
+                    aria-invalid={Boolean(fieldErrors["field-availability-updatedAt"])}
+                    aria-describedby={describedBy("field-availability-updatedAt", fieldErrors["field-availability-updatedAt"])}
+                    onInput={(e) => updateAvailability({ updatedAt: (e.target as HTMLInputElement).value })}
+                  />
+                  <FieldError id="field-availability-updatedAt" message={fieldErrors["field-availability-updatedAt"]} />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div class="mt-6 border-t border-slate-100 pt-5">
+            <h3 class="text-sm font-bold text-slate-900">
+              Languages <span class="font-normal text-slate-400">(up to 8)</span>
+            </h3>
+            <div class="mt-3 space-y-2">
+              {(profile.languages ?? []).map((language, i) => {
+                const id = `field-languages-${i}`;
+                return (
+                  <div key={i} class="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <div class="min-w-0 flex-1">
+                      <label class={labelCls} for={id}>Language</label>
+                      <input
+                        id={id}
+                        class={inputCls}
+                        maxLength={40}
+                        placeholder="e.g. English"
+                        value={language}
+                        aria-invalid={Boolean(fieldErrors[id])}
+                        aria-describedby={describedBy(id, fieldErrors[id])}
+                        onInput={(e) => {
+                          const value = (e.target as HTMLInputElement).value;
+                          set({
+                            languages: (profile.languages ?? []).map((entry, idx) =>
+                              idx === i ? value : entry,
+                            ),
+                          });
+                        }}
+                      />
+                      <FieldError id={id} message={fieldErrors[id]} />
+                    </div>
+                    <button
+                      type="button"
+                      class={smallBtnCls}
+                      aria-label={`Remove language ${i + 1}`}
+                      onClick={() =>
+                        set({
+                          languages: (profile.languages ?? []).filter((_, idx) => idx !== i),
+                        })
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <AddButton
+              disabled={(profile.languages ?? []).length >= 8}
+              label="Add language"
+              onAdd={() => set({ languages: [...(profile.languages ?? []), ""] })}
+            />
+          </div>
+
+          <div class="mt-6 border-t border-slate-100 pt-5">
+            <label class={labelCls} for="field-cvUrl">CV link (optional)</label>
+            <input
+              id="field-cvUrl"
+              class={inputCls}
+              placeholder="https://…"
+              value={profile.cvUrl ?? ""}
+              aria-invalid={Boolean(fieldErrors["field-cvUrl"])}
+              aria-describedby={describedBy("field-cvUrl", fieldErrors["field-cvUrl"])}
+              onInput={(e) => set({ cvUrl: (e.target as HTMLInputElement).value })}
+            />
+            <FieldError id="field-cvUrl" message={fieldErrors["field-cvUrl"]} />
+          </div>
         </div>
       )}
 
@@ -517,6 +725,97 @@ export function SectionEditor({
               })
             }
           />
+
+          <div class="mt-6 border-t border-slate-100 pt-5">
+            <h3 class="text-sm font-bold text-slate-900">
+              Testimonials <span class="font-normal text-slate-400">(up to 4)</span>
+            </h3>
+            <div class="mt-3 space-y-3">
+              {(profile.testimonials ?? []).map((row, i) => {
+                const quoteId = `field-testimonials-${i}-quote`;
+                const authorId = `field-testimonials-${i}-author`;
+                const roleId = `field-testimonials-${i}-role`;
+                return (
+                  <div key={i} class="space-y-3 rounded-xl border border-slate-200 p-3">
+                    <div>
+                      <label class={labelCls} for={quoteId}>Quote</label>
+                      <textarea
+                        id={quoteId}
+                        class={inputCls}
+                        rows={3}
+                        maxLength={600}
+                        placeholder="What they said"
+                        value={row.quote}
+                        aria-invalid={Boolean(fieldErrors[quoteId])}
+                        aria-describedby={describedBy(quoteId, fieldErrors[quoteId])}
+                        onInput={(e) =>
+                          updateTestimonial(i, { quote: (e.target as HTMLTextAreaElement).value })
+                        }
+                      />
+                      <FieldError id={quoteId} message={fieldErrors[quoteId]} />
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label class={labelCls} for={authorId}>Author</label>
+                        <input
+                          id={authorId}
+                          class={inputCls}
+                          maxLength={80}
+                          value={row.author}
+                          aria-invalid={Boolean(fieldErrors[authorId])}
+                          aria-describedby={describedBy(authorId, fieldErrors[authorId])}
+                          onInput={(e) =>
+                            updateTestimonial(i, { author: (e.target as HTMLInputElement).value })
+                          }
+                        />
+                        <FieldError id={authorId} message={fieldErrors[authorId]} />
+                      </div>
+                      <div>
+                        <label class={labelCls} for={roleId}>Role (optional)</label>
+                        <input
+                          id={roleId}
+                          class={inputCls}
+                          maxLength={80}
+                          placeholder="e.g. Programme Director"
+                          value={row.role ?? ""}
+                          aria-invalid={Boolean(fieldErrors[roleId])}
+                          aria-describedby={describedBy(roleId, fieldErrors[roleId])}
+                          onInput={(e) =>
+                            updateTestimonial(i, { role: (e.target as HTMLInputElement).value })
+                          }
+                        />
+                        <FieldError id={roleId} message={fieldErrors[roleId]} />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      class={smallBtnCls}
+                      aria-label={`Remove testimonial ${i + 1}`}
+                      onClick={() =>
+                        set({
+                          testimonials: (profile.testimonials ?? []).filter((_, idx) => idx !== i),
+                        })
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <AddButton
+              disabled={(profile.testimonials ?? []).length >= 4}
+              label="Add testimonial"
+              onAdd={() =>
+                set({
+                  testimonials: [
+                    ...(profile.testimonials ?? []),
+                    { quote: "", author: "", role: "" },
+                  ],
+                })
+              }
+            />
+          </div>
         </>
       )}
 
@@ -529,6 +828,10 @@ export function SectionEditor({
               const tagId = `field-work-items-${i}-tag`;
               const descriptionId = `field-work-items-${i}-description`;
               const urlId = `field-work-items-${i}-url`;
+              const roleId = `field-work-items-${i}-role`;
+              const periodId = `field-work-items-${i}-period`;
+              const bodyId = `field-work-items-${i}-body`;
+              const documentUrlId = `field-work-items-${i}-documentUrl`;
               return (
                 <div key={item.id} class="space-y-3 rounded-xl border border-slate-200 p-3">
                   <div>
@@ -572,6 +875,36 @@ export function SectionEditor({
                       <FieldError id={tagId} message={fieldErrors[tagId]} />
                     </div>
                   </div>
+                  <div class="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label class={labelCls} for={roleId}>Role (optional)</label>
+                      <input
+                        id={roleId}
+                        class={inputCls}
+                        maxLength={80}
+                        placeholder="e.g. Lead Researcher"
+                        value={item.role ?? ""}
+                        aria-invalid={Boolean(fieldErrors[roleId])}
+                        aria-describedby={describedBy(roleId, fieldErrors[roleId])}
+                        onInput={(e) => updateWork(i, { role: (e.target as HTMLInputElement).value })}
+                      />
+                      <FieldError id={roleId} message={fieldErrors[roleId]} />
+                    </div>
+                    <div>
+                      <label class={labelCls} for={periodId}>Period (optional)</label>
+                      <input
+                        id={periodId}
+                        class={inputCls}
+                        maxLength={60}
+                        placeholder="e.g. 2023 – 2025"
+                        value={item.period ?? ""}
+                        aria-invalid={Boolean(fieldErrors[periodId])}
+                        aria-describedby={describedBy(periodId, fieldErrors[periodId])}
+                        onInput={(e) => updateWork(i, { period: (e.target as HTMLInputElement).value })}
+                      />
+                      <FieldError id={periodId} message={fieldErrors[periodId]} />
+                    </div>
+                  </div>
                   <div>
                     <label class={labelCls} for={descriptionId}>Description</label>
                     <textarea
@@ -585,6 +918,21 @@ export function SectionEditor({
                       onInput={(e) => updateWork(i, { description: (e.target as HTMLTextAreaElement).value })}
                     />
                     <FieldError id={descriptionId} message={fieldErrors[descriptionId]} />
+                  </div>
+                  <div>
+                    <label class={labelCls} for={bodyId}>Body (optional)</label>
+                    <textarea
+                      id={bodyId}
+                      class={inputCls}
+                      rows={4}
+                      maxLength={6000}
+                      placeholder="Long-form case notes, method, outcomes…"
+                      value={item.body ?? ""}
+                      aria-invalid={Boolean(fieldErrors[bodyId])}
+                      aria-describedby={describedBy(bodyId, fieldErrors[bodyId])}
+                      onInput={(e) => updateWork(i, { body: (e.target as HTMLTextAreaElement).value })}
+                    />
+                    <FieldError id={bodyId} message={fieldErrors[bodyId]} />
                   </div>
                   <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
                     <div class="min-w-0 flex-1">
@@ -615,6 +963,19 @@ export function SectionEditor({
                     >
                       Remove
                     </button>
+                  </div>
+                  <div>
+                    <label class={labelCls} for={documentUrlId}>Document URL (optional)</label>
+                    <input
+                      id={documentUrlId}
+                      class={inputCls}
+                      placeholder="https://…"
+                      value={item.documentUrl ?? ""}
+                      aria-invalid={Boolean(fieldErrors[documentUrlId])}
+                      aria-describedby={describedBy(documentUrlId, fieldErrors[documentUrlId])}
+                      onInput={(e) => updateWork(i, { documentUrl: (e.target as HTMLInputElement).value })}
+                    />
+                    <FieldError id={documentUrlId} message={fieldErrors[documentUrlId]} />
                   </div>
                   <div class="flex flex-wrap items-center gap-3">
                     {item.thumbnailUrl ? (
@@ -664,6 +1025,156 @@ export function SectionEditor({
                         />
                       </label>
                     )}
+                  </div>
+                  <div class="rounded-lg border border-slate-200 p-3">
+                    <h4 class="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                      Metrics <span class="font-normal normal-case">(up to 6)</span>
+                    </h4>
+                    <div class="mt-2 space-y-2">
+                      {(item.metrics ?? []).map((metric, m) => {
+                        const labelId = `field-work-items-${i}-metrics-${m}-label`;
+                        const valueId = `field-work-items-${i}-metrics-${m}-value`;
+                        return (
+                          <div key={m} class="flex flex-col gap-2 sm:flex-row sm:items-end">
+                            <div class="min-w-0 flex-1">
+                              <label class={labelCls} for={labelId}>Label</label>
+                              <input
+                                id={labelId}
+                                class={inputCls}
+                                maxLength={80}
+                                placeholder="e.g. Recovery time"
+                                value={metric.label}
+                                aria-invalid={Boolean(fieldErrors[labelId])}
+                                aria-describedby={describedBy(labelId, fieldErrors[labelId])}
+                                onInput={(e) =>
+                                  updateWorkMetric(i, m, { label: (e.target as HTMLInputElement).value })
+                                }
+                              />
+                              <FieldError id={labelId} message={fieldErrors[labelId]} />
+                            </div>
+                            <div class="w-full sm:w-32">
+                              <label class={labelCls} for={valueId}>Value</label>
+                              <input
+                                id={valueId}
+                                class={inputCls}
+                                maxLength={40}
+                                placeholder="e.g. -33%"
+                                value={metric.value}
+                                aria-invalid={Boolean(fieldErrors[valueId])}
+                                aria-describedby={describedBy(valueId, fieldErrors[valueId])}
+                                onInput={(e) =>
+                                  updateWorkMetric(i, m, { value: (e.target as HTMLInputElement).value })
+                                }
+                              />
+                              <FieldError id={valueId} message={fieldErrors[valueId]} />
+                            </div>
+                            <button
+                              type="button"
+                              class={smallBtnCls}
+                              aria-label={`Remove metric ${m + 1} from work ${i + 1}`}
+                              onClick={() =>
+                                updateWork(i, {
+                                  metrics: (item.metrics ?? []).filter((_, idx) => idx !== m),
+                                })
+                              }
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <AddButton
+                      disabled={(item.metrics ?? []).length >= 6}
+                      label="Add metric"
+                      onAdd={() =>
+                        updateWork(i, { metrics: [...(item.metrics ?? []), { label: "", value: "" }] })
+                      }
+                    />
+                  </div>
+                  <div class="rounded-lg border border-slate-200 p-3">
+                    <h4 class="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                      Gallery <span class="font-normal normal-case">(up to 8)</span>
+                    </h4>
+                    <div class="mt-2 space-y-3">
+                      {(item.gallery ?? []).map((image, g) => {
+                        const urlId = `field-work-items-${i}-gallery-${g}-url`;
+                        const altId = `field-work-items-${i}-gallery-${g}-alt`;
+                        const captionId = `field-work-items-${i}-gallery-${g}-caption`;
+                        return (
+                          <div key={g} class="space-y-2 rounded-lg border border-slate-200 p-2.5">
+                            <div>
+                              <label class={labelCls} for={urlId}>Image URL</label>
+                              <input
+                                id={urlId}
+                                class={inputCls}
+                                placeholder="https://…"
+                                value={image.url}
+                                aria-invalid={Boolean(fieldErrors[urlId])}
+                                aria-describedby={describedBy(urlId, fieldErrors[urlId])}
+                                onInput={(e) =>
+                                  updateWorkGallery(i, g, { url: (e.target as HTMLInputElement).value })
+                                }
+                              />
+                              <FieldError id={urlId} message={fieldErrors[urlId]} />
+                            </div>
+                            <div class="grid gap-2 sm:grid-cols-2">
+                              <div>
+                                <label class={labelCls} for={altId}>Alt text (optional)</label>
+                                <input
+                                  id={altId}
+                                  class={inputCls}
+                                  maxLength={160}
+                                  value={image.alt ?? ""}
+                                  aria-invalid={Boolean(fieldErrors[altId])}
+                                  aria-describedby={describedBy(altId, fieldErrors[altId])}
+                                  onInput={(e) =>
+                                    updateWorkGallery(i, g, { alt: (e.target as HTMLInputElement).value })
+                                  }
+                                />
+                                <FieldError id={altId} message={fieldErrors[altId]} />
+                              </div>
+                              <div>
+                                <label class={labelCls} for={captionId}>Caption (optional)</label>
+                                <input
+                                  id={captionId}
+                                  class={inputCls}
+                                  maxLength={200}
+                                  value={image.caption ?? ""}
+                                  aria-invalid={Boolean(fieldErrors[captionId])}
+                                  aria-describedby={describedBy(captionId, fieldErrors[captionId])}
+                                  onInput={(e) =>
+                                    updateWorkGallery(i, g, { caption: (e.target as HTMLInputElement).value })
+                                  }
+                                />
+                                <FieldError id={captionId} message={fieldErrors[captionId]} />
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              class={smallBtnCls}
+                              aria-label={`Remove gallery image ${g + 1} from work ${i + 1}`}
+                              onClick={() =>
+                                updateWork(i, {
+                                  gallery: (item.gallery ?? []).filter((_, idx) => idx !== g),
+                                })
+                              }
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <AddButton
+                      disabled={(item.gallery ?? []).length >= 8}
+                      label="Add gallery image"
+                      onAdd={() =>
+                        updateWork(i, {
+                          gallery: [...(item.gallery ?? []), { url: "", alt: "", caption: "" }],
+                        })
+                      }
+                    />
                   </div>
                 </div>
               );
@@ -869,6 +1380,180 @@ export function SectionEditor({
               })
             }
           />
+
+          <div class="mt-6 border-t border-slate-100 pt-5">
+            <h3 class="text-sm font-bold text-slate-900">
+              Publications <span class="font-normal text-slate-400">(up to 12)</span>
+            </h3>
+            <div class="mt-3 space-y-3">
+              {(profile.publications ?? []).map((row, i) => {
+                const titleId = `field-publications-${i}-title`;
+                const venueId = `field-publications-${i}-venue`;
+                const yearId = `field-publications-${i}-year`;
+                const doiId = `field-publications-${i}-doi`;
+                const urlId = `field-publications-${i}-url`;
+                return (
+                  <div key={i} class="space-y-3 rounded-xl border border-slate-200 p-3">
+                    <div>
+                      <label class={labelCls} for={titleId}>Title</label>
+                      <input
+                        id={titleId}
+                        class={inputCls}
+                        maxLength={200}
+                        placeholder="Publication title"
+                        value={row.title}
+                        aria-invalid={Boolean(fieldErrors[titleId])}
+                        aria-describedby={describedBy(titleId, fieldErrors[titleId])}
+                        onInput={(e) => updatePublication(i, { title: (e.target as HTMLInputElement).value })}
+                      />
+                      <FieldError id={titleId} message={fieldErrors[titleId]} />
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-3">
+                      <div>
+                        <label class={labelCls} for={venueId}>Venue (optional)</label>
+                        <input
+                          id={venueId}
+                          class={inputCls}
+                          maxLength={120}
+                          value={row.venue ?? ""}
+                          aria-invalid={Boolean(fieldErrors[venueId])}
+                          aria-describedby={describedBy(venueId, fieldErrors[venueId])}
+                          onInput={(e) => updatePublication(i, { venue: (e.target as HTMLInputElement).value })}
+                        />
+                        <FieldError id={venueId} message={fieldErrors[venueId]} />
+                      </div>
+                      <div>
+                        <label class={labelCls} for={yearId}>Year (optional)</label>
+                        <input
+                          id={yearId}
+                          class={inputCls}
+                          maxLength={20}
+                          placeholder="e.g. 2025"
+                          value={row.year ?? ""}
+                          aria-invalid={Boolean(fieldErrors[yearId])}
+                          aria-describedby={describedBy(yearId, fieldErrors[yearId])}
+                          onInput={(e) => updatePublication(i, { year: (e.target as HTMLInputElement).value })}
+                        />
+                        <FieldError id={yearId} message={fieldErrors[yearId]} />
+                      </div>
+                      <div>
+                        <label class={labelCls} for={doiId}>DOI (optional)</label>
+                        <input
+                          id={doiId}
+                          class={inputCls}
+                          maxLength={120}
+                          placeholder="e.g. 10.1000/xyz"
+                          value={row.doi ?? ""}
+                          aria-invalid={Boolean(fieldErrors[doiId])}
+                          aria-describedby={describedBy(doiId, fieldErrors[doiId])}
+                          onInput={(e) => updatePublication(i, { doi: (e.target as HTMLInputElement).value })}
+                        />
+                        <FieldError id={doiId} message={fieldErrors[doiId]} />
+                      </div>
+                    </div>
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+                      <div class="min-w-0 flex-1">
+                        <label class={labelCls} for={urlId}>URL (optional)</label>
+                        <input
+                          id={urlId}
+                          class={inputCls}
+                          placeholder="https://…"
+                          value={row.url ?? ""}
+                          aria-invalid={Boolean(fieldErrors[urlId])}
+                          aria-describedby={describedBy(urlId, fieldErrors[urlId])}
+                          onInput={(e) => updatePublication(i, { url: (e.target as HTMLInputElement).value })}
+                        />
+                        <FieldError id={urlId} message={fieldErrors[urlId]} />
+                      </div>
+                      <button
+                        type="button"
+                        class={smallBtnCls}
+                        aria-label={`Remove publication ${i + 1}`}
+                        onClick={() =>
+                          set({
+                            publications: (profile.publications ?? []).filter((_, idx) => idx !== i),
+                          })
+                        }
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <AddButton
+              disabled={(profile.publications ?? []).length >= 12}
+              label="Add publication"
+              onAdd={() =>
+                set({
+                  publications: [
+                    ...(profile.publications ?? []),
+                    { title: "", venue: "", year: "", doi: "", url: "" },
+                  ],
+                })
+              }
+            />
+          </div>
+
+          <div class="mt-6 border-t border-slate-100 pt-5">
+            <h3 class="text-sm font-bold text-slate-900">
+              FAQ <span class="font-normal text-slate-400">(up to 8)</span>
+            </h3>
+            <div class="mt-3 space-y-3">
+              {(profile.faq ?? []).map((row, i) => {
+                const questionId = `field-faq-${i}-question`;
+                const answerId = `field-faq-${i}-answer`;
+                return (
+                  <div key={i} class="space-y-3 rounded-xl border border-slate-200 p-3">
+                    <div>
+                      <label class={labelCls} for={questionId}>Question</label>
+                      <input
+                        id={questionId}
+                        class={inputCls}
+                        maxLength={200}
+                        placeholder="e.g. How do I book a consultation?"
+                        value={row.question}
+                        aria-invalid={Boolean(fieldErrors[questionId])}
+                        aria-describedby={describedBy(questionId, fieldErrors[questionId])}
+                        onInput={(e) => updateFaq(i, { question: (e.target as HTMLInputElement).value })}
+                      />
+                      <FieldError id={questionId} message={fieldErrors[questionId]} />
+                    </div>
+                    <div>
+                      <label class={labelCls} for={answerId}>Answer</label>
+                      <textarea
+                        id={answerId}
+                        class={inputCls}
+                        rows={2}
+                        maxLength={800}
+                        value={row.answer}
+                        aria-invalid={Boolean(fieldErrors[answerId])}
+                        aria-describedby={describedBy(answerId, fieldErrors[answerId])}
+                        onInput={(e) => updateFaq(i, { answer: (e.target as HTMLTextAreaElement).value })}
+                      />
+                      <FieldError id={answerId} message={fieldErrors[answerId]} />
+                    </div>
+                    <button
+                      type="button"
+                      class={smallBtnCls}
+                      aria-label={`Remove FAQ ${i + 1}`}
+                      onClick={() => set({ faq: (profile.faq ?? []).filter((_, idx) => idx !== i) })}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <AddButton
+              disabled={(profile.faq ?? []).length >= 8}
+              label="Add FAQ"
+              onAdd={() =>
+                set({ faq: [...(profile.faq ?? []), { question: "", answer: "" }] })
+              }
+            />
+          </div>
         </>
       )}
 
@@ -1059,6 +1744,166 @@ export function SectionEditor({
               })
             }
           />
+
+          <div class="mt-6 border-t border-slate-100 pt-5">
+            <h3 class="text-sm font-bold text-slate-900">Inquiry form</h3>
+            <p class="mt-1 text-xs text-slate-500">
+              Messages sent through the form land in your Inquiries tab.
+            </p>
+            <label class="mt-3 inline-flex min-h-[44px] items-center gap-2 text-sm text-slate-700">
+              <input
+                id="field-inquiry-enabled"
+                type="checkbox"
+                class={focusRing}
+                checked={profile.inquiry?.enabled ?? false}
+                aria-invalid={Boolean(fieldErrors["field-inquiry-enabled"])}
+                aria-describedby={describedBy("field-inquiry-enabled", fieldErrors["field-inquiry-enabled"])}
+                onChange={(e) =>
+                  updateInquiry({ enabled: (e.target as HTMLInputElement).checked })
+                }
+              />
+              Enable inquiry form
+            </label>
+            <FieldError id="field-inquiry-enabled" message={fieldErrors["field-inquiry-enabled"]} />
+
+            <div class="mt-3 grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class={labelCls} for="field-inquiry-heading">Heading (optional)</label>
+                <input
+                  id="field-inquiry-heading"
+                  class={inputCls}
+                  maxLength={80}
+                  placeholder="e.g. Start a conversation"
+                  value={profile.inquiry?.heading ?? ""}
+                  aria-invalid={Boolean(fieldErrors["field-inquiry-heading"])}
+                  aria-describedby={describedBy("field-inquiry-heading", fieldErrors["field-inquiry-heading"])}
+                  onInput={(e) =>
+                    updateInquiry({ heading: (e.target as HTMLInputElement).value })
+                  }
+                />
+                <FieldError id="field-inquiry-heading" message={fieldErrors["field-inquiry-heading"]} />
+              </div>
+              <div>
+                <label class={labelCls} for="field-inquiry-successMessage">Success message (optional)</label>
+                <input
+                  id="field-inquiry-successMessage"
+                  class={inputCls}
+                  maxLength={200}
+                  placeholder="Thanks — I'll reply within two working days."
+                  value={profile.inquiry?.successMessage ?? ""}
+                  aria-invalid={Boolean(fieldErrors["field-inquiry-successMessage"])}
+                  aria-describedby={describedBy("field-inquiry-successMessage", fieldErrors["field-inquiry-successMessage"])}
+                  onInput={(e) =>
+                    updateInquiry({ successMessage: (e.target as HTMLInputElement).value })
+                  }
+                />
+                <FieldError id="field-inquiry-successMessage" message={fieldErrors["field-inquiry-successMessage"]} />
+              </div>
+            </div>
+
+            <div class="mt-4">
+              <label class={labelCls} for="field-inquiry-intro">Intro (optional)</label>
+              <textarea
+                id="field-inquiry-intro"
+                class={inputCls}
+                rows={3}
+                maxLength={320}
+                placeholder="Tell visitors what to include in their message."
+                value={profile.inquiry?.intro ?? ""}
+                aria-invalid={Boolean(fieldErrors["field-inquiry-intro"])}
+                aria-describedby={describedBy("field-inquiry-intro", fieldErrors["field-inquiry-intro"])}
+                onInput={(e) =>
+                  updateInquiry({ intro: (e.target as HTMLTextAreaElement).value })
+                }
+              />
+              <FieldError id="field-inquiry-intro" message={fieldErrors["field-inquiry-intro"]} />
+            </div>
+
+            <div class="mt-3 flex flex-wrap gap-x-6 gap-y-1">
+              <label class="inline-flex min-h-[44px] items-center gap-2 text-sm text-slate-700">
+                <input
+                  id="field-inquiry-allowPhone"
+                  type="checkbox"
+                  class={focusRing}
+                  checked={profile.inquiry?.allowPhone ?? false}
+                  aria-invalid={Boolean(fieldErrors["field-inquiry-allowPhone"])}
+                  aria-describedby={describedBy("field-inquiry-allowPhone", fieldErrors["field-inquiry-allowPhone"])}
+                  onChange={(e) =>
+                    updateInquiry({ allowPhone: (e.target as HTMLInputElement).checked })
+                  }
+                />
+                Ask for phone number (optional)
+              </label>
+              <label class="inline-flex min-h-[44px] items-center gap-2 text-sm text-slate-700">
+                <input
+                  id="field-inquiry-allowOrganisation"
+                  type="checkbox"
+                  class={focusRing}
+                  checked={profile.inquiry?.allowOrganisation ?? false}
+                  aria-invalid={Boolean(fieldErrors["field-inquiry-allowOrganisation"])}
+                  aria-describedby={describedBy("field-inquiry-allowOrganisation", fieldErrors["field-inquiry-allowOrganisation"])}
+                  onChange={(e) =>
+                    updateInquiry({ allowOrganisation: (e.target as HTMLInputElement).checked })
+                  }
+                />
+                Ask for organisation (optional)
+              </label>
+            </div>
+            <FieldError id="field-inquiry-allowPhone" message={fieldErrors["field-inquiry-allowPhone"]} />
+            <FieldError id="field-inquiry-allowOrganisation" message={fieldErrors["field-inquiry-allowOrganisation"]} />
+
+            <h4 class="mt-4 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              Topics <span class="font-normal normal-case">(up to 8)</span>
+            </h4>
+            <div class="mt-2 space-y-2">
+              {(profile.inquiry?.topics ?? []).map((topic, i) => {
+                const id = `field-inquiry-topics-${i}`;
+                return (
+                  <div key={i} class="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <div class="min-w-0 flex-1">
+                      <label class={labelCls} for={id}>Topic {i + 1}</label>
+                      <input
+                        id={id}
+                        class={inputCls}
+                        maxLength={60}
+                        placeholder="e.g. New project"
+                        value={topic}
+                        aria-invalid={Boolean(fieldErrors[id])}
+                        aria-describedby={describedBy(id, fieldErrors[id])}
+                        onInput={(e) => {
+                          const value = (e.target as HTMLInputElement).value;
+                          const topics = (profile.inquiry?.topics ?? []).map((entry, idx) =>
+                            idx === i ? value : entry,
+                          );
+                          updateInquiry({ topics });
+                        }}
+                      />
+                      <FieldError id={id} message={fieldErrors[id]} />
+                    </div>
+                    <button
+                      type="button"
+                      class={smallBtnCls}
+                      aria-label={`Remove topic ${i + 1}`}
+                      onClick={() =>
+                        updateInquiry({
+                          topics: (profile.inquiry?.topics ?? []).filter((_, idx) => idx !== i),
+                        })
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <AddButton
+              disabled={(profile.inquiry?.topics ?? []).length >= 8}
+              label="Add topic"
+              onAdd={() =>
+                updateInquiry({ topics: [...(profile.inquiry?.topics ?? []), ""] })
+              }
+            />
+          </div>
         </>
       )}
     </section>

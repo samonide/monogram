@@ -12,7 +12,7 @@ interface InquiryRow {
   createdAt: string;
 }
 
-type Filter = "all" | "unread" | "archived";
+type Filter = "all" | "unread" | "read" | "archived";
 
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900";
@@ -128,7 +128,7 @@ ${row.message}`;
           </p>
         </div>
         <div class="flex flex-wrap gap-1" role="group" aria-label="Filter inquiries">
-          {(["all", "unread", "archived"] as Filter[]).map((item) => (
+          {(["all", "unread", "read", "archived"] as Filter[]).map((item) => (
             <button
               key={item}
               type="button"
@@ -228,25 +228,46 @@ ${row.message}`;
                 <button type="button" onClick={() => void copy(row)} class={secondaryBtn} disabled={busyId === row.id}>
                   {copiedId === row.id ? "Copied ✓" : "Copy details"}
                 </button>
-                {row.status !== "read" && (
+                {row.status === "archived" ? (
                   <button
                     type="button"
                     onClick={() => void updateStatus(row.id, "read")}
                     class={secondaryBtn}
                     disabled={busyId === row.id}
                   >
-                    Mark read
+                    Restore
                   </button>
-                )}
-                {row.status !== "archived" && (
-                  <button
-                    type="button"
-                    onClick={() => void updateStatus(row.id, "archived")}
-                    class={secondaryBtn}
-                    disabled={busyId === row.id}
-                  >
-                    Archive
-                  </button>
+                ) : (
+                  <>
+                    {row.status !== "unread" && (
+                      <button
+                        type="button"
+                        onClick={() => void updateStatus(row.id, "unread")}
+                        class={secondaryBtn}
+                        disabled={busyId === row.id}
+                      >
+                        Mark unread
+                      </button>
+                    )}
+                    {row.status !== "read" && (
+                      <button
+                        type="button"
+                        onClick={() => void updateStatus(row.id, "read")}
+                        class={secondaryBtn}
+                        disabled={busyId === row.id}
+                      >
+                        Mark read
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void updateStatus(row.id, "archived")}
+                      class={secondaryBtn}
+                      disabled={busyId === row.id}
+                    >
+                      Archive
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"

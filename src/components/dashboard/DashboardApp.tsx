@@ -352,12 +352,12 @@ export function DashboardApp({
 
   const saveDraft = async (): Promise<boolean> => {
     if (!profile || saving || publishing) return false;
-    const cleaned = cleanPortfolioDraft(profile);
-    const validationErrors = validatePortfolioDraft(cleaned);
+    const validationErrors = validatePortfolioDraft(profile);
     if (validationErrors.length) {
       presentValidationErrors(validationErrors, "Fix the highlighted fields before saving.");
       return false;
     }
+    const cleaned = cleanPortfolioDraft(profile);
     setSaving(true);
     setError(null);
     try {
@@ -375,12 +375,12 @@ export function DashboardApp({
 
   const publish = async (): Promise<void> => {
     if (!profile || saving || publishing) return;
-    const cleaned = cleanPortfolioDraft(profile);
-    const validationErrors = validatePortfolioDraft(cleaned);
+    const validationErrors = validatePortfolioDraft(profile);
     if (validationErrors.length) {
       presentValidationErrors(validationErrors, "Fix the highlighted fields before publishing.");
       return;
     }
+    const cleaned = cleanPortfolioDraft(profile);
     setPublishing(true);
     setError(null);
     try {

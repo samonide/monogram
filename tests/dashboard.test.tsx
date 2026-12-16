@@ -7,6 +7,7 @@ import {
   parseDashboardTab,
 } from "../src/components/dashboard/DashboardApp";
 import { DashboardEditor } from "../src/components/dashboard/DashboardEditor";
+import { DashboardInquiries } from "../src/components/dashboard/DashboardInquiries";
 import { makeValidProfile } from "./fixtures";
 
 const noop = () => undefined;
@@ -66,6 +67,40 @@ describe("DashboardApp SSR", () => {
     expect(html).toContain("animate-pulse");
     expect(html).not.toContain("Loading your dashboard");
     expect(html).not.toContain(legacyStudioPath);
+  });
+});
+
+describe("Dashboard inquiries and mobile preview", () => {
+  it("renders all, unread, read, and archived filters", () => {
+    const html = render(<DashboardInquiries enabled={true} />);
+    expect(html).toContain('aria-label="Filter inquiries"');
+    for (const label of ["all", "unread", "read", "archived"]) {
+      expect(html).toContain(`>${label}</button>`);
+    }
+  });
+
+  it("offers unread, read, archive, and restore actions", () => {
+    const source = readFileSync(
+      new URL("../src/components/dashboard/DashboardInquiries.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(source).toContain('type Filter = "all" | "unread" | "read" | "archived"');
+    expect(source).toContain("Mark unread");
+    expect(source).toContain("Mark read");
+    expect(source).toContain("Archive");
+    expect(source).toContain("Restore");
+  });
+
+  it("mobile preview uses a native dialog with Escape close and focus restore", () => {
+    const source = readFileSync(
+      new URL("../src/components/dashboard/DashboardEditor.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(source).toContain("<dialog");
+    expect(source).toContain("showModal");
+    expect(source).toContain("onCancel");
+    expect(source).toContain("previewCloseRef.current?.focus()");
+    expect(source).toContain("previewTriggerRef.current?.focus()");
   });
 });
 
