@@ -34,17 +34,15 @@ const hasClerk = Boolean(publishableKey);
           />
         ) : (
           <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-slate-700">
-            <p class="font-semibold">Sign-in isn&rsquo;t configured in this environment yet.</p>
+            <p class="font-semibold">Accounts are not available right now.</p>
             <p class="mt-2 text-sm">
-              Set <code>PUBLIC_CLERK_PUBLISHABLE_KEY</code> and{" "}
-              <code>CLERK_SECRET_KEY</code> (see <code>.env.example</code>) to enable accounts.
               You can still build and preview your portfolio without signing up.
             </p>
             <a
               href="/wizard"
               class="mt-4 inline-flex rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
             >
-              Build yours free →
+              Build a preview →
             </a>
           </div>
         )

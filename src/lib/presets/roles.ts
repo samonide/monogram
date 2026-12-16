@@ -116,7 +116,7 @@ export const ROLE_PRESETS: Record<ProfessionPreset, RolePreset> = {
   consultant: preset({
     id: "consultant",
     label: "Consultant",
-    defaultTheme: "clean-swiss",
+    defaultTheme: "precision-index",
     defaultSectionOrder: ["about", "highlights", "services", "work", "credentials", "contact"],
     workLabel: "Featured Case Studies",
     workPlaceholder: "Supply Chain Turnaround for Retail Group",
@@ -129,7 +129,7 @@ export const ROLE_PRESETS: Record<ProfessionPreset, RolePreset> = {
   freelancer: preset({
     id: "freelancer",
     label: "Freelancer",
-    defaultTheme: "clean-swiss",
+    defaultTheme: "precision-index",
     defaultSectionOrder: ["about", "work", "services", "highlights", "credentials", "contact"],
     workLabel: "Selected Projects",
     workPlaceholder: "Fintech Onboarding Redesign",
@@ -155,7 +155,7 @@ export const ROLE_PRESETS: Record<ProfessionPreset, RolePreset> = {
   general: preset({
     id: "general",
     label: "General",
-    defaultTheme: "clean-swiss",
+    defaultTheme: "precision-index",
     defaultSectionOrder: ["about", "work", "services", "highlights", "credentials", "contact"],
     workLabel: "Featured Work",
     workPlaceholder: "Annual Sustainability Report",

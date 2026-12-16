@@ -106,21 +106,14 @@ describe("Wave 1 Studio schema, personas & pure logic", () => {
     expect(new Set(svgs).size).toBe(finishes.length);
   });
 
-  it("computes marketing pricing cycles, Studio deep-links, and structured content cleanly", async () => {
+  it("keeps structured marketing sample content free of pricing and Studio deep-links", async () => {
     const {
       ANTI_SLOP_COMPARISON,
-      buildStudioCustomizeHref,
-      getProPricingDisplay,
       MARKETING_FAQS,
       ROLE_PRESET_PREVIEWS,
       WORKFLOW_STEPS,
     } = await import("../src/components/marketing/marketing-data");
 
-    expect(getProPricingDisplay("monthly").proPrice).toBe("$9");
-    expect(getProPricingDisplay("annual").proPrice).toBe("$79");
-    expect(buildStudioCustomizeHref("atelier", "elena-vance")).toBe(
-      "/studio?theme=atelier&persona=elena-vance",
-    );
     expect(ROLE_PRESET_PREVIEWS.map((r) => r.id)).toEqual([
       "doctor",
       "architect",

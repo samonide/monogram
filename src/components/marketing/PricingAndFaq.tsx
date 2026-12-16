@@ -1,33 +1,24 @@
 import { useState } from "preact/hooks";
 import {
   buildSignUpHref,
-  getProPricingDisplay,
   MARKETING_FAQS,
-  type BillingCycle,
 } from "./marketing-data";
 
 const FREE_FEATURES = [
-  "Monograph & Obsidian architectural themes",
-  "Instant subdomain at yourname.monogram.cv",
-  "Structured dossier fields & case study viewers",
-  "Custom geometric monogram + QR calling card (SVG & PNG)",
-  "Global edge delivery with automatic HTTPS",
+  "Precision Index & Field Notes themes",
+  "Up to 4 work items",
+  "One portfolio at yourname.monogram.cv",
+  "Automatic HTTPS on your monogram.cv address",
+  "QR code download as SVG & PNG",
+  "Built with monogram.cv footer badge",
 ] as const;
 
 const PRO_FEATURES = [
-  "All 6 themes: unlocks Atelier, Broadsheet, Galleria & Archival",
-  "Custom domain (CNAME / A) with automatic TLS 1.3 SSL",
-  "2 GB high-resolution media & project case study galleries",
-  "Full removal of Monogram.cv footer attribution",
-  "Priority edge cache refresh & custom domain QR routing",
-] as const;
-
-const TEAM_FEATURES = [
-  "Everything in Pro for up to 10 member portfolios",
-  "Shared studio, clinic, or research lab directory page",
-  "Centralized Owner Console for domains & seat billing",
-  "Consistent typography & monogram rules across members",
-  "Priority onboarding & DNS migration support",
+  "Everything in Free, plus:",
+  "Gallery Room & Editorial Profile themes",
+  "Up to 8 work items",
+  "Custom domain via CNAME with automatic HTTPS",
+  "Hide the monogram.cv footer badge",
 ] as const;
 
 function CheckIcon({ tone = "muted" }: { tone?: "muted" | "light" }) {
@@ -52,12 +43,9 @@ function CheckIcon({ tone = "muted" }: { tone?: "muted" | "light" }) {
 }
 
 export function PricingSection() {
-  const [cycle, setCycle] = useState<BillingCycle>("annual");
-  const pricing = getProPricingDisplay(cycle);
-
   return (
     <div>
-      {/* Header + Billing Cycle Toggle */}
+      {/* Header */}
       <div class="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
         <div>
           <p class="mk-eyebrow">Simple, transparent pricing</p>
@@ -66,37 +54,13 @@ export function PricingSection() {
           </h2>
         </div>
 
-        {/* Monthly / Annual Segmented Toggle */}
-        <div class="flex flex-col items-start gap-2 lg:items-end">
-          <div role="group" aria-label="Billing cycle" class="mk-seg">
-            <button
-              type="button"
-              aria-pressed={cycle === "monthly"}
-              onClick={() => setCycle("monthly")}
-              class="mk-seg__btn"
-            >
-              Monthly
-            </button>
-            <button
-              type="button"
-              aria-pressed={cycle === "annual"}
-              onClick={() => setCycle("annual")}
-              class="mk-seg__btn"
-            >
-              <span>Annual</span>
-              <span class="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">
-                Save {pricing.annualSavingsPct}%
-              </span>
-            </button>
-          </div>
-          <span class="text-[12.5px] font-medium text-slate-500">
-            No hidden fees · Cancel or downgrade in one click
-          </span>
-        </div>
+        <span class="text-[12.5px] font-medium text-slate-500">
+          No hidden fees · Cancel or downgrade anytime
+        </span>
       </div>
 
-      {/* 3-Card SaaS Pricing Grid */}
-      <div class="mt-10 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-3">
+      {/* Two-card plan grid */}
+      <div class="mt-10 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
         {/* Free Tier */}
         <article class="mk-card mk-card--lift flex flex-col justify-between p-7 sm:p-8">
           <div>
@@ -112,14 +76,9 @@ export function PricingSection() {
               <p class="mt-2 text-[14px] leading-[1.55] text-slate-600">
                 Everything needed to publish a clean, credible dossier today.
               </p>
-
-              <div class="mt-6 flex items-baseline gap-1.5 studio-tabular">
-                <span class="mk-display text-[46px] font-extrabold leading-none tracking-[-0.035em] text-slate-900">
-                  $0
-                </span>
-                <span class="text-[14px] font-medium text-slate-500">/forever</span>
-              </div>
-              <p class="mt-2 text-[12.5px] text-slate-500">No credit card required</p>
+              <p class="mt-6 text-[13px] font-medium text-slate-500">
+                Free forever · No credit card required
+              </p>
             </div>
 
             <ul class="mt-6 space-y-3 text-[14px] leading-[1.5] text-slate-700">
@@ -134,7 +93,7 @@ export function PricingSection() {
 
           <div class="mt-8 pt-2">
             <a
-              href={buildSignUpHref({ plan: "free", cycle })}
+              href={buildSignUpHref({ plan: "free" })}
               class="mk-btn mk-btn--secondary mk-btn--lg mk-btn--block"
             >
               Get Started Free
@@ -143,7 +102,7 @@ export function PricingSection() {
           </div>
         </article>
 
-        {/* Pro Tier (Dark Elevated Centerpiece Card) */}
+        {/* Pro Tier */}
         <article class="mk-plan--featured relative flex flex-col justify-between rounded-[24px] p-7 sm:p-8">
           <div>
             <div class="border-b border-white/10 pb-6">
@@ -152,24 +111,14 @@ export function PricingSection() {
                   Pro
                 </h3>
                 <span class="rounded-full bg-blue-500/20 px-3 py-1 text-[11.5px] font-semibold text-blue-200 ring-1 ring-inset ring-blue-400/30">
-                  Most popular
+                  For custom domains
                 </span>
               </div>
               <p class="mt-2 text-[14px] leading-[1.55] text-slate-300">
-                All six themes, private custom domain SSL, and unbranded publishing.
+                Both Pro themes, a custom domain, and unbranded publishing.
               </p>
-
-              <div key={cycle} class="mk-price-swap mt-6 flex items-baseline gap-1.5 studio-tabular">
-                <span
-                  data-testid="pro-price-amount"
-                  class="mk-display text-[46px] font-extrabold leading-none tracking-[-0.035em] text-white"
-                >
-                  {pricing.proPrice}
-                </span>
-                <span class="text-[14px] font-medium text-slate-400">{pricing.proUnit}</span>
-              </div>
-              <p class="mt-2 text-[12.5px] font-medium text-blue-300 studio-tabular">
-                {pricing.proSubtext}
+              <p class="mt-6 text-[13px] font-medium text-blue-300">
+                Upgrade from your Dashboard subscription tab
               </p>
             </div>
 
@@ -185,61 +134,10 @@ export function PricingSection() {
 
           <div class="mt-8 pt-2">
             <a
-              href={buildSignUpHref({ plan: "pro", cycle })}
+              href={buildSignUpHref({ plan: "pro" })}
               class="mk-btn mk-btn--primary mk-btn--lg mk-btn--block"
             >
               Start Pro Account
-              <span class="mk-btn__arrow" aria-hidden="true">→</span>
-            </a>
-          </div>
-        </article>
-
-        {/* Team / Practice Tier */}
-        <article class="mk-card mk-card--lift flex flex-col justify-between p-7 sm:p-8">
-          <div>
-            <div class="border-b border-slate-100 pb-6">
-              <div class="flex items-center justify-between gap-3">
-                <h3 class="mk-display text-[21px] font-bold tracking-[-0.02em] text-slate-900">
-                  Team
-                </h3>
-                <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11.5px] font-semibold text-slate-600">
-                  Practices &amp; labs
-                </span>
-              </div>
-              <p class="mt-2 text-[14px] leading-[1.55] text-slate-600">
-                Unified portfolios for medical groups, architecture firms, and research labs.
-              </p>
-
-              <div key={cycle} class="mk-price-swap mt-6 flex items-baseline gap-1.5 studio-tabular">
-                <span
-                  data-testid="team-price-amount"
-                  class="mk-display text-[46px] font-extrabold leading-none tracking-[-0.035em] text-slate-900"
-                >
-                  {pricing.teamPrice}
-                </span>
-                <span class="text-[14px] font-medium text-slate-500">{pricing.teamUnit}</span>
-              </div>
-              <p class="mt-2 text-[12.5px] text-slate-500 studio-tabular">
-                {pricing.teamSubtext}
-              </p>
-            </div>
-
-            <ul class="mt-6 space-y-3 text-[14px] leading-[1.5] text-slate-700">
-              {TEAM_FEATURES.map((item) => (
-                <li key={item} class="flex items-start gap-2.5">
-                  <CheckIcon />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div class="mt-8 pt-2">
-            <a
-              href={buildSignUpHref({ plan: "team", cycle })}
-              class="mk-btn mk-btn--dark mk-btn--lg mk-btn--block"
-            >
-              Start Team Workspace
               <span class="mk-btn__arrow" aria-hidden="true">→</span>
             </a>
           </div>

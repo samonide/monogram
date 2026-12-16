@@ -100,20 +100,28 @@ export const PRIMARY_ACTION_PLACEHOLDERS: Record<
   PrimaryActionType,
   { label: string; value: string; valueLabel: string }
 > = {
-  email: { label: "Get in Touch", value: "you@example.com", valueLabel: "Email address" },
+  email: { label: "Get in Touch", value: "name@yourdomain.com", valueLabel: "Email address" },
   whatsapp: {
     label: "Message on WhatsApp",
-    value: "+8801700000000",
-    valueLabel: "WhatsApp number (E.164)",
+    value: "+31 20 123 4567",
+    valueLabel: "WhatsApp number (international format)",
   },
-  phone: { label: "Call Me", value: "+15550102030", valueLabel: "Phone number (E.164)" },
+  phone: { label: "Call Me", value: "+31 20 123 4567", valueLabel: "Phone number (international format)" },
   booking: {
     label: "Book a Consultation",
-    value: "https://example.com/book",
+    value: "https://yourdomain.com/book",
     valueLabel: "Booking page URL (https://)",
   },
-  url: { label: "Visit My Website", value: "https://example.com", valueLabel: "Website URL (https://)" },
+  url: { label: "Visit My Website", value: "https://yourdomain.com", valueLabel: "Website URL (https://)" },
 };
+
+export function contactValueError(type: PrimaryActionType): string {
+  if (type === "email") return "Enter a valid email address";
+  if (type === "whatsapp" || type === "phone") {
+    return "Enter a valid phone number in international format";
+  }
+  return "Enter a valid https:// URL";
+}
 
 export const WIZARD_STEP_LABELS: readonly string[] = [
   "Profession",
@@ -345,8 +353,14 @@ export function validateWizardStep(step: number, form: WizardFormState): WizardS
   });
   if (!action.success) {
     for (const issue of action.error.issues) {
-      const key = issue.path[0] === "value" ? "primaryActionValue" : "primaryActionLabel";
-      errors[key] = issue.message;
+      const field = issue.path[0];
+      if (field === "value") {
+        errors.primaryActionValue = contactValueError(form.primaryActionType);
+      } else if (field === "label") {
+        errors.primaryActionLabel = "Enter a button label";
+      } else if (field === "type") {
+        errors.primaryActionType = "Choose a contact method";
+      }
     }
     if (issuePathIsType(action.error)) {
       errors.primaryActionType = "Choose a contact method";
@@ -466,21 +480,17 @@ export function buildProfileFromWizardForm(form: WizardFormState): Profile {
   ).includes(form.primaryActionType)
     ? form.primaryActionType
     : "email";
-  const fallbackValues: Record<PrimaryActionType, string> = {
-    email: "hello@example.com",
-    whatsapp: "+15550102030",
-    phone: "+15550102030",
-    booking: "https://example.com/book",
-    url: "https://example.com",
-  };
-  let primaryValue = form.primaryActionValue.trim();
+  const primaryValue = form.primaryActionValue.trim();
+  const primaryLabel =
+    form.primaryActionLabel.trim().slice(0, 80) ||
+    PRIMARY_ACTION_PLACEHOLDERS[primaryType].label;
   const actionCheck = ContactPrimaryActionSchema.safeParse({
     type: primaryType,
-    label: form.primaryActionLabel.trim() || PRIMARY_ACTION_PLACEHOLDERS[primaryType].label,
+    label: primaryLabel,
     value: primaryValue,
   });
   if (!actionCheck.success) {
-    primaryValue = fallbackValues[primaryType];
+    throw new Error(contactValueError(primaryType));
   }
 
   const links = (form.links ?? [])
@@ -542,9 +552,7 @@ export function buildProfileFromWizardForm(form: WizardFormState): Profile {
       ctaHeading: optionalTrimmed(form.ctaHeading, 80),
       primaryAction: {
         type: primaryType,
-        label:
-          form.primaryActionLabel.trim().slice(0, 80) ||
-          PRIMARY_ACTION_PLACEHOLDERS[primaryType].label,
+        label: primaryLabel,
         value: primaryValue.slice(0, 512),
       },
       links,

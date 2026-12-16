@@ -2,14 +2,18 @@ import {
   type AdminPlatformState,
   type AdminTenantRecord,
 } from "../schema/admin";
-import { STUDIO_THEME_LIST, type StudioThemeId } from "../schema/portfolio";
+import type { ThemeId } from "../lib/schema/portfolio";
+import { THEME_LIST } from "../themes/registry";
+
+const THEME_IDS = THEME_LIST.map((theme) => theme.id);
+const themeAt = (index: number): ThemeId => THEME_IDS[index % Math.max(1, THEME_IDS.length)];
 
 export const ADMIN_STORAGE_KEY = "monogram:admin:v1";
 
 /**
- * Typed repository boundary for the Platform Owner Console.
- * In demo mode this persists cleanly in localStorage; in production it maps
- * 1:1 to Cloudflare D1 (tenants/domains), KV (edge cache), and Clerk admin auth.
+ * Local demo data for the internal Owner console. Everything here lives in
+ * localStorage seed data and is clearly labelled as demo in the UI; it is not
+ * connected to production D1/KV accounts.
  */
 export interface AdminRepository {
   load(): AdminPlatformState;
@@ -26,15 +30,14 @@ export function createSeedAdminState(): AdminPlatformState {
     tenants: [
       {
         id: "arif-rahman",
-        personaId: "arif-rahman",
         slug: "dr-arif-rahman",
         customDomain: "dr-rahman.ch",
         ownerName: "Dr. Arif Rahman",
         email: "office@dr-arif-rahman.ch",
         role: "Interventional Cardiologist",
-        rolePreset: "physician",
+        rolePreset: "doctor",
         location: "Zurich & London",
-        themeId: "monograph",
+        themeId: themeAt(2),
         plan: "pro",
         status: "published",
         updatedAt: "14m ago",
@@ -45,15 +48,14 @@ export function createSeedAdminState(): AdminPlatformState {
       },
       {
         id: "elena-vance",
-        personaId: "elena-vance",
         slug: "elena-vance",
         customDomain: "elenavance.studio",
         ownerName: "Elena Vance",
         email: "studio@elenavance.studio",
         role: "Spatial Architect",
-        rolePreset: "architect",
+        rolePreset: "consultant",
         location: "Milan & Kyoto",
-        themeId: "atelier",
+        themeId: themeAt(3),
         plan: "pro",
         status: "published",
         updatedAt: "38m ago",
@@ -64,7 +66,6 @@ export function createSeedAdminState(): AdminPlatformState {
       },
       {
         id: "nadia-karim",
-        personaId: "nadia-karim",
         slug: "prof-nadia-karim",
         customDomain: "nadiakarim.org",
         ownerName: "Prof. Nadia Karim",
@@ -72,7 +73,7 @@ export function createSeedAdminState(): AdminPlatformState {
         role: "Neuroscience Lead",
         rolePreset: "researcher",
         location: "Cambridge & Boston",
-        themeId: "broadsheet",
+        themeId: themeAt(2),
         plan: "pro",
         status: "published",
         updatedAt: "2h ago",
@@ -83,15 +84,14 @@ export function createSeedAdminState(): AdminPlatformState {
       },
       {
         id: "marcus-thorne",
-        personaId: "marcus-thorne",
         slug: "marcus-thorne",
         customDomain: "thorneadvisory.co",
         ownerName: "Marcus Thorne",
         email: "m.thorne@thorneadvisory.co",
         role: "Strategy & M&A Advisor",
-        rolePreset: "advisor",
+        rolePreset: "consultant",
         location: "New York & Zurich",
-        themeId: "obsidian",
+        themeId: themeAt(3),
         plan: "pro",
         status: "published",
         updatedAt: "4h ago",
@@ -107,9 +107,9 @@ export function createSeedAdminState(): AdminPlatformState {
         ownerName: "Dr. Hannah Lindqvist",
         email: "h.lindqvist@karolinska-fellow.se",
         role: "Thoracic Oncologist",
-        rolePreset: "physician",
+        rolePreset: "doctor",
         location: "Stockholm",
-        themeId: "archival",
+        themeId: themeAt(2),
         plan: "pro",
         status: "published",
         updatedAt: "6h ago",
@@ -125,9 +125,9 @@ export function createSeedAdminState(): AdminPlatformState {
         ownerName: "Kenji Takahashi",
         email: "studio@takahashi-form.jp",
         role: "Industrial Designer",
-        rolePreset: "designer",
+        rolePreset: "freelancer",
         location: "Tokyo & Basel",
-        themeId: "galleria",
+        themeId: themeAt(3),
         plan: "pro",
         status: "published",
         updatedAt: "1d ago",
@@ -142,9 +142,9 @@ export function createSeedAdminState(): AdminPlatformState {
         ownerName: "Claire Beaumont",
         email: "c.beaumont@arbitration-chambers.fr",
         role: "International Arbitrator",
-        rolePreset: "advisor",
+        rolePreset: "consultant",
         location: "Paris & Geneva",
-        themeId: "archival",
+        themeId: themeAt(0),
         plan: "free",
         status: "published",
         updatedAt: "1d ago",
@@ -161,7 +161,7 @@ export function createSeedAdminState(): AdminPlatformState {
         role: "Energy Systems Fellow",
         rolePreset: "researcher",
         location: "Oxford",
-        themeId: "monograph",
+        themeId: themeAt(1),
         plan: "free",
         status: "published",
         updatedAt: "2d ago",
@@ -176,9 +176,9 @@ export function createSeedAdminState(): AdminPlatformState {
         ownerName: "Prof. Matteo Conti",
         email: "m.conti@polimi-urban.it",
         role: "Civic Urbanist",
-        rolePreset: "architect",
+        rolePreset: "consultant",
         location: "Milan",
-        themeId: "broadsheet",
+        themeId: themeAt(0),
         plan: "free",
         status: "draft",
         updatedAt: "3d ago",
@@ -193,9 +193,9 @@ export function createSeedAdminState(): AdminPlatformState {
         ownerName: "Ingrid Solberg",
         email: "ingrid@solberg-quant.no",
         role: "Quantitative Risk Advisor",
-        rolePreset: "advisor",
+        rolePreset: "consultant",
         location: "Oslo & London",
-        themeId: "obsidian",
+        themeId: themeAt(1),
         plan: "free",
         status: "suspended",
         updatedAt: "5d ago",
@@ -279,10 +279,10 @@ export function createSeedAdminState(): AdminPlatformState {
         lastCheckedAt: "18m ago",
       },
     ],
-    themeControls: STUDIO_THEME_LIST.map((t) => ({
+    themeControls: THEME_LIST.map((t) => ({
       themeId: t.id,
       tier: t.tier,
-      featured: t.id === "atelier" || t.id === "broadsheet",
+      featured: t.id === THEME_LIST.find((theme) => theme.tier === "pro")?.id,
     })),
   };
 }
@@ -390,7 +390,7 @@ export function verifyDomainRecord(
 
 export function toggleThemeTier(
   state: AdminPlatformState,
-  themeId: StudioThemeId,
+  themeId: ThemeId,
 ): AdminPlatformState {
   return {
     ...state,
@@ -404,7 +404,7 @@ export function toggleThemeTier(
 
 export function toggleThemeFeatured(
   state: AdminPlatformState,
-  themeId: StudioThemeId,
+  themeId: ThemeId,
 ): AdminPlatformState {
   return {
     ...state,
