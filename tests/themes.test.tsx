@@ -25,6 +25,10 @@ import {
 import { FooterBadge } from "../src/themes/components/FooterBadge";
 import { CoverArt, type CoverVariant } from "../src/themes/components/CoverArt";
 import { FramedMedia } from "../src/themes/components/FramedMedia";
+import {
+  buildResponsiveImagePlan,
+  detectImageFormat,
+} from "../src/themes/components/responsive-image";
 import { InquiryForm } from "../src/themes/components/InquiryForm";
 import { MonogramAvatar, contrastForeground, relativeLuminance } from "../src/themes/components/MonogramAvatar";
 import { SafeLink, formatPrimaryActionHref, formatSafeHttpsUrl } from "../src/themes/components/SafeLink";
@@ -321,6 +325,112 @@ describe("shared media slot & deterministic cover", () => {
 
     const bad = render(<FramedMedia ratio="16 / 9" src="javascript:alert(1)" slotLabel="Cover" />);
     expect(bad).not.toContain("<img");
+  });
+
+  it("renders a picture with honest format sources, single-candidate srcset, sizes, and explicit dimensions", () => {
+    const webp = render(
+      <FramedMedia
+        ratio="4 / 3"
+        slotLabel="Project image"
+        src="https://assets.monogram.cv/users/u1/work.webp?v=1"
+        alt="Work image"
+        eager
+      />,
+    );
+    expect(webp).toContain("<picture");
+    expect(webp).toContain('<source type="image/webp"');
+    expect(webp).toContain(
+      'srcset="https://assets.monogram.cv/users/u1/work.webp?v=1 1200w"',
+    );
+    expect(webp).toContain('sizes="(min-width: 1024px) 50vw, 100vw"');
+    expect(webp).toContain('width="1200"');
+    expect(webp).toContain('height="900"');
+    expect(webp).toContain('loading="eager"');
+    expect(webp).toContain('decoding="async"');
+    expect(webp).toContain('alt="Work image"');
+    expect(webp).not.toContain("w=640");
+    expect(webp).not.toContain("1x");
+
+    const avif = render(
+      <FramedMedia
+        ratio="16 / 9"
+        src="https://assets.monogram.cv/users/u1/photo.avif"
+        alt="AVIF image"
+      />,
+    );
+    expect(avif).toContain('<source type="image/avif"');
+    expect(avif).not.toContain('<source type="image/webp"');
+    expect(avif).toContain('loading="lazy"');
+    expect(avif).toContain('width="1200"');
+    expect(avif).toContain('height="675"');
+
+    const jpeg = render(
+      <FramedMedia
+        ratio="1 / 1"
+        src="https://assets.monogram.cv/users/u1/photo.jpg"
+        alt="JPEG image"
+      />,
+    );
+    expect(jpeg).toContain("<picture");
+    expect(jpeg).not.toContain("<source");
+    expect(jpeg).toContain('srcset="https://assets.monogram.cv/users/u1/photo.jpg 1200w"');
+    expect(jpeg).toContain('sizes="');
+  });
+
+  it("detects our KV /media route as WebP and keeps inline webp data URLs simple", () => {
+    expect(detectImageFormat("https://monogram.cv/media/users/u1/avatar.webp?v=2")).toBe("webp");
+    expect(detectImageFormat("https://assets.monogram.cv/users/u1/work.avif")).toBe("avif");
+    expect(detectImageFormat("https://assets.monogram.cv/users/u1/work.jpg")).toBe("other");
+
+    const kv = render(
+      <FramedMedia
+        ratio="1 / 1"
+        src="https://monogram.cv/media/users/u1/avatar.webp?v=2"
+        alt="Avatar"
+      />,
+    );
+    expect(kv).toContain('<source type="image/webp"');
+    expect(kv).toContain('srcset="https://monogram.cv/media/users/u1/avatar.webp?v=2 1200w"');
+
+    const data = render(
+      <FramedMedia ratio="1 / 1" src="data:image/webp;base64,AAAA" alt="Preview" />,
+    );
+    expect(data).toContain("<img");
+    expect(data).toContain('src="data:image/webp;base64,AAAA"');
+    expect(data).not.toContain("<source");
+    expect(data).not.toContain("srcset=");
+    expect(data).toContain('width="1200"');
+    expect(data).toContain('height="1200"');
+  });
+
+  it("keeps the framed fallback markup and runtime hook intact for failed picture loads", () => {
+    const html = render(
+      <FramedMedia
+        ratio="4 / 3"
+        slotLabel="Project image"
+        src="https://assets.monogram.cv/users/u1/work.webp"
+        alt="Work"
+        monogram="AR"
+      />,
+    );
+    expect(html).toContain("<picture");
+    expect(html).toContain("data-media-img");
+    expect(html).toContain("data-media-fallback");
+    expect(html).toContain("m-media__fallback");
+    expect(html).toContain("hidden");
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain("Project image · 4:3");
+
+    const plan = buildResponsiveImagePlan(
+      "https://assets.monogram.cv/users/u1/work.webp",
+      1200,
+    );
+    expect(plan.sources).toHaveLength(1);
+    expect(plan.sources[0]).toMatchObject({
+      type: "image/webp",
+      srcset: "https://assets.monogram.cv/users/u1/work.webp 1200w",
+    });
+    expect(buildResponsiveImagePlan("data:image/webp;base64,AAAA", 1200).srcset).toBeUndefined();
   });
 
   it("CoverArt renders deterministic aria-hidden SVG for all 4 new variants", () => {
