@@ -133,9 +133,11 @@ function expectedTenantHosts(portfolio: PortfolioRecord, deps: InquiryServiceDep
   return [`${portfolio.slug}.${appHost}`, appHost, ...extra.map(normalizeHostname)];
 }
 
-/** Pages branch previews share the *.pages.dev app plane when the app host does. */
+/** Pages branch previews share the same project subdomain: <branch>.<appHost>. */
 function isPreviewAppHost(host: string, appHost: string): boolean {
-  return appHost.endsWith(".pages.dev") && host.endsWith(".pages.dev") && host !== "pages.dev";
+  const app = normalizeHostname(appHost);
+  const h = normalizeHostname(host);
+  return app.endsWith(".pages.dev") && (h === app || h.endsWith(`.${app}`));
 }
 
 /** Validate the Origin/Referer against the app host and this portfolio's tenant hosts. */

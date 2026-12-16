@@ -160,6 +160,18 @@ describe("inquiry submission", () => {
     expect(stored).toHaveLength(1);
   });
 
+  it("rejects another project's pages.dev origin (no open redirect)", async () => {
+    const portfolio = makePortfolio();
+    const { deps, stored } = makeDeps(portfolio);
+    const outcome = await submitInquiry(
+      deps,
+      formRequest(validFields, { origin: "https://evil-project.pages.dev" }),
+    );
+    expect(outcome.status).toBe(403);
+    expect(outcome.json?.code).toBe("ORIGIN_NOT_ALLOWED");
+    expect(stored).toHaveLength(0);
+  });
+
   it("does not allow Pages preview origins when APP_HOST is not on pages.dev", async () => {
     const portfolio = makePortfolio();
     const { deps } = makeDeps(portfolio, { appHost: "example.com" });
