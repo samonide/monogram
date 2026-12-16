@@ -435,7 +435,7 @@ describe("POST /api/media/upload-url route", () => {
     expect(body.code).toBe("MEDIA_NOT_CONFIGURED");
   });
 
-  it("200s with a presigned URL when R2 env is configured", async () => {
+  it("200s with a presigned R2 URL when ASSETS_BASE_URL is an R2-served origin", async () => {
     const res = await uploadUrlPOST(
       routeContext(
         { kind: "project", itemId: "w1", contentType: "image/webp", sizeBytes: 42_000 },
@@ -443,6 +443,7 @@ describe("POST /api/media/upload-url route", () => {
           auth: () => ({ userId: "user_123" }),
           runtime: {
             env: {
+              ASSETS_BASE_URL: "https://media.example.test",
               R2_ACCOUNT_ID: CREDS.accountId,
               R2_ACCESS_KEY_ID: CREDS.accessKeyId,
               R2_SECRET_ACCESS_KEY: CREDS.secretAccessKey,
@@ -455,7 +456,9 @@ describe("POST /api/media/upload-url route", () => {
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.key).toBe("users/user_123/projects/w1.webp");
     expect(String(body.uploadUrl)).toContain("r2.cloudflarestorage.com");
-    expect(String(body.publicUrl)).toContain("users/user_123/projects/w1.webp?v=");
+    expect(String(body.publicUrl)).toMatch(
+      /^https:\/\/media\.example\.test\/users\/user_123\/projects\/w1\.webp\?v=/,
+    );
     expect(body.requiredHeaders).toEqual({
       "Content-Type": "image/webp",
       "Cache-Control": R2_IMMUTABLE_CACHE_CONTROL,
@@ -463,6 +466,7 @@ describe("POST /api/media/upload-url route", () => {
   });
 
   it("200s with a gallery presigned URL including imageId", async () => {
+    const assetsBaseUrl = "https://media.example.test";
     const res = await uploadUrlPOST(
       routeContext(
         {
@@ -476,6 +480,7 @@ describe("POST /api/media/upload-url route", () => {
           auth: () => ({ userId: "user_123" }),
           runtime: {
             env: {
+              ASSETS_BASE_URL: assetsBaseUrl,
               R2_ACCOUNT_ID: CREDS.accountId,
               R2_ACCESS_KEY_ID: CREDS.accessKeyId,
               R2_SECRET_ACCESS_KEY: CREDS.secretAccessKey,
@@ -487,17 +492,84 @@ describe("POST /api/media/upload-url route", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.key).toBe("users/user_123/projects/w1/g1.webp");
-    expect(String(body.publicUrl)).toContain("users/user_123/projects/w1/g1.webp?v=");
-    expect(
-      isAllowedAssetUrl(String(body.publicUrl), "https://monogram-cv.pages.dev/media", "user_123"),
-    ).toBe(true);
-    expect(
-      isAllowedAssetUrl(
-        String(body.publicUrl),
-        "https://monogram-cv.pages.dev/media",
-        "user_other",
+    expect(String(body.publicUrl)).toMatch(
+      /^https:\/\/media\.example\.test\/users\/user_123\/projects\/w1\/g1\.webp\?v=/,
+    );
+    expect(isAllowedAssetUrl(String(body.publicUrl), assetsBaseUrl, "user_123")).toBe(true);
+    expect(isAllowedAssetUrl(String(body.publicUrl), assetsBaseUrl, "user_other")).toBe(false);
+  });
+
+  it("uses the KV upload route when R2 is configured but ASSETS_BASE_URL is the Pages /media route", async () => {
+    const { kv } = makeMemoryKv();
+    const env = {
+      APP_HOST: "monogram-cv.pages.dev",
+      ASSETS_BASE_URL: "https://monogram-cv.pages.dev/media",
+      R2_ACCOUNT_ID: CREDS.accountId,
+      R2_ACCESS_KEY_ID: CREDS.accessKeyId,
+      R2_SECRET_ACCESS_KEY: CREDS.secretAccessKey,
+      KV: kv,
+      CLERK_SECRET_KEY: "test_secret",
+    };
+    const res = await uploadUrlPOST(
+      routeContext(
+        { kind: "avatar", contentType: "image/webp", sizeBytes: 1200 },
+        { auth: () => ({ userId: "user_r2_kv" }), runtime: { env } },
       ),
-    ).toBe(false);
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.key).toBe("users/user_r2_kv/avatar.webp");
+    expect(String(body.uploadUrl)).toContain("https://monogram-cv.pages.dev/api/media/upload?");
+    expect(String(body.uploadUrl)).not.toContain("r2.cloudflarestorage.com");
+    expect(String(body.publicUrl)).toContain(
+      "https://monogram-cv.pages.dev/media/users/user_r2_kv/avatar.webp?v=",
+    );
+
+    const payload = new Uint8Array([82, 73, 70, 70, 4, 5, 6]).buffer;
+    const putRes = await uploadPUT({
+      request: new Request(String(body.uploadUrl), {
+        method: "PUT",
+        headers: body.requiredHeaders as Record<string, string>,
+        body: payload,
+      }),
+      locals: {
+        auth: () => ({ userId: "user_r2_kv" }),
+        runtime: { env: { KV: kv, CLERK_SECRET_KEY: "test_secret" } },
+      },
+    } as unknown as Parameters<typeof uploadPUT>[0]);
+    expect(putRes.status).toBe(200);
+
+    const getRes = await mediaFileGET({
+      params: { key: "users/user_r2_kv/avatar.webp" },
+      locals: { runtime: { env: { KV: kv } } },
+    } as unknown as Parameters<typeof mediaFileGET>[0]);
+    expect(getRes.status).toBe(200);
+    expect(new Uint8Array(await getRes.arrayBuffer())).toEqual(
+      new Uint8Array([82, 73, 70, 70, 4, 5, 6]),
+    );
+  });
+
+  it("503s when R2 is configured for the KV-only Pages /media route without KV bound", async () => {
+    const res = await uploadUrlPOST(
+      routeContext(
+        { kind: "avatar", contentType: "image/webp", sizeBytes: 1200 },
+        {
+          auth: () => ({ userId: "user_123" }),
+          runtime: {
+            env: {
+              APP_HOST: "monogram-cv.pages.dev",
+              ASSETS_BASE_URL: "https://monogram-cv.pages.dev/media",
+              R2_ACCOUNT_ID: CREDS.accountId,
+              R2_ACCESS_KEY_ID: CREDS.accessKeyId,
+              R2_SECRET_ACCESS_KEY: CREDS.secretAccessKey,
+            },
+          },
+        },
+      ),
+    );
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as { code?: string };
+    expect(body.code).toBe("MEDIA_NOT_CONFIGURED");
   });
 
   it("400s on traversal without touching R2", async () => {

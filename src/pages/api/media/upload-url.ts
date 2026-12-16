@@ -11,9 +11,10 @@ import {
 export const prerender = false;
 
 /**
- * POST /api/media/upload-url — returns a 60-second presigned R2 PUT URL
- * for a client-compressed WebP (avatar or project thumbnail). The
- * browser uploads bytes directly to R2; nothing flows through here.
+ * POST /api/media/upload-url — returns a 60-second upload URL for a
+ * client-compressed WebP (avatar, thumbnail or gallery image). When
+ * ASSETS_BASE_URL is the Pages /media route it returns a signed KV upload
+ * URL; otherwise it presigns a direct R2 PUT URL for an R2-served origin.
  */
 export const POST: APIRoute = async (context) => {
   const auth = authenticatedUser(context.locals);

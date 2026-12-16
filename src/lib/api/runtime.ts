@@ -97,7 +97,34 @@ export function getR2Config(env: RuntimeEnv): R2Config {
   };
 }
 
-/** Media service deps from `locals.runtime.env` (uses KV free tier when R2 is unconfigured). */
+/**
+ * True when `assetsBaseUrl` points at this Pages app's KV-backed /media
+ * route. R2 presigned uploads cannot be served there, so uploads must stay
+ * on the signed KV path or their publicUrl 404s.
+ */
+export function isAppMediaRouteBase(
+  env: RuntimeEnv,
+  assetsBaseUrl: string,
+  requestOrigin?: string,
+): boolean {
+  const normalized = assetsBaseUrl.trim().replace(/\/+$/, "").toLowerCase();
+  if (!normalized) return false;
+  const candidates = [`https://${getAppHost(env)}/media`];
+  if (requestOrigin) {
+    try {
+      candidates.push(`${new URL(requestOrigin).origin}/media`);
+    } catch {
+      // Ignore malformed request origins; APP_HOST still covers production.
+    }
+  }
+  return candidates.some((candidate) => candidate.toLowerCase() === normalized);
+}
+
+/**
+ * Media service deps from `locals.runtime.env`. Uses the signed KV upload
+ * path when R2 is unconfigured, or when R2 is configured but ASSETS_BASE_URL
+ * points at our own KV-backed /media route (where R2 objects are not served).
+ */
 export function buildMediaServiceDeps(
   locals: App.Locals,
   requestOrigin?: string,
@@ -105,8 +132,9 @@ export function buildMediaServiceDeps(
   const env = runtimeEnv(locals);
   const config = getR2Config(env);
   const hasKv = Boolean(env.KV);
+  const useR2 = config.configured && !isAppMediaRouteBase(env, config.assetsBaseUrl, requestOrigin);
   return {
-    r2: config,
+    r2: useR2 ? config : null,
     bucketName: config.bucketName,
     assetsBaseUrl: config.assetsBaseUrl,
     ...(hasKv
