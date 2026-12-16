@@ -27,6 +27,7 @@ import {
   type EditorSection,
 } from "../console/portfolio-draft";
 import { DashboardEditor } from "./DashboardEditor";
+import { DashboardInquiries } from "./DashboardInquiries";
 
 export interface DashboardAppProps {
   appHost?: string;
@@ -35,7 +36,13 @@ export interface DashboardAppProps {
 }
 
 type DashboardStatus = "loading" | "ready" | "empty" | "conflict" | "error";
-export type DashboardTab = "overview" | "editor" | "domains" | "subscription" | "account";
+export type DashboardTab =
+  | "overview"
+  | "editor"
+  | "inquiries"
+  | "domains"
+  | "subscription"
+  | "account";
 
 export const DASHBOARD_TABS: ReadonlyArray<{
   id: DashboardTab;
@@ -44,6 +51,7 @@ export const DASHBOARD_TABS: ReadonlyArray<{
 }> = [
   { id: "overview", label: "Overview", hint: "Status at a glance" },
   { id: "editor", label: "Editor", hint: "Page content and preview" },
+  { id: "inquiries", label: "Inquiries", hint: "Messages from your page" },
   { id: "domains", label: "Domains", hint: "Custom domain" },
   { id: "subscription", label: "Subscription", hint: "Plan and billing" },
   { id: "account", label: "Account", hint: "Sign-in and profile" },
@@ -867,6 +875,8 @@ export function DashboardApp({
     />
   );
 
+  const inquiriesTab = <DashboardInquiries enabled={Boolean(profile?.inquiry?.enabled)} />;
+
   const domainsTab = (
     <div>
       <DomainSettings
@@ -926,6 +936,7 @@ export function DashboardApp({
     <>
       {tab === "overview" && overview}
       {tab === "editor" && editorTab}
+      {tab === "inquiries" && inquiriesTab}
       {tab === "domains" && domainsTab}
       {tab === "subscription" && subscriptionTab}
       {tab === "account" && accountTab}

@@ -40,9 +40,9 @@ function renderEditor() {
 }
 
 describe("DashboardApp SSR", () => {
-  it("renders the five dashboard tabs in order, without the old Page tab", () => {
+  it("renders the dashboard tabs in order, without the old Page tab", () => {
     const html = render(<DashboardApp appHost="monogram-cv.pages.dev" hasClerk={true} />);
-    for (const label of ["Overview", "Editor", "Domains", "Subscription", "Account"]) {
+    for (const label of ["Overview", "Editor", "Inquiries", "Domains", "Subscription", "Account"]) {
       expect(html).toContain(label);
     }
     expect(html).not.toContain(">Page<");
@@ -50,11 +50,13 @@ describe("DashboardApp SSR", () => {
     expect(DASHBOARD_TABS.map((item) => item.id)).toEqual([
       "overview",
       "editor",
+      "inquiries",
       "domains",
       "subscription",
       "account",
     ]);
     expect(parseDashboardTab("editor")).toBe("editor");
+    expect(parseDashboardTab("inquiries")).toBe("inquiries");
     expect(parseDashboardTab("bogus")).toBe("overview");
   });
 
