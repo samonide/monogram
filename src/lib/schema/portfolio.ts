@@ -29,7 +29,7 @@ import {
 
 export const ThemeIdSchema = z.enum(NEW_THEME_IDS);
 export type { ThemeId };
-export { ALL_THEME_IDS, DEFAULT_THEME_ID, FREE_THEME_IDS, migrateThemeId };
+export { ALL_THEME_IDS, DEFAULT_THEME_ID, FREE_THEME_IDS, migrateProfileTheme, migrateThemeId };
 
 export const SectionKeySchema = z.enum([
   "about",

@@ -24,7 +24,7 @@ function makePortfolio(overrides: Partial<PortfolioRecord> = {}): PortfolioRecor
     id: "p1",
     userId: "user_1",
     slug: "jane-doe",
-    themeId: "clean-swiss",
+    themeId: "precision-index",
     draftJson: PROFILE,
     publishedJson: PROFILE,
     isPublished: true,

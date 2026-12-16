@@ -376,7 +376,7 @@ describe("createPortfolioForUser", () => {
   it("returns 403 PLAN_UPGRADE_REQUIRED for a Free user with a Pro theme", async () => {
     const { deps, portfolioRepo } = makeDeps();
     const proProfile = makeValidProfile({
-      theme: { id: "editorial-serif", accentColor: "#0F172A", hideFooterBadge: false },
+      theme: { id: "editorial-profile", accentColor: "#0F172A", hideFooterBadge: false },
     });
     const outcome = await createPortfolioForUser(
       deps,
@@ -392,7 +392,7 @@ describe("createPortfolioForUser", () => {
   it("with normalizeForPlan:true persists the normalized profile + notice", async () => {
     const { deps, portfolioRepo } = makeDeps();
     const proProfile = makeValidProfile({
-      theme: { id: "warm-minimal", accentColor: "#0F172A", hideFooterBadge: true },
+      theme: { id: "gallery-room", accentColor: "#0F172A", hideFooterBadge: true },
       work: { enabled: true, items: makeWorkItems(6) },
     });
     const outcome = await createPortfolioForUser(
@@ -404,7 +404,7 @@ describe("createPortfolioForUser", () => {
     const notices = outcome.body.normalizedNotice as string[];
     expect(notices.length).toBeGreaterThanOrEqual(2);
     const stored = await portfolioRepo.getByUserId("user_free");
-    expect(stored?.draftJson.theme.id).toBe("clean-swiss");
+    expect(stored?.draftJson.theme.id).toBe("precision-index");
     expect(stored?.draftJson.theme.hideFooterBadge).toBe(false);
     expect(stored?.draftJson.work.items).toHaveLength(4);
   });
@@ -413,7 +413,7 @@ describe("createPortfolioForUser", () => {
     const { deps, userRepo } = makeDeps();
     await userRepo.upsertUser({ id: "user_pro", email: "pro@example.com", plan: "pro" });
     const proProfile = makeValidProfile({
-      theme: { id: "editorial-serif", accentColor: "#172554", hideFooterBadge: true },
+      theme: { id: "editorial-profile", accentColor: "#172554", hideFooterBadge: true },
       work: { enabled: true, items: makeWorkItems(6) },
     });
     const outcome = await createPortfolioForUser(
@@ -424,7 +424,7 @@ describe("createPortfolioForUser", () => {
     expect(outcome.status).toBe(201);
     expect(outcome.body.normalizedNotice).toBeUndefined();
     const portfolio = outcome.body.portfolio as PortfolioRecord;
-    expect(portfolio.draftJson.theme.id).toBe("editorial-serif");
+    expect(portfolio.draftJson.theme.id).toBe("editorial-profile");
     expect(portfolio.draftJson.work.items).toHaveLength(6);
   });
 
@@ -488,7 +488,7 @@ describe("updatePortfolioForUser", () => {
     expect(bad.status).toBe(400);
 
     const proTheme = makeValidProfile({
-      theme: { id: "warm-minimal", accentColor: "#0F172A", hideFooterBadge: false },
+      theme: { id: "gallery-room", accentColor: "#0F172A", hideFooterBadge: false },
     });
     const forbidden = await updatePortfolioForUser(deps, auth, { draftJson: proTheme });
     expect(forbidden.status).toBe(403);
@@ -579,7 +579,7 @@ describe("publish / unpublish", () => {
       userId: "user_free",
       slug: "free-user",
       draftJson: makeValidProfile({
-        theme: { id: "editorial-serif", accentColor: "#172554", hideFooterBadge: false },
+        theme: { id: "editorial-profile", accentColor: "#172554", hideFooterBadge: false },
       }),
     });
     const outcome = await publishPortfolioForUser(deps, {
