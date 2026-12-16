@@ -1,6 +1,10 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { DomainRecord, PortfolioRecord, UserRecord } from "../../lib/repos/types";
-import type { Plan } from "../../lib/schema/portfolio";
+import type {
+  Plan,
+  PortfolioSchemaV1 as PortfolioProfile,
+} from "../../lib/schema/portfolio";
 import { buildTenantBaseUrl } from "../../lib/routing/host";
 import {
   claimDraftWithSlug,
@@ -9,24 +13,46 @@ import {
 } from "../console/onboarding-claim";
 import { createOnboardingDeps, fetchJson } from "../console/onboarding-client";
 import { BillingSettings, type BillingPeriodEnd } from "../console/BillingSettings";
-import { DomainSettings, type DomainSettingsDomain } from "../console/DomainSettings";
+import {
+  DomainSettings,
+  domainStatusLabel,
+  domainSslStatusLabel,
+  type DomainSettingsDomain,
+} from "../console/DomainSettings";
 import { QrModal } from "../console/QrModal";
+import {
+  cleanPortfolioDraft,
+  validatePortfolioDraft,
+  type DraftValidationError,
+  type EditorSection,
+} from "../console/portfolio-draft";
+import { DashboardEditor } from "./DashboardEditor";
 
 export interface DashboardAppProps {
   appHost?: string;
   hasClerk?: boolean;
+  initialTab?: DashboardTab;
 }
 
 type DashboardStatus = "loading" | "ready" | "empty" | "conflict" | "error";
-type DashboardTab = "overview" | "page" | "domains" | "subscription" | "account";
+export type DashboardTab = "overview" | "editor" | "domains" | "subscription" | "account";
 
-const TABS: Array<{ id: DashboardTab; label: string; hint: string }> = [
+export const DASHBOARD_TABS: ReadonlyArray<{
+  id: DashboardTab;
+  label: string;
+  hint: string;
+}> = [
   { id: "overview", label: "Overview", hint: "Status at a glance" },
-  { id: "page", label: "Page", hint: "Address, publish, QR" },
+  { id: "editor", label: "Editor", hint: "Page content and preview" },
   { id: "domains", label: "Domains", hint: "Custom domain" },
   { id: "subscription", label: "Subscription", hint: "Plan and billing" },
   { id: "account", label: "Account", hint: "Sign-in and profile" },
 ];
+
+export function parseDashboardTab(raw: string | null | undefined): DashboardTab {
+  const match = DASHBOARD_TABS.find((item) => item.id === raw);
+  return match ? match.id : "overview";
+}
 
 type ConsoleUserLike = Partial<UserRecord> & {
   subscriptionStatus?: string | null;
@@ -40,12 +66,30 @@ function openClerkProfile(): void {
   clerk?.openUserProfile?.();
 }
 
-export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: DashboardAppProps) {
+const focusRing =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900";
+const secondaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
+const primaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 ${focusRing}`;
+
+export function DashboardApp({
+  appHost = "monogram.cv",
+  hasClerk = false,
+  initialTab = "overview",
+}: DashboardAppProps) {
   const [status, setStatus] = useState<DashboardStatus>("loading");
-  const [tab, setTab] = useState<DashboardTab>("overview");
+  const [tab, setTab] = useState<DashboardTab>(initialTab);
   const [plan, setPlan] = useState<Plan>("free");
   const [email, setEmail] = useState<string | null>(null);
   const [portfolio, setPortfolio] = useState<PortfolioRecord | null>(null);
+  const [profile, setProfile] = useState<PortfolioProfile | null>(null);
+  const [savedProfile, setSavedProfile] = useState<PortfolioProfile | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [activeSection, setActiveSection] = useState<EditorSection>("identity");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [focusFieldId, setFocusFieldId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
   const [slug, setSlug] = useState("");
   const [slugInput, setSlugInput] = useState("");
   const [isPublished, setIsPublished] = useState(false);
@@ -58,6 +102,7 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const [showAddressEditor, setShowAddressEditor] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showBillingSuccess, setShowBillingSuccess] = useState(false);
   const [conflict, setConflict] = useState<{
@@ -71,6 +116,7 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
     nextPortfolio: PortfolioRecord,
     user?: ConsoleUserLike | null,
     domainArg?: DomainRecord | null,
+    options?: { syncDraft?: boolean },
   ) => {
     setPortfolio(nextPortfolio);
     setSlug(nextPortfolio.slug);
@@ -90,7 +136,16 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
     if (user && "billingProvider" in user) {
       setBillingProvider(user.billingProvider ?? null);
     }
+    // Undefined = keep current domain (save/publish responses don't carry it).
     if (domainArg !== undefined) setDomain(domainArg ?? null);
+    if (options?.syncDraft !== false) {
+      const nextProfile = structuredClone(nextPortfolio.draftJson) as PortfolioProfile;
+      setProfile(nextProfile);
+      setSavedProfile(structuredClone(nextProfile));
+      setDirty(false);
+      setFieldErrors({});
+      setSavedFlash(false);
+    }
     setStatus("ready");
   };
 
@@ -147,6 +202,10 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
     if (typeof window !== "undefined") {
       try {
         const params = new URLSearchParams(window.location.search);
+        const rawTab = params.get("tab");
+        if (rawTab && DASHBOARD_TABS.some((item) => item.id === rawTab)) {
+          setTab(rawTab as DashboardTab);
+        }
         if (params.get("billing") === "success") {
           billingSuccess = true;
           setShowBillingSuccess(true);
@@ -159,7 +218,7 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
           );
         }
       } catch {
-        // Non-browser environment: skip billing-return handling.
+        // Non-browser environment: skip URL state handling.
       }
     }
     void (async () => {
@@ -183,6 +242,31 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!savedFlash || typeof window === "undefined") return;
+    const timer = window.setTimeout(() => setSavedFlash(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [savedFlash]);
+
+  useEffect(() => {
+    if (!dirty || typeof window === "undefined") return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      (event as unknown as { returnValue: string }).returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
+
+  useEffect(() => {
+    if (!focusFieldId || typeof document === "undefined") return;
+    const target =
+      document.getElementById(focusFieldId) ??
+      document.getElementById(`editor-tab-${activeSection}`);
+    target?.focus();
+    setFocusFieldId(null);
+  }, [focusFieldId, activeSection]);
+
   const runAction = async (action: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -195,6 +279,145 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
     }
   };
 
+  const discardDraft = () => {
+    if (savedProfile) setProfile(structuredClone(savedProfile));
+    setDirty(false);
+    setFieldErrors({});
+    setSavedFlash(false);
+  };
+
+  const syncTabUrl = (nextTab: DashboardTab) => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (nextTab === "overview") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", nextTab);
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+  };
+
+  const changeTab = (nextTab: DashboardTab) => {
+    if (nextTab === tab) return;
+    if (dirty) {
+      if (
+        typeof window !== "undefined" &&
+        !window.confirm("Discard unsaved changes?")
+      ) {
+        return;
+      }
+      discardDraft();
+    }
+    setTab(nextTab);
+    syncTabUrl(nextTab);
+  };
+
+  const persistDraft = async (draft: PortfolioProfile): Promise<PortfolioRecord> => {
+    const { status: code, body } = await fetchJson("/api/portfolio", {
+      method: "PATCH",
+      body: JSON.stringify({ draftJson: draft }),
+    });
+    if (code !== 200) {
+      throw new Error(String(body.error ?? "Could not save your draft."));
+    }
+    return body.portfolio as PortfolioRecord;
+  };
+
+  const presentValidationErrors = (errors: DraftValidationError[], message: string) => {
+    const map: Record<string, string> = {};
+    for (const item of errors) {
+      if (!map[item.fieldId]) map[item.fieldId] = item.message;
+    }
+    setFieldErrors(map);
+    setError(message);
+    const first = errors[0];
+    if (first) {
+      setActiveSection(first.section);
+      setFocusFieldId(first.fieldId);
+    }
+  };
+
+  const handleProfileChange = (next: PortfolioProfile) => {
+    setProfile(next);
+    setDirty(true);
+    setFieldErrors({});
+    setSavedFlash(false);
+    setError(null);
+  };
+
+  const saveDraft = async (): Promise<boolean> => {
+    if (!profile || saving || publishing) return false;
+    const cleaned = cleanPortfolioDraft(profile);
+    const validationErrors = validatePortfolioDraft(cleaned);
+    if (validationErrors.length) {
+      presentValidationErrors(validationErrors, "Fix the highlighted fields before saving.");
+      return false;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const updated = await persistDraft(cleaned);
+      applyPortfolio(updated, { plan } as UserRecord, undefined, { syncDraft: true });
+      setSavedFlash(true);
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save your draft.");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const publish = async (): Promise<void> => {
+    if (!profile || saving || publishing) return;
+    const cleaned = cleanPortfolioDraft(profile);
+    const validationErrors = validatePortfolioDraft(cleaned);
+    if (validationErrors.length) {
+      presentValidationErrors(validationErrors, "Fix the highlighted fields before publishing.");
+      return;
+    }
+    setPublishing(true);
+    setError(null);
+    try {
+      await persistDraft(cleaned);
+      const { status: code, body } = await fetchJson("/api/portfolio/publish", {
+        method: "POST",
+      });
+      if (code !== 200) {
+        throw new Error(String(body.error ?? "Could not publish."));
+      }
+      const published = body.portfolio as PortfolioRecord;
+      applyPortfolio(published, { plan } as UserRecord, undefined, { syncDraft: true });
+      setNotice(
+        `Published at ${String(body.liveUrl ?? `${published.slug}.${appHost}`)}`,
+      );
+    } catch (err) {
+      // Keep the draft and dirty flag so the user can retry.
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not publish. Your draft is kept — please try again.",
+      );
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const unpublish = () => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm("Unpublish your site? Your draft is kept.")
+    ) {
+      return;
+    }
+    return runAction(async () => {
+      const { status: code, body } = await fetchJson("/api/portfolio/unpublish", {
+        method: "POST",
+      });
+      if (code !== 200) throw new Error(String(body.error ?? "Could not unpublish."));
+      const updated = body.portfolio as PortfolioRecord;
+      applyPortfolio(updated, { plan } as UserRecord, undefined, { syncDraft: false });
+      setNotice("Unpublished — your draft is kept, the public site is down.");
+    });
+  };
+
   const renameSlug = () =>
     runAction(async () => {
       const nextSlug = slugInput.trim().toLowerCase();
@@ -203,32 +426,15 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
         method: "PATCH",
         body: JSON.stringify({ slug: nextSlug }),
       });
-      if (code !== 200) throw new Error(String(body.error ?? "Could not change your handle."));
+      if (code !== 200) throw new Error(String(body.error ?? "Could not change your page address."));
       const updated = body.portfolio as PortfolioRecord;
-      applyPortfolio(updated, { plan } as UserRecord);
+      applyPortfolio(updated, { plan } as UserRecord, undefined, { syncDraft: false });
+      setShowAddressEditor(false);
       setNotice(
         updated.isPublished
           ? `Your site moved to ${nextSlug}.${appHost} — the old address now returns 404.`
-          : "Handle updated.",
+          : "Page address updated.",
       );
-    });
-
-  const publish = () =>
-    runAction(async () => {
-      const { status: code, body } = await fetchJson("/api/portfolio/publish", { method: "POST" });
-      if (code !== 200) throw new Error(String(body.error ?? "Could not publish."));
-      const published = body.portfolio as PortfolioRecord;
-      applyPortfolio(published, { plan } as UserRecord);
-      setNotice(`Published at ${String(body.liveUrl ?? `${published.slug}.${appHost}`)}`);
-    });
-
-  const unpublish = () =>
-    runAction(async () => {
-      const { status: code, body } = await fetchJson("/api/portfolio/unpublish", { method: "POST" });
-      if (code !== 200) throw new Error(String(body.error ?? "Could not unpublish."));
-      const updated = body.portfolio as PortfolioRecord;
-      applyPortfolio(updated, { plan } as UserRecord);
-      setNotice("Unpublished — your draft is kept, the public site is down.");
     });
 
   const openBillingCheckout = async (): Promise<void> => {
@@ -286,7 +492,7 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
       ? buildTenantBaseUrl(activeDomain, devPort)
       : buildTenantBaseUrl(`${slug}.${appHost}`, devPort)
     : "";
-  const pageTitle = portfolio?.draftJson?.identity?.fullName ?? "Your page";
+  const pageTitle = profile?.identity.fullName ?? "Your page";
 
   const copyUrl = async () => {
     try {
@@ -297,52 +503,68 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
     }
   };
 
-  const shell = (content: preact.ComponentChildren) => (
-    <div class="flex min-h-screen flex-col bg-slate-50">
+  const shell = (content: ComponentChildren) => (
+    <div class="flex min-h-screen flex-col bg-slate-50 text-slate-900">
       <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div class="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <a href="/" class="text-lg font-extrabold tracking-tight">
-            monogram<span class="text-slate-400">.cv</span>
-          </a>
-          <div class="flex flex-wrap items-center gap-2 text-sm font-medium">
-            <a href="/dashboard" class="hidden text-slate-600 hover:text-slate-900 sm:inline">
-              Dashboard
+          <div class="flex min-w-0 items-center gap-3">
+            <a href="/" class={`text-lg font-extrabold tracking-tight ${focusRing}`}>
+              monogram<span class="text-slate-400">.cv</span>
             </a>
-            <a href="/dashboard/editor" class="mk-btn mk-btn--secondary mk-btn--sm">
-              Edit page
-            </a>
+            <span class="h-4 w-px bg-slate-200" aria-hidden="true" />
+            <span class="text-sm font-semibold text-slate-700">Dashboard</span>
+          </div>
+          <div class="flex items-center gap-2 text-sm font-medium">
             {isPublished && liveUrl && (
               <a
                 href={liveUrl}
                 target="_blank"
                 rel="noreferrer"
-                class="mk-btn mk-btn--primary mk-btn--sm"
+                class={primaryBtn}
               >
                 View site
               </a>
             )}
-            {hasClerk && <button type="button" onClick={openClerkProfile} class="text-slate-600 hover:text-slate-900">Account</button>}
+            {hasClerk && (
+              <button
+                type="button"
+                onClick={openClerkProfile}
+                class={secondaryBtn}
+              >
+                Account
+              </button>
+            )}
           </div>
         </div>
       </header>
 
       <div class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row">
-        <nav aria-label="Dashboard sections" class="w-full shrink-0 lg:w-56">
-          <div class="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm lg:flex-col">
-            {TABS.map((item) => (
+        <nav aria-label="Dashboard sections" class="w-full min-w-0 shrink-0 lg:w-56">
+          <div class="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm lg:flex-col lg:overflow-visible">
+            {DASHBOARD_TABS.map((item) => (
               <button
                 key={item.id}
+                id={`dashboard-tab-${item.id}`}
                 type="button"
                 aria-current={tab === item.id ? "page" : undefined}
-                onClick={() => setTab(item.id)}
-                class={`w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
+                onClick={() => changeTab(item.id)}
+                class={`min-h-[44px] shrink-0 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition lg:w-full ${
                   tab === item.id
                     ? "bg-slate-900 text-white"
                     : "text-slate-700 hover:bg-slate-100"
-                }`}
+                } ${focusRing}`}
               >
-                <span class="block">{item.label}</span>
-                <span class={`block text-[11px] font-normal ${tab === item.id ? "text-slate-300" : "text-slate-500"}`}>
+                <span class="flex items-center gap-2">
+                  <span class="block">{item.label}</span>
+                  {item.id === "editor" && dirty && (
+                    <span class="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                  )}
+                </span>
+                <span
+                  class={`block text-[11px] font-normal ${
+                    tab === item.id ? "text-slate-300" : "text-slate-500"
+                  }`}
+                >
                   {item.hint}
                 </span>
               </button>
@@ -352,31 +574,61 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
 
         <main class="min-w-0 flex-1">
           {showBillingSuccess && (
-            <div role="status" class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+            <div
+              role="status"
+              class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+            >
               Payment successful — welcome to Pro! Your subscription is active and your plan has been
               updated.
             </div>
           )}
           {notice && (
-            <div role="status" class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+            <div
+              role="status"
+              class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+            >
               {notice}
             </div>
           )}
           {error && (
-            <div role="alert" class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <div
+              role="alert"
+              class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+            >
               {error}
             </div>
           )}
           {content}
         </main>
       </div>
+
+      {showQr && liveUrl && (
+        <QrModal url={liveUrl} slug={slug} onClose={() => setShowQr(false)} />
+      )}
     </div>
   );
 
   if (status === "loading") {
     return shell(
-      <div class="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500 shadow-sm">
-        Loading your dashboard…
+      <div aria-busy="true" aria-label="Loading dashboard" class="space-y-6">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div class="h-4 w-24 animate-pulse rounded bg-slate-200" />
+          <div class="mt-3 h-8 w-48 animate-pulse rounded bg-slate-200" />
+          <div class="mt-4 h-4 w-64 max-w-full animate-pulse rounded bg-slate-100" />
+          <div class="mt-5 flex gap-2">
+            <div class="h-10 w-28 animate-pulse rounded-full bg-slate-100" />
+            <div class="h-10 w-24 animate-pulse rounded-full bg-slate-100" />
+          </div>
+        </div>
+        <div class="grid gap-6 md:grid-cols-2">
+          {[0, 1].map((card) => (
+            <div key={card} class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div class="h-4 w-24 animate-pulse rounded bg-slate-200" />
+              <div class="mt-3 h-6 w-36 animate-pulse rounded bg-slate-200" />
+              <div class="mt-3 h-4 w-full animate-pulse rounded bg-slate-100" />
+            </div>
+          ))}
+        </div>
       </div>,
     );
   }
@@ -391,7 +643,7 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
         </p>
         <a
           href="/wizard"
-          class="mt-6 inline-flex items-center justify-center rounded-full bg-slate-900 px-6 py-3 font-semibold text-white hover:opacity-90"
+          class={`mt-6 ${primaryBtn} px-6 py-3`}
         >
           Build your page →
         </a>
@@ -401,7 +653,11 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
 
   if (status === "conflict" && conflict) {
     return shell(
-      <div class="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10" role="alertdialog" aria-label="Handle already taken">
+      <div
+        class="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10"
+        role="alertdialog"
+        aria-label="Handle already taken"
+      >
         <h1 class="text-2xl font-extrabold tracking-tight">That handle is taken</h1>
         <p class="mt-3 leading-relaxed text-slate-600">
           {conflict.slug}.{appHost} was just claimed by someone else. Pick a different handle and
@@ -413,7 +669,7 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
           </span>
           <span class="mt-1 flex items-center gap-2">
             <input
-              class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
+              class="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-slate-900 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
               value={retrySlug}
               placeholder="your-name"
               aria-label="New handle"
@@ -426,7 +682,7 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
           type="button"
           disabled={busy || !retrySlug.trim()}
           onClick={claimWithRetrySlug}
-          class="mt-6 w-full rounded-full bg-slate-900 px-6 py-3 font-semibold text-white hover:opacity-90 disabled:opacity-40"
+          class={`mt-6 w-full ${primaryBtn} py-3`}
         >
           {busy ? "Claiming…" : "Claim this handle →"}
         </button>
@@ -434,15 +690,18 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
     );
   }
 
-  if (status === "error" || !portfolio) {
+  if (status === "error" || !portfolio || !profile) {
     return shell(
-      <div class="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+      <div
+        role="alert"
+        class="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm"
+      >
         <h1 class="text-2xl font-extrabold tracking-tight">We couldn&rsquo;t load your dashboard</h1>
         <p class="mt-3 text-slate-600">{error ?? "Please try again."}</p>
         <button
           type="button"
           onClick={() => void load()}
-          class="mt-6 rounded-full bg-slate-900 px-6 py-3 font-semibold text-white hover:opacity-90"
+          class={`mt-6 ${primaryBtn} px-6 py-3`}
         >
           Try again
         </button>
@@ -452,73 +711,130 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
 
   const planLabel = plan === "pro" ? "Pro" : "Free";
   const statusLabel = isPublished ? "Live" : "Draft";
+  const planFact =
+    plan === "pro"
+      ? "All 4 themes, up to 8 work items, custom domains, and badge hiding."
+      : "Clean Swiss and Compact Showcase themes, up to 4 work items. Pro adds Editorial Serif, Warm Minimal, custom domains, and badge hiding.";
+  const domainSummary = domain
+    ? `${domainStatusLabel(domain.status)} · ${domainSslStatusLabel(domain.sslStatus)}`
+    : "Using your monogram.cv subdomain.";
 
   const overview = (
     <div class="space-y-6">
       <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div class="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Your page</p>
+          <div class="min-w-0">
+            <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Your page</p>
             <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">{pageTitle}</h1>
             <p class="mt-1 flex flex-wrap items-center gap-2 font-mono text-sm font-semibold text-slate-700">
-              {slug}.{appHost}
-              <span class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${isPublished ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
+              <span class="break-all">{slug}.{appHost}</span>
+              <span
+                class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                  isPublished ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
+                }`}
+              >
                 {statusLabel}
               </span>
             </p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <a href="/dashboard/editor" class="rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">
+            <button
+              type="button"
+              onClick={() => changeTab("editor")}
+              class={primaryBtn}
+            >
               Edit page
-            </a>
+            </button>
             {isPublished && liveUrl && (
-              <a href={liveUrl} target="_blank" rel="noreferrer" class="rounded-full border border-slate-300 px-5 py-2.5 text-sm font-semibold hover:bg-slate-50">
+              <a href={liveUrl} target="_blank" rel="noreferrer" class={secondaryBtn}>
                 View live
               </a>
             )}
           </div>
         </div>
+
         <div class="mt-5 flex flex-wrap gap-2">
-          <button type="button" onClick={() => void copyUrl()} class="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50">
+          <button type="button" onClick={() => void copyUrl()} class={secondaryBtn}>
             {copied ? "Copied ✓" : "Copy URL"}
           </button>
-          <button type="button" onClick={() => setShowQr((v) => !v)} class="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50">
+          <button type="button" onClick={() => setShowQr(true)} class={secondaryBtn}>
             QR code
           </button>
-          <button type="button" onClick={() => setTab("page")} class="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50">
+          <button
+            type="button"
+            aria-expanded={showAddressEditor}
+            onClick={() => setShowAddressEditor((open) => !open)}
+            class={secondaryBtn}
+          >
             Change address
           </button>
         </div>
-        {showQr && liveUrl && (
-          <div class="mt-5">
-            <QrModal url={liveUrl} slug={slug} />
+
+        {showAddressEditor && (
+          <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <label class="block text-sm font-semibold text-slate-700" for="overview-page-address">
+              Page address
+            </label>
+            <div class="mt-2 flex flex-wrap items-center gap-2">
+              <input
+                id="overview-page-address"
+                class="min-h-[44px] w-52 rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm focus:border-slate-900 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                value={slugInput}
+                aria-label="Page address handle"
+                onInput={(e) => setSlugInput((e.target as HTMLInputElement).value)}
+              />
+              <span class="font-mono text-sm text-slate-500">.{appHost}</span>
+              <button
+                type="button"
+                disabled={busy || slugInput.trim().toLowerCase() === slug}
+                onClick={renameSlug}
+                class={secondaryBtn}
+              >
+                Update handle
+              </button>
+            </div>
+            <p class="mt-2 text-sm text-slate-600">
+              Your page lives at <span class="font-mono">{slug}.{appHost}</span>. The old address stops working once changed.
+            </p>
           </div>
         )}
       </section>
 
       <div class="grid gap-6 md:grid-cols-2">
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Subscription</p>
+          <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Subscription</p>
           <p class="mt-2 text-lg font-bold text-slate-900">{planLabel} plan</p>
-          <p class="mt-1 text-sm text-slate-600">
-            {subscriptionStatus ? `Status: ${subscriptionStatus}` : "No subscription record yet."}
-          </p>
-          <button type="button" onClick={() => setTab("subscription")} class="mt-4 rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50">
-            Manage subscription
-          </button>
+          <p class="mt-1 text-sm text-slate-600">{planFact}</p>
+          {plan === "free" ? (
+            <button
+              type="button"
+              onClick={() => void runAction(openBillingCheckout)}
+              class={`mt-4 ${primaryBtn}`}
+            >
+              Upgrade to Pro
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => changeTab("subscription")}
+              class={`mt-4 ${secondaryBtn}`}
+            >
+              Manage subscription
+            </button>
+          )}
         </section>
 
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Custom domain</p>
-          <p class="mt-2 text-lg font-bold text-slate-900">
+          <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Custom domain</p>
+          <p class="mt-2 break-all text-lg font-bold text-slate-900">
             {domain ? domain.hostname : `${slug}.${appHost}`}
           </p>
-          <p class="mt-1 text-sm text-slate-600">
-            {domain
-              ? `Status: ${domain.status === "suspended" ? "Suspended (Free plan)" : domain.status} · SSL: ${domain.sslStatus}`
-              : "Using your monogram.cv subdomain."}
-          </p>
-          <button type="button" onClick={() => setTab("domains")} class="mt-4 rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50">
+          <p class="mt-1 text-sm text-slate-600">{domainSummary}</p>
+          <button
+            type="button"
+            onClick={() => changeTab("domains")}
+            class={`mt-4 ${secondaryBtn}`}
+          >
             Manage domains
           </button>
         </section>
@@ -526,88 +842,29 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
     </div>
   );
 
-  const pageTab = (
-    <div class="space-y-6">
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <h2 class="text-lg font-bold text-slate-900">Your page address</h2>
-        <p class="mt-1 text-sm text-slate-600">
-          Your page lives at <span class="font-mono">{slug}.{appHost}</span>. Change the handle any time; the old address stops working once changed.
-        </p>
-        <label class="mt-4 flex flex-wrap items-center gap-2">
-          <span class="text-sm font-semibold text-slate-600">Handle</span>
-          <input
-            class="w-48 rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-            value={slugInput}
-            aria-label="Subdomain handle"
-            onInput={(e) => setSlugInput((e.target as HTMLInputElement).value)}
-          />
-          <span class="font-mono text-sm text-slate-400">.{appHost}</span>
-          <button
-            type="button"
-            disabled={busy || slugInput.trim().toLowerCase() === slug}
-            onClick={renameSlug}
-            class="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-40"
-          >
-            Update handle
-          </button>
-        </label>
-      </section>
-
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-bold text-slate-900">Publishing</h2>
-            <p class="mt-1 text-sm text-slate-600">
-              {isPublished ? "Your page is live. Publish updates after editing to freeze the current draft." : "Your page is a draft. Publish when you are ready for it to go live."}
-            </p>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            {isPublished ? (
-              <>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={publish}
-                  class="rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
-                >
-                  {busy ? "Working…" : "Publish updates"}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={unpublish}
-                  class="rounded-full border border-red-200 bg-red-50 px-5 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-40"
-                >
-                  Unpublish
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={publish}
-                class="rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
-              >
-                {busy ? "Working…" : "Publish"}
-              </button>
-            )}
-            <a href="/dashboard/editor" class="rounded-full border border-slate-300 px-5 py-2.5 text-sm font-semibold hover:bg-slate-50">
-              Edit page content
-            </a>
-          </div>
-        </div>
-        <div class="mt-5 flex flex-wrap gap-2">
-          <button type="button" onClick={() => setShowQr((v) => !v)} class="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50">
-            QR code
-          </button>
-        </div>
-        {showQr && liveUrl && (
-          <div class="mt-5">
-            <QrModal url={liveUrl} slug={slug} />
-          </div>
-        )}
-      </section>
-    </div>
+  const editorTab = (
+    <DashboardEditor
+      profile={profile}
+      plan={plan}
+      appHost={appHost}
+      slug={slug}
+      liveUrl={liveUrl}
+      isPublished={isPublished}
+      dirty={dirty}
+      saving={saving}
+      publishing={publishing}
+      saved={savedFlash}
+      activeSection={activeSection}
+      fieldErrors={fieldErrors}
+      onSectionChange={setActiveSection}
+      onProfileChange={handleProfileChange}
+      onSave={() => void saveDraft()}
+      onDiscard={discardDraft}
+      onPublish={() => void publish()}
+      onUnpublish={unpublish}
+      onOpenQr={() => setShowQr(true)}
+      onUpgrade={() => runAction(openBillingCheckout)}
+    />
   );
 
   const domainsTab = (
@@ -642,27 +899,25 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <h2 class="text-lg font-bold text-slate-900">Account</h2>
       <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+        {email && (
+          <div>
+            <dt class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Email</dt>
+            <dd class="mt-1 break-all font-semibold text-slate-900">{email}</dd>
+          </div>
+        )}
         <div>
-          <dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Email</dt>
-          <dd class="mt-1 font-semibold text-slate-900">{email ?? "Signed in"}</dd>
-        </div>
-        <div>
-          <dt class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Plan</dt>
+          <dt class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Plan</dt>
           <dd class="mt-1 font-semibold text-slate-900">{planLabel}</dd>
         </div>
       </dl>
-      {hasClerk ? (
+      {hasClerk && (
         <button
           type="button"
           onClick={openClerkProfile}
-          class="mt-5 rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+          class={`mt-5 ${primaryBtn}`}
         >
           Manage account
         </button>
-      ) : (
-        <p class="mt-5 text-sm text-slate-600">
-          Account management is unavailable in this environment.
-        </p>
       )}
     </section>
   );
@@ -670,7 +925,7 @@ export function DashboardApp({ appHost = "monogram.cv", hasClerk = false }: Dash
   return shell(
     <>
       {tab === "overview" && overview}
-      {tab === "page" && pageTab}
+      {tab === "editor" && editorTab}
       {tab === "domains" && domainsTab}
       {tab === "subscription" && subscriptionTab}
       {tab === "account" && accountTab}

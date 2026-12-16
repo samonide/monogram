@@ -2,7 +2,7 @@ import type { PortfolioSchemaV1 as PortfolioProfile } from "../../lib/schema/por
 
 /**
  * Onboarding claim reconciliation (Phase 4) — pure/injectable logic
- * behind `ConsoleApp`. On dashboard mount the console fetches
+ * behind the Dashboard. On dashboard mount it fetches
  * `GET /api/portfolio` and reads the pre-signup wizard draft:
  *
  * - D1 portfolio exists      → clear local draft, load D1 (reconciled)

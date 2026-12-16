@@ -21,10 +21,15 @@ const publishableKey =
   runtimeEnv?.PUBLIC_CLERK_PUBLISHABLE_KEY ??
   import.meta.env.PUBLIC_CLERK_PUBLISHABLE_KEY;
 const hasClerk = Boolean(publishableKey);
+const tabParam = Astro.url.searchParams.get("tab");
+const initialTab =
+  tabParam === "editor" || tabParam === "domains" || tabParam === "subscription" || tabParam === "account"
+    ? tabParam
+    : "overview";
 ---
 <BaseLayout
   title="Dashboard — monogram.cv"
   description="Manage your monogram.cv page, address, custom domain, subscription, and account."
 >
-  <DashboardApp client:load appHost={appHost} hasClerk={hasClerk} />
+  <DashboardApp client:load appHost={appHost} hasClerk={hasClerk} initialTab={initialTab} />
 </BaseLayout>

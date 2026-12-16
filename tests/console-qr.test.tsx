@@ -21,9 +21,9 @@ describe("generateQrSvg (uqr)", () => {
 });
 
 describe("QrModal SSR render", () => {
-  it("renders the QR svg, URL, and SVG/PNG/Copy actions", () => {
+  it("renders the QR svg, URL, and SVG/PNG/Copy actions in a dialog overlay", () => {
     const html = render(
-      <QrModal url="https://jane-doe.monogram.cv" slug="jane-doe" />,
+      <QrModal url="https://jane-doe.monogram.cv" slug="jane-doe" onClose={() => undefined} />,
     );
     expect(html).toContain("<svg");
     expect(html).toContain("https://jane-doe.monogram.cv");
@@ -31,38 +31,73 @@ describe("QrModal SSR render", () => {
     expect(html).toContain("Download PNG");
     expect(html).toContain("Copy URL");
     expect(html).toContain("Your QR code");
+    expect(html).toContain("fixed inset-0");
+    expect(html).toContain("Close");
   });
 });
 
 describe("SectionEditor SSR render", () => {
-  it("renders identity fields, accent swatches, order controls and section editors", () => {
+  it("renders identity fields, accent swatches and visible labels", () => {
     const profile = makeValidProfile({
       work: { enabled: true, items: makeWorkItems(2) },
     });
     const html = render(
-      <SectionEditor profile={profile} plan="free" onChange={() => undefined} />,
+      <SectionEditor profile={profile} plan="free" activeSection="identity" onChange={() => undefined} />,
     );
     expect(html).toContain("Identity");
     expect(html).toContain("Jane Doe");
     expect(html).toContain("Cardiologist");
     expect(html).toContain('aria-label="Accent color #0F172A"');
-    expect(html).toContain("Section order");
-    expect(html).toContain("Move Up");
-    expect(html).toContain("Move Down");
-    expect(html).toContain("Highlights");
-    expect(html).toContain("Years in Practice");
-    // Free work limit surfaced in the editor.
+    expect(html).toContain("Profile photo");
+    expect(html).toContain('for="field-identity-fullName"');
+    expect(html).not.toContain("Section order");
+    expect(html).not.toContain("Move Up");
+  });
+
+  it("renders work with the schema free limit and add action", () => {
+    const profile = makeValidProfile({
+      work: { enabled: true, items: makeWorkItems(2) },
+    });
+    const html = render(
+      <SectionEditor profile={profile} plan="free" activeSection="work" onChange={() => undefined} />,
+    );
     expect(html).toContain("up to 4 on free");
     expect(html).toContain("Add work item");
-    expect(html).toContain("Primary action");
-    expect(html).toContain("Social links");
+    expect(html).toContain('for="field-work-items-0-title"');
   });
 
   it("shows the Pro work limit for pro plans", () => {
     const html = render(
-      <SectionEditor profile={makeValidProfile()} plan="pro" onChange={() => undefined} />,
+      <SectionEditor profile={makeValidProfile()} plan="pro" activeSection="work" onChange={() => undefined} />,
     );
     expect(html).toContain("up to 8 on pro");
+  });
+
+  it("renders contact actions and empty-ready link rows without fake defaults", () => {
+    const profile = makeValidProfile();
+    const html = render(
+      <SectionEditor profile={profile} plan="free" activeSection="contact" onChange={() => undefined} />,
+    );
+    expect(html).toContain("Primary action");
+    expect(html).toContain("Social links");
+    expect(html).toContain("Add link");
+    expect(html).toContain('for="field-contact-primaryAction-value"');
+    expect(html).not.toContain("Section order");
+  });
+
+  it("shows inline validation errors with role=alert", () => {
+    const html = render(
+      <SectionEditor
+        profile={makeValidProfile()}
+        plan="free"
+        activeSection="identity"
+        fieldErrors={{ "field-identity-fullName": "Too short" }}
+        onChange={() => undefined}
+      />,
+    );
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Too short");
+    expect(html).toContain('aria-invalid="true"');
   });
 });
 
