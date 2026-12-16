@@ -5,6 +5,7 @@ import {
   buildTenantBaseUrl,
   classifyHost,
   DEFAULT_APP_HOST,
+  inquiryActionHost,
   normalizeHost,
 } from "../src/lib/routing/host";
 
@@ -158,6 +159,23 @@ describe("classifyHost — respects a custom APP_HOST", () => {
     expect(buildTenantBaseUrl("dr-rahman.monogram-cv.pages.dev")).toBe("https://dr-rahman.monogram-cv.pages.dev");
     expect(buildTenantBaseUrl("dr-rahman.localhost", "4321")).toBe("http://dr-rahman.localhost:4321");
     expect(buildTenantBaseUrl("dr-rahman.localhost")).toBe("http://dr-rahman.localhost");
+  });
+});
+
+describe("inquiryActionHost", () => {
+  it("uses the request host on app-plane hosts, including Pages previews and local dev", () => {
+    expect(inquiryActionHost("monogram-cv.pages.dev", APP)).toBe("monogram-cv.pages.dev");
+    expect(inquiryActionHost("feature-pages-dev-migration.monogram-cv.pages.dev", APP)).toBe(
+      "feature-pages-dev-migration.monogram-cv.pages.dev",
+    );
+    expect(inquiryActionHost("localhost:4321", APP)).toBe("localhost:4321");
+    expect(inquiryActionHost("127.0.0.1:8787", APP)).toBe("127.0.0.1:8787");
+  });
+
+  it("uses the configured app host for custom domains and tenant subdomains", () => {
+    expect(inquiryActionHost("janedoe.com", APP)).toBe(APP);
+    expect(inquiryActionHost("jane.example.com", "example.com")).toBe("example.com");
+    expect(inquiryActionHost(null, "example.com")).toBe("example.com");
   });
 });
 

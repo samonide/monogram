@@ -133,6 +133,11 @@ function expectedTenantHosts(portfolio: PortfolioRecord, deps: InquiryServiceDep
   return [`${portfolio.slug}.${appHost}`, appHost, ...extra.map(normalizeHostname)];
 }
 
+/** Pages branch previews share the *.pages.dev app plane when the app host does. */
+function isPreviewAppHost(host: string, appHost: string): boolean {
+  return appHost.endsWith(".pages.dev") && host.endsWith(".pages.dev") && host !== "pages.dev";
+}
+
 /** Validate the Origin/Referer against the app host and this portfolio's tenant hosts. */
 export function isAllowedInquiryOrigin(input: {
   originHeader: string | null;
@@ -161,14 +166,19 @@ export function isAllowedInquiryOrigin(input: {
     normalizeHostname,
   );
   const localOrigin = localDev && isLocalHostname(host);
-  if (!allowed.includes(host) && !localOrigin) return { ok: false, origin: null };
+  const previewOrigin = isPreviewAppHost(host, appHost);
+  if (!allowed.includes(host) && !localOrigin && !previewOrigin) {
+    return { ok: false, origin: null };
+  }
   return { ok: true, origin: url.origin };
 }
 
 function redirectBaseForOrigin(origin: string, slug: string, appHost: string): string {
   try {
     const url = new URL(origin);
-    if (normalizeHostname(url.host) === normalizeHostname(appHost)) {
+    const app = normalizeHostname(appHost);
+    const host = normalizeHostname(url.host);
+    if (host === app || isPreviewAppHost(host, app) || isLocalHostname(host)) {
       return `${url.origin}${buildPortfolioPath(slug)}`;
     }
   } catch {

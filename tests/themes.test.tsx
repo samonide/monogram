@@ -196,7 +196,7 @@ describe("all 4 themes × all 6 presets (SSR)", () => {
       expect(html).toContain(esc(profile.identity.fullName));
       expect(html).toContain(esc(profile.identity.headline));
       expect(html).not.toContain("<script");
-      expect(html).toContain("Built with monogram-cv.pages.dev");
+      expect(html).toContain("Built with Monogram");
       expect(html).toContain(`theme-${themeId}`);
     }
   });
@@ -210,7 +210,7 @@ describe("all 4 themes × all 6 presets (SSR)", () => {
       expect(html).toContain("AR");
       expect(html).not.toContain("<img");
       expect(html).not.toContain("Dhaka");
-      expect(html).not.toContain("Built with monogram-cv.pages.dev");
+      expect(html).not.toContain("Built with Monogram");
       expect(html).not.toContain("<script");
       expect(html).not.toContain("Only Work");
       expect(html).not.toContain("In their words");
@@ -502,6 +502,17 @@ describe("shared inquiry form states", () => {
       <InquiryForm profile={profile} appHost="custom.example.com" portfolioId="p1" portfolioSlug="jane-doe" />,
     );
     expect(production).toContain('action="https://custom.example.com/api/inquiries"');
+    const preview = render(
+      <InquiryForm
+        profile={profile}
+        appHost="feature-pages-dev-migration.monogram-cv.pages.dev"
+        portfolioId="p1"
+        portfolioSlug="jane-doe"
+      />,
+    );
+    expect(preview).toContain(
+      'action="https://feature-pages-dev-migration.monogram-cv.pages.dev/api/inquiries"',
+    );
   });
 
   it("success renders Message sent + reference code + what happens next", () => {
@@ -742,7 +753,7 @@ describe("MonogramAvatar & contrast", () => {
 
 describe("FooterBadge & plan enforcement", () => {
   it("FooterBadge renders link only when showBadge is true", () => {
-    expect(render(<FooterBadge showBadge={true} />)).toContain("Built with monogram-cv.pages.dev");
+    expect(render(<FooterBadge showBadge={true} />)).toContain("Built with Monogram");
     expect(render(<FooterBadge showBadge={true} />)).toContain('href="https://monogram-cv.pages.dev"');
     expect(render(<FooterBadge showBadge={false} />)).toBe("");
   });
@@ -935,6 +946,7 @@ describe("_tenant.astro shell contract (source assertions)", () => {
     expect(source).toContain("DEFAULT_THEME_ID");
     expect(source).toContain("readInquiryFormState");
     expect(source).toContain("KvInquiryDraftStore");
+    expect(source).toContain("inquiryActionHost");
     expect(source).toContain("appHost={appHost}");
     expect(source).toContain("portfolioId={tenant?.status === \"found\" ? tenant.portfolioId : undefined}");
     expect(source).toContain("portfolioSlug={tenant?.status === \"found\" ? tenant.slug : undefined}");

@@ -7,7 +7,7 @@ import { buildPersonJsonLd, buildSeoMeta, serializeJsonLd } from "../themes/seo"
 import { TENANT_INTERACTIVE_SCRIPT } from "../themes/tenant-interactive";
 import { readInquiryFormState, type InquiryFormState } from "../lib/api/inquiry-service";
 import { KvInquiryDraftStore } from "../lib/api/kv-inquiry-store";
-import { DEFAULT_APP_HOST } from "../lib/routing/host";
+import { DEFAULT_APP_HOST, inquiryActionHost } from "../lib/routing/host";
 import "../styles/global.css";
 
 // Zero-JS tenant shell (Phase 2): renders the pure Preact theme for the
@@ -72,8 +72,11 @@ const ogImage =
 const runtimeEnv = (
   Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
 ).runtime?.env;
-const appHost =
+const configuredAppHost =
   runtimeEnv?.APP_HOST?.trim().toLowerCase().replace(/\.$/, "") || DEFAULT_APP_HOST;
+// Pages previews and local dev serve /p/<slug> + /api/inquiries on the
+// request host; custom domains/subdomains still post to the app host.
+const appHost = inquiryActionHost(host, configuredAppHost);
 const kv = runtimeEnv?.KV as
   | {
       get(key: string): Promise<unknown>;

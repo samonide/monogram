@@ -16,7 +16,7 @@ export function FooterBadge({ showBadge, class: cls, className }: FooterBadgePro
         rel="noopener noreferrer"
         class="hover:underline"
       >
-        Built with monogram-cv.pages.dev
+        Built with Monogram
       </a>
     </footer>
   );

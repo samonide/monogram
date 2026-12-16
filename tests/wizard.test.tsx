@@ -643,7 +643,7 @@ describe("PreSignupPreview (SSR)", () => {
     expect(html).toContain("Mobile");
     // Real theme component rendered live (doctor default = field-notes).
     expect(html).toContain("Dr. Jane Doe");
-    expect(html).toContain("Built with monogram-cv.pages.dev"); // showBadge=true in preview
+    expect(html).toContain("Built with Monogram"); // showBadge=true in preview
   });
 
   it("renders the safe webp preview avatar inside the theme", () => {

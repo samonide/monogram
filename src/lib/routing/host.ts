@@ -113,6 +113,24 @@ export function buildPortfolioUrl(
   return `${buildTenantBaseUrl(hostname, port)}${buildPortfolioPath(slug)}`;
 }
 
+/**
+ * Host used for inquiry form actions. App-plane hosts (including Pages
+ * branch previews and local dev, with port preserved) post same-origin so
+ * preview deployments never send an Origin production rejects. Tenant
+ * hosts (custom domains / subdomains) post cross-origin to the app host.
+ */
+export function inquiryActionHost(
+  rawHost: string | null | undefined,
+  appHost = DEFAULT_APP_HOST,
+): string {
+  const configured =
+    (appHost ?? "").trim().replace(/^https?:\/\//i, "").split("/")[0].replace(/\.$/, "") ||
+    DEFAULT_APP_HOST;
+  const requestHost = (rawHost ?? "").trim().replace(/\.$/, "");
+  if (!requestHost) return configured;
+  return classifyHost(requestHost, configured).kind === "app" ? requestHost : configured;
+}
+
 function make(kind: HostKind, host: string, extra: Partial<HostClassification> = {}): HostClassification {
   return { kind, type: kind, host, ...extra };
 }

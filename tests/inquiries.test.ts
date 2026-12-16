@@ -105,7 +105,7 @@ describe("inquiry submission", () => {
     const { deps, stored } = makeDeps(portfolio);
     const outcome = await submitInquiry(deps, formRequest(validFields));
     expect(outcome.status).toBe(303);
-    expect(outcome.redirect).toContain("https://jane-doe.monogram-cv.pages.dev/?");
+    expect(outcome.redirect).toContain("https://jane-doe.monogram-cv.pages.dev/p/jane-doe?");
     expect(outcome.redirect).toContain("inquiry=sent");
     expect(outcome.redirect).toContain("ref=ABCDEF12");
     expect(stored).toHaveLength(1);
@@ -143,6 +143,32 @@ describe("inquiry submission", () => {
     expect(outcome.status).toBe(303);
     expect(outcome.redirect).toContain("https://monogram-cv.pages.dev/p/jane-doe?");
     expect(outcome.redirect).toContain("inquiry=sent");
+  });
+
+  it("accepts Pages preview origins and redirects back to the path-based portfolio URL", async () => {
+    const portfolio = makePortfolio();
+    const { deps, stored } = makeDeps(portfolio);
+    const previewOrigin = "https://feature-pages-dev-migration.monogram-cv.pages.dev";
+    const outcome = await submitInquiry(
+      deps,
+      formRequest(validFields, { origin: previewOrigin }),
+    );
+    expect(outcome.status).toBe(303);
+    expect(outcome.redirect).toBe(
+      `${previewOrigin}/p/jane-doe?inquiry=sent&ref=ABCDEF12#inquiry`,
+    );
+    expect(stored).toHaveLength(1);
+  });
+
+  it("does not allow Pages preview origins when APP_HOST is not on pages.dev", async () => {
+    const portfolio = makePortfolio();
+    const { deps } = makeDeps(portfolio, { appHost: "example.com" });
+    const outcome = await submitInquiry(
+      deps,
+      formRequest(validFields, { origin: "https://feature-pages-dev-migration.monogram-cv.pages.dev" }),
+    );
+    expect(outcome.status).toBe(403);
+    expect(outcome.json?.code).toBe("ORIGIN_NOT_ALLOWED");
   });
 
   it("accepts local dev http origins on localhost/127 with a port and redirects to the path URL", async () => {
