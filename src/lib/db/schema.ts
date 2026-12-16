@@ -64,7 +64,7 @@ export const domains = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    hostname: text("hostname").notNull().unique(), // lowercase FQDN e.g. "drrahman.com"
+    hostname: text("hostname").notNull().unique(), // lowercase FQDN e.g. "yourdomain.com"
     cfCustomHostnameId: text("cf_custom_hostname_id"),
     status: text("status").$type<DomainStatus>().notNull().default("pending"),
     sslStatus: text("ssl_status").$type<DomainSslStatus>().notNull().default("pending"),

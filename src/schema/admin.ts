@@ -129,20 +129,6 @@ export function filterTenants(
   });
 }
 
-/**
- * Legacy Studio impersonation shim only. Studio is being removed;
- * do not use this for real Dashboard previews.
- */
-export function buildTenantPortfolioDocument(tenant: AdminTenantRecord): any {
-  return {
-    id: tenant.id,
-    slug: tenant.slug,
-    plan: tenant.plan,
-    themeId: tenant.themeId,
-    identity: { name: tenant.ownerName, headline: tenant.headline, location: tenant.location },
-  };
-}
-
 export function computeThemeAdoption(
   tenants: AdminTenantRecord[],
   controls: ThemeControlRecord[],

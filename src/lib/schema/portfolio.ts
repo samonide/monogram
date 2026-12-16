@@ -112,7 +112,7 @@ export const ContactPrimaryActionSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["value"],
-          message: `${action.type} action requires an E.164 number like +8801700000000`,
+          message: `${action.type} action requires an E.164 number like +447700900000`,
         });
       }
     } else if (action.type === "booking" || action.type === "url") {
