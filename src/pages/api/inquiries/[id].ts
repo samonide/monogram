@@ -1,4 +1,7 @@
 import type { APIRoute } from "astro";
+import type { PortfolioRecord } from "../../../lib/db/schema";
+import type { D1InquiryRepo } from "../../../lib/repos/d1-inquiry-repo";
+import type { D1PortfolioRepo } from "../../../lib/repos/d1-portfolio-repo";
 import {
   authenticatedUser,
   buildOwnedInquiryService,
@@ -8,20 +11,28 @@ import {
 
 export const prerender = false;
 
-async function ownedContext(locals: App.Locals) {
+type OwnedContext =
+  | { error: Response }
+  | {
+      error?: undefined;
+      portfolio: PortfolioRecord;
+      owned: { portfolioRepo: D1PortfolioRepo; inquiryRepo: D1InquiryRepo; appHost: string };
+    };
+
+async function ownedContext(locals: App.Locals): Promise<OwnedContext> {
   const auth = authenticatedUser(locals);
-  if (!auth) return { error: unauthorizedJson() } as const;
+  if (!auth) return { error: unauthorizedJson() };
   const owned = buildOwnedInquiryService(locals);
-  if (!owned) return { error: serviceUnavailableJson() } as const;
+  if (!owned) return { error: serviceUnavailableJson() };
   const portfolio = await owned.portfolioRepo.getByUserId(auth.userId);
-  if (!portfolio) return { error: Response.json({ error: "Not found" }, { status: 404 }) } as const;
-  return { portfolio, owned } as const;
+  if (!portfolio) return { error: Response.json({ error: "Not found" }, { status: 404 }) };
+  return { portfolio, owned };
 }
 
 /** PATCH /api/inquiries/:id — mark read/unread/archived (owner only). */
 export const PATCH: APIRoute = async ({ request, params, locals }) => {
   const ctx = await ownedContext(locals);
-  if ("error" in ctx) return ctx.error;
+  if (ctx.error) return ctx.error;
   const id = params.id?.trim() ?? "";
   if (!id) return Response.json({ error: "Missing inquiry id" }, { status: 400 });
   let body: Record<string, unknown>;
@@ -42,7 +53,7 @@ export const PATCH: APIRoute = async ({ request, params, locals }) => {
 /** DELETE /api/inquiries/:id — delete an inquiry (owner only). */
 export const DELETE: APIRoute = async ({ params, locals }) => {
   const ctx = await ownedContext(locals);
-  if ("error" in ctx) return ctx.error;
+  if (ctx.error) return ctx.error;
   const id = params.id?.trim() ?? "";
   if (!id) return Response.json({ error: "Missing inquiry id" }, { status: 400 });
   const deleted = await ctx.owned.inquiryRepo.deleteForPortfolio(ctx.portfolio.id, id);

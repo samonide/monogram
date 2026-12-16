@@ -76,7 +76,7 @@ describe("Dashboard editor wiring", () => {
       expect(html).toContain(label);
     }
     expect(html).toContain("Jane Doe");
-    expect(html).toContain("Clean Swiss");
+    expect(html).toContain("Precision Index");
     expect(html).toContain("Live preview");
     expect(html).toContain("Save draft");
     expect(html).toContain("Publish");

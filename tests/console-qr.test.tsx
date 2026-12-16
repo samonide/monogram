@@ -106,10 +106,10 @@ describe("LivePreview SSR render", () => {
     const html = render(
       <LivePreview profile={makeValidProfile()} plan="free" onChange={() => undefined} />,
     );
-    expect(html).toContain("Clean Swiss");
-    expect(html).toContain("Compact Showcase");
-    expect(html).toContain("Editorial Serif");
-    expect(html).toContain("Warm Minimal");
+    expect(html).toContain("Precision Index");
+    expect(html).toContain("Field Notes");
+    expect(html).toContain("Gallery Room");
+    expect(html).toContain("Editorial Profile");
     expect(html).toContain("Pro");
     expect(html).toContain("Jane Doe");
     expect(html).toContain("Desktop");

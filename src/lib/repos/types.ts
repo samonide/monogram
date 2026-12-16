@@ -43,6 +43,8 @@ export interface PublishedSitePayload {
   /** Server-derived footer-badge visibility (see tenant-resolver). */
   showBadge?: boolean;
   userId?: string;
+  /** Portfolio row id for public inquiry form hidden field. */
+  portfolioId?: string;
 }
 
 export interface CacheTombstone {

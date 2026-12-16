@@ -5,6 +5,8 @@ import { THEME_REGISTRY } from "../themes/registry";
 import { formatSafeHttpsUrl } from "../themes/components/SafeLink";
 import { buildPersonJsonLd, buildSeoMeta, serializeJsonLd } from "../themes/seo";
 import { TENANT_INTERACTIVE_SCRIPT } from "../themes/tenant-interactive";
+import { readInquiryFormState, type InquiryFormState } from "../lib/api/inquiry-service";
+import { KvInquiryDraftStore } from "../lib/api/kv-inquiry-store";
 import "../styles/global.css";
 
 // Zero-JS tenant shell (Phase 2): renders the pure Preact theme for the
@@ -16,12 +18,16 @@ const tenant = Astro.locals.tenant;
 const profile: PortfolioSchemaV1 | null =
   tenant?.status === "found" ? tenant.profile : null;
 
-if (profile) {
+const inquiryQuery = Astro.url.searchParams.has("inquiry");
+if (profile && !inquiryQuery) {
   Astro.response.headers.set(
     "Cache-Control",
     "public, max-age=60, stale-while-revalidate=300",
   );
   Astro.response.headers.set("X-Robots-Tag", "index, follow");
+} else if (profile) {
+  Astro.response.headers.set("Cache-Control", "no-store");
+  Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 } else {
   Astro.response.status = 404;
   Astro.response.headers.set("Cache-Control", "no-store");
@@ -52,6 +58,22 @@ const ogImage =
   profile?.identity.avatar.mode === "image"
     ? formatSafeHttpsUrl(profile.identity.avatar.imageUrl)
     : null;
+
+const runtimeEnv = (
+  Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
+).runtime?.env;
+const appHost =
+  runtimeEnv?.APP_HOST?.trim().toLowerCase().replace(/\.$/, "") || "monogram.cv";
+const kv = runtimeEnv?.KV as
+  | {
+      get(key: string): Promise<unknown>;
+      put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+    }
+  | undefined;
+const draftStore = kv ? new KvInquiryDraftStore(kv) : undefined;
+const inquiryFormState: InquiryFormState = profile
+  ? await readInquiryFormState(Astro.url.searchParams, draftStore)
+  : { status: "idle" };
 ---
 <!doctype html>
 <html lang="en">
@@ -74,7 +96,14 @@ const ogImage =
   </head>
   <body class="min-h-screen">
     {profile ? (
-      <ThemeComponent profile={profile} showBadge={showBadge} />
+      <ThemeComponent
+        profile={profile}
+        showBadge={showBadge}
+        appHost={appHost}
+        portfolioId={tenant?.status === "found" ? tenant.portfolioId : undefined}
+        portfolioSlug={tenant?.status === "found" ? tenant.slug : undefined}
+        inquiryFormState={inquiryFormState}
+      />
     ) : (
       <main class="mx-auto max-w-[42rem] px-6 py-24 font-sans text-slate-900">
         <p class="text-sm font-semibold tracking-wide text-slate-500">monogram.cv</p>

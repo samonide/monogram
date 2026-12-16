@@ -5,11 +5,11 @@ import {
   DEFAULT_THEME_ID,
   FREE_THEME_IDS,
   PortfolioSchemaV1,
-  migrateProfileTheme,
   type Plan,
   type PortfolioSchemaV1 as PortfolioProfile,
   type ThemeId,
 } from "../schema/portfolio";
+import { migrateProfileTheme } from "../schema/theme-migration";
 import type {
   CacheStore,
   DomainRepo,
@@ -34,6 +34,7 @@ export type TenantResolution =
       source: "kv" | "d1";
       hostname: string;
       slug: string;
+      portfolioId?: string;
       profile: PortfolioProfile;
       payload: PublishedSitePayload;
       /** Server-derived plan (users.plan); "free" when unknown/legacy. */
@@ -105,6 +106,7 @@ export function buildPublishedPayload(
     plan,
     showBadge: deriveShowBadge(portfolio.publishedJson, plan),
     userId: portfolio.userId,
+    portfolioId: portfolio.id,
   };
 }
 
@@ -156,6 +158,7 @@ export async function resolveTenantByHost(
         source: "kv",
         hostname,
         slug: cached.slug ?? slug ?? "",
+        portfolioId: cached.portfolioId,
         profile: parsed.data,
         payload,
         plan,
@@ -198,6 +201,7 @@ export async function resolveTenantByHost(
         source: "d1",
         hostname,
         slug: portfolio.slug,
+        portfolioId: portfolio.id,
         profile: parsed.data,
         payload,
         plan,

@@ -92,13 +92,6 @@ const optionalHttpsUrl = z.preprocess(
   safeHttpsUrlSchema.optional(),
 );
 
-const optionalHttpsUrlList = z.preprocess((value) => {
-  if (typeof value === "string") {
-    return value.trim() === "" ? [] : [value];
-  }
-  return value;
-}, z.array(safeHttpsUrlSchema).max(8).optional());
-
 export const ContactPrimaryActionSchema = z
   .object({
     type: z.enum(["email", "whatsapp", "phone", "booking", "url"]),

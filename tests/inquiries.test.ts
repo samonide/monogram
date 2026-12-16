@@ -7,7 +7,7 @@ import {
   type InquiryServiceDeps,
 } from "../src/lib/api/inquiry-service";
 import { MemoryInquiryRateLimiter } from "../src/lib/api/kv-inquiry-store";
-import type { InquiryRecord, InquiryStatus, PortfolioRecord } from "../src/lib/db/schema";
+import type { InquiryRecord, PortfolioRecord } from "../src/lib/db/schema";
 import { makeValidProfile } from "./fixtures";
 
 function makePortfolio(overrides: { inquiry?: unknown; isPublished?: boolean } = {}): PortfolioRecord {

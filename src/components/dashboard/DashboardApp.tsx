@@ -722,7 +722,7 @@ export function DashboardApp({
   const planFact =
     plan === "pro"
       ? "All 4 themes, up to 8 work items, custom domains, and badge hiding."
-      : "Clean Swiss and Compact Showcase themes, up to 4 work items. Pro adds Editorial Serif, Warm Minimal, custom domains, and badge hiding.";
+      : "Precision Index and Field Notes themes, up to 4 work items. Pro adds Gallery Room, Editorial Profile, custom domains, and badge hiding.";
   const domainSummary = domain
     ? `${domainStatusLabel(domain.status)} · ${domainSslStatusLabel(domain.sslStatus)}`
     : "Using your monogram.cv subdomain.";

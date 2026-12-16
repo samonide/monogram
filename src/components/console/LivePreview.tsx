@@ -37,7 +37,7 @@ export function LivePreview({ profile, plan, onChange, onUpgrade }: LivePreviewP
   const selectTheme = (themeId: PortfolioProfile["theme"]["id"], tier: Plan) => {
     if (plan === "free" && tier === "pro") {
       const name = THEME_REGISTRY[themeId].name;
-      setUpgradeNotice(`${name} is a Pro theme. Upgrade to use it — Free includes Clean Swiss and Compact Showcase.`);
+      setUpgradeNotice(`${name} is a Pro theme. Upgrade to use it — Free includes Precision Index and Field Notes.`);
       return;
     }
     setUpgradeNotice(null);

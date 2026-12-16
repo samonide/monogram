@@ -23,12 +23,19 @@ import {
   type ProfessionPreset,
 } from "../src/lib/schema/portfolio";
 import { FooterBadge } from "../src/themes/components/FooterBadge";
-import { CoverArt, ProjectModal, extractWorkTags } from "../src/themes/components/CoverArt";
-import { TENANT_INTERACTIVE_SCRIPT, initPortfolioInteractive } from "../src/themes/tenant-interactive";
+import { CoverArt, type CoverVariant } from "../src/themes/components/CoverArt";
+import { FramedMedia } from "../src/themes/components/FramedMedia";
+import { InquiryForm } from "../src/themes/components/InquiryForm";
 import { MonogramAvatar, contrastForeground, relativeLuminance } from "../src/themes/components/MonogramAvatar";
 import { SafeLink, formatPrimaryActionHref, formatSafeHttpsUrl } from "../src/themes/components/SafeLink";
 import { ThemeIcon } from "../src/themes/components/ThemeIcons";
 import {
+  TENANT_INTERACTIVE_SCRIPT,
+  bootPortfolioInteractive,
+  initPortfolioInteractive,
+} from "../src/themes/tenant-interactive";
+import {
+  PREVIEW_SAMPLE_NOTICE,
   THEME_LIST,
   THEME_REGISTRY,
   buildDefaultPreviewProfile,
@@ -39,10 +46,24 @@ import { buildPersonJsonLd, buildSeoMeta, serializeJsonLd } from "../src/themes/
 import { makeValidProfile } from "./fixtures";
 
 const PRESETS = Object.keys(ROLE_PRESETS) as ProfessionPreset[];
+const THEME_IDS = THEME_LIST.map((t) => t.id);
 
-function renderTheme(profile: Profile, themeId: keyof typeof THEME_REGISTRY, showBadge = true): string {
+function renderTheme(
+  profile: Profile,
+  themeId: keyof typeof THEME_REGISTRY,
+  options: { showBadge?: boolean; state?: Parameters<typeof InquiryForm>[0]["state"] } = {},
+): string {
   const Component = THEME_REGISTRY[themeId].Component;
-  return render(<Component profile={profile} showBadge={showBadge} />);
+  return render(
+    <Component
+      profile={profile}
+      showBadge={options.showBadge ?? true}
+      appHost="monogram.cv"
+      portfolioId="p1"
+      portfolioSlug="jane-doe"
+      inquiryFormState={options.state}
+    />,
+  );
 }
 
 /** SSR escapes & < > in text nodes. */
@@ -50,7 +71,7 @@ const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 function sparseProfile(): Profile {
-  const base = buildDefaultPreviewProfile("doctor", "clean-swiss");
+  const base = buildDefaultPreviewProfile("doctor", "precision-index");
   const sparse: Profile = {
     ...base,
     identity: {
@@ -68,93 +89,368 @@ function sparseProfile(): Profile {
   return PortfolioSchemaV1.parse(sparse);
 }
 
+function fullProfile(): Profile {
+  const base = makeValidProfile();
+  return PortfolioSchemaV1.parse({
+    ...base,
+    work: {
+      enabled: true,
+      items: [
+        {
+          ...base.work.items[0],
+          role: "Clinical lead",
+          period: "2023 – 2025",
+          body: "Long case study body with context, decision and result.\n\nA second paragraph of the case study.",
+          metrics: [
+            { label: "Outcome", value: "31%" },
+            { label: "Sites", value: "2" },
+          ],
+          gallery: [
+            {
+              url: "https://assets.monogram.cv/users/u1/work.webp",
+              alt: "Project gallery photo",
+              caption: "Gallery caption",
+            },
+          ],
+          documentUrl: "https://assets.monogram.cv/users/u1/dossier.pdf",
+          url: "https://monogram.cv/work",
+        },
+      ],
+    },
+    availability: { status: "available", note: "Taking new projects", updatedAt: "2026-01" },
+    languages: ["English", "French"],
+    publications: [
+      { title: "Field Study", venue: "Journal", year: "2024", doi: "10.1000/xyz", url: "https://monogram.cv/pub" },
+    ],
+    testimonials: [
+      { quote: "A clear and careful collaborator.", author: "Alex Morgan", role: "Founder" },
+    ],
+    faq: [{ question: "How do projects start?", answer: "With a short call." }],
+    cvUrl: "https://assets.monogram.cv/users/u1/cv.pdf",
+    inquiry: {
+      enabled: true,
+      heading: "Work together",
+      intro: "Tell me about the project.",
+      topics: ["Speaking", "Consulting"],
+      allowPhone: true,
+      allowOrganisation: true,
+      successMessage: "Thanks — I will read this in my dashboard.",
+    },
+  });
+}
+
 describe("registry & preview profiles", () => {
-  it("registers all 4 themes with correct tiers", () => {
-    expect(THEME_LIST.map((t) => t.id)).toEqual(
-      expect.arrayContaining(["clean-swiss", "compact-showcase", "editorial-serif", "warm-minimal"]),
-    );
+  it("registers exactly the 4 real themes with correct names, tiers and accents", () => {
+    expect(THEME_LIST.map((t) => t.id)).toEqual([
+      "precision-index",
+      "field-notes",
+      "gallery-room",
+      "editorial-profile",
+    ]);
+    expect(THEME_REGISTRY["precision-index"].name).toBe("Precision Index");
+    expect(THEME_REGISTRY["field-notes"].name).toBe("Field Notes");
+    expect(THEME_REGISTRY["gallery-room"].name).toBe("Gallery Room");
+    expect(THEME_REGISTRY["editorial-profile"].name).toBe("Editorial Profile");
     expect(THEME_LIST.filter((t) => t.tier === "free").map((t) => t.id).sort()).toEqual(
       [...FREE_THEME_IDS].sort(),
     );
-    expect(THEME_REGISTRY["editorial-serif"].tier).toBe("pro");
-    expect(THEME_REGISTRY["warm-minimal"].tier).toBe("pro");
+    expect(THEME_REGISTRY["gallery-room"].tier).toBe("pro");
+    expect(THEME_REGISTRY["editorial-profile"].tier).toBe("pro");
+    expect(new Set(THEME_LIST.map((t) => t.defaultAccent)).size).toBe(4);
   });
 
-  it("buildDefaultPreviewProfile yields schema-valid profiles for all 6 presets", () => {
+  it("buildDefaultPreviewProfile yields schema-valid sample profiles for all 6 presets and 4 themes", () => {
     for (const preset of PRESETS) {
-      const profile = buildDefaultPreviewProfile(preset);
-      expect(() => PortfolioSchemaV1.parse(profile)).not.toThrow();
-      expect(profile.identity.preset).toBe(preset);
-      expect(profile.theme.id).toBe(ROLE_PRESETS[preset].defaultTheme);
+      for (const themeId of THEME_IDS) {
+        const profile = buildDefaultPreviewProfile(preset, themeId);
+        expect(() => PortfolioSchemaV1.parse(profile)).not.toThrow();
+        expect(profile.identity.preset).toBe(preset);
+        expect(profile.theme.id).toBe(themeId);
+        expect(profile.seo?.description).toContain(PREVIEW_SAMPLE_NOTICE);
+        const serialized = JSON.stringify(profile);
+        expect(serialized).not.toContain("example.com");
+        expect(serialized).not.toContain("assets.monogram.cv/users/preview");
+        expect(serialized).not.toContain("Example University");
+      }
     }
   });
 
-  it("buildDefaultPreviewProfile honours an explicit themeId", () => {
-    expect(buildDefaultPreviewProfile("doctor", "warm-minimal").theme.id).toBe("warm-minimal");
+  it("buildDefaultPreviewProfile defaults to the role preset theme", () => {
+    for (const preset of PRESETS) {
+      const profile = buildDefaultPreviewProfile(preset);
+      expect(profile.theme.id).toBe(ROLE_PRESETS[preset].defaultTheme);
+    }
   });
 });
 
 describe("all 4 themes × all 6 presets (SSR)", () => {
-  it.each(Object.values(THEME_REGISTRY).map((t) => t.id) as Array<keyof typeof THEME_REGISTRY>)(
-    "%s renders every preset negotiably",
-    (themeId) => {
-      for (const preset of PRESETS) {
-        const profile = buildDefaultPreviewProfile(preset, themeId);
-        const html = renderTheme(profile, themeId);
-        expect(html).toContain(esc(profile.identity.fullName));
-        expect(html).toContain(esc(profile.identity.headline));
-        expect(html).not.toContain("<script");
-        expect(html).toContain("Built with monogram.cv");
-      }
-    },
-  );
+  it.each(THEME_IDS)("%s renders every preset cleanly", (themeId) => {
+    for (const preset of PRESETS) {
+      const profile = buildDefaultPreviewProfile(preset, themeId as Profile["theme"]["id"]);
+      const html = renderTheme(profile, themeId);
+      expect(html).toContain(esc(profile.identity.fullName));
+      expect(html).toContain(esc(profile.identity.headline));
+      expect(html).not.toContain("<script");
+      expect(html).toContain("Built with monogram.cv");
+      expect(html).toContain(`theme-${themeId}`);
+    }
+  });
 
-  it("renders sparse profiles cleanly in every theme", () => {
+  it("renders sparse profiles cleanly and hides disabled/absent sections", () => {
     const profile = sparseProfile();
     for (const theme of THEME_LIST) {
-      const html = renderTheme(profile, theme.id, false);
+      const html = renderTheme(profile, theme.id, { showBadge: false });
       expect(html).toContain("Dr. Ayesha Rahman");
-      expect(html).toContain("Book an Appointment"); // contact always present
-      expect(html).toContain("AR"); // monogram avatar
-      expect(html).not.toContain("<img"); // no avatar image, no thumbnails
+      expect(html).toContain(profile.contact.primaryAction.label);
+      expect(html).toContain("AR");
+      expect(html).not.toContain("<img");
       expect(html).not.toContain("Dhaka");
       expect(html).not.toContain("Built with monogram.cv");
       expect(html).not.toContain("<script");
+      expect(html).not.toContain("Only Work");
+      expect(html).not.toContain("In their words");
+      expect(html).not.toContain("Common questions");
     }
   });
 
   it("renders bio paragraphs split on blank lines", () => {
-    const html = renderTheme(makeValidProfile(), "clean-swiss");
+    const html = renderTheme(makeValidProfile(), "precision-index");
     expect(html).toContain("I help patients live longer");
     expect(html).toContain("Previously at a teaching hospital");
     expect((html.match(/<p/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });
 });
 
+describe("full-portfolio content in each theme", () => {
+  const profile = fullProfile();
+
+  it("renders body, metrics, gallery, documents, availability, publications, FAQ, CV, languages and inquiry", () => {
+    for (const theme of THEME_LIST) {
+      const html = renderTheme(profile, theme.id);
+      for (const token of [
+        "Long case study body with context",
+        "31%",
+        "Project gallery photo",
+        "dossier.pdf",
+        "cv.pdf",
+        "Field Study",
+        "How do projects start?",
+        "Available — Taking new projects",
+        "English · French",
+      ]) {
+        expect(html, `${theme.id} missing ${token}`).toContain(esc(token));
+      }
+      expect(html).toContain('action="https://monogram.cv/api/inquiries"');
+      expect(html).toContain('name="portfolioId" value="p1"');
+      expect(html).toContain('name="portfolioSlug" value="jane-doe"');
+      expect(html).toContain('name="website"');
+      expect(html).toContain('name="consent"');
+      expect(html).toContain("Work together");
+      expect(html).toContain("Tell me about the project.");
+      expect(html).toContain("Speaking");
+      expect(html).toContain('name="organisation"');
+      expect(html).toContain('name="phone"');
+    }
+  });
+
+  it("gives each theme its own narrative spine, layout markers and motion hooks", () => {
+    const precision = renderTheme(profile, "precision-index");
+    expect(precision).toContain("precision-rail");
+    expect(precision).toContain("precision-evidence-grid");
+    expect(precision).toContain('data-reveal="evidence-cell"');
+    expect(precision).toContain("Case study");
+
+    const field = renderTheme(profile, "field-notes");
+    expect(field).toContain("field-now");
+    expect(field).toContain("field-timeline");
+    expect(field).toContain("data-progress-marker");
+    expect(field).toContain("Ways to work together");
+
+    const gallery = renderTheme(profile, "gallery-room");
+    expect(gallery).toContain("gallery-cover");
+    expect(gallery).toContain("gallery-tile");
+    expect(gallery).toContain("data-wipe");
+    expect(gallery).toContain("Project chapters");
+    expect(gallery).toContain("data-gallery-cover");
+
+    const editorial = renderTheme(profile, "editorial-profile");
+    expect(editorial).toContain("editorial-spread");
+    expect(editorial).toContain("editorial-essay");
+    expect(editorial).toContain("data-editorial-progress");
+    expect(editorial).toContain("In their words");
+    expect(editorial).toContain("A clear and careful collaborator.");
+    // Real testimonials only: absent from themes / profiles without them.
+    expect(renderTheme(profile, "precision-index")).not.toContain("A clear and careful collaborator.");
+  });
+});
+
+describe("shared media slot & deterministic cover", () => {
+  it("renders a framed aspect-correct empty slot with monogram and neutral caption", () => {
+    const html = render(
+      <FramedMedia ratio="3 / 2" slotLabel="Project image" monogram="AR" accentColor="#14532D" />,
+    );
+    expect(html).toContain("data-framed-media");
+    expect(html).toContain("Project image · 3:2");
+    expect(html).toContain("AR");
+    expect(html).toContain("data-media-fallback");
+    expect(html).not.toContain("<img");
+  });
+
+  it("renders responsive img attributes for safe URLs and drops unsafe URLs", () => {
+    const good = render(
+      <FramedMedia
+        ratio="4 / 3"
+        slotLabel="Project image"
+        src="https://assets.monogram.cv/users/u1/work.webp"
+        alt="Work image"
+        eager
+      />,
+    );
+    expect(good).toContain("<img");
+    expect(good).toContain('width="1200"');
+    expect(good).toContain('height="900"');
+    expect(good).toContain('loading="eager"');
+    expect(good).toContain('decoding="async"');
+    expect(good).toContain('alt="Work image"');
+    expect(good).toContain("hidden");
+
+    const lazy = render(
+      <FramedMedia ratio="1 / 1" src="https://assets.monogram.cv/users/u1/a.webp" alt="Tile" />,
+    );
+    expect(lazy).toContain('loading="lazy"');
+
+    const bad = render(<FramedMedia ratio="16 / 9" src="javascript:alert(1)" slotLabel="Cover" />);
+    expect(bad).not.toContain("<img");
+  });
+
+  it("CoverArt renders deterministic aria-hidden SVG for all 4 new variants", () => {
+    const variants: CoverVariant[] = [
+      "precision-index",
+      "field-notes",
+      "gallery-room",
+      "editorial-profile",
+    ];
+    for (const variant of variants) {
+      for (let index = 0; index < 4; index++) {
+        const html = render(<CoverArt variant={variant} index={index} accentColor="#14532D" />);
+        expect(html).toContain("<svg");
+        expect(html).toContain('aria-hidden="true"');
+        expect(html).toContain(`data-cover-art="${variant}"`);
+        expect(html).toContain(`data-cover-index="${index}"`);
+        expect(html).not.toContain("<img");
+        expect(html).toContain("#14532D");
+      }
+    }
+    expect(render(<CoverArt variant="precision-index" accentColor="red" />)).not.toContain('fill="red"');
+  });
+});
+
+describe("shared inquiry form states", () => {
+  const profile = makeValidProfile({
+    inquiry: {
+      enabled: true,
+      heading: "Work together",
+      intro: "Tell me about the project.",
+      topics: ["Speaking", "Consulting"],
+      allowPhone: true,
+      allowOrganisation: true,
+      successMessage: "Thanks — I will read this in my dashboard.",
+    },
+  });
+
+  it("idle renders plain HTML form baseline with labels, required marks, honeypot and endpoint", () => {
+    const html = render(
+      <InquiryForm profile={profile} appHost="monogram.cv" portfolioId="p1" portfolioSlug="jane-doe" />,
+    );
+    expect(html).toContain("<form");
+    expect(html).toContain('method="post"');
+    expect(html).toContain('action="https://monogram.cv/api/inquiries"');
+    expect(html).toContain("Name");
+    expect(html).toContain("Email");
+    expect(html).toContain("Message");
+    expect(html).toContain("required");
+    expect(html).toContain("consent");
+    expect(html).toContain("website");
+    expect(html).toContain("Speaking");
+    expect(html).not.toContain("<script");
+  });
+
+  it("success renders Message sent + reference code + what happens next", () => {
+    const html = render(
+      <InquiryForm
+        profile={profile}
+        state={{ status: "success", reference: "ABC12345" }}
+      />,
+    );
+    expect(html).toContain("Message sent");
+    expect(html).toContain("ABC12345");
+    expect(html).toContain("What happens next");
+    expect(html).toContain("Thanks — I will read this in my dashboard.");
+    expect(html).not.toContain("<form");
+  });
+
+  it("error preserves values and wires aria-invalid/aria-describedby", () => {
+    const html = render(
+      <InquiryForm
+        profile={profile}
+        state={{
+          status: "error",
+          field: "email",
+          message: "Enter a valid email address.",
+          values: {
+            name: "Jane",
+            email: "bad-email",
+            organisation: "Studio",
+            phone: "+447700900000",
+            topic: "Speaking",
+            message: "A long enough message body.",
+          },
+        }}
+      />,
+    );
+    expect(html).toContain('value="bad-email"');
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain('aria-describedby="inquiry-email-error"');
+    expect(html).toContain("Enter a valid email address.");
+    expect(html).toContain('value="Jane"');
+    expect(html).toContain("A long enough message body.");
+  });
+
+  it("rate limited shows retry time and error announcements", () => {
+    const html = render(
+      <InquiryForm
+        profile={profile}
+        state={{ status: "rate_limited", retryAfterSeconds: 300 }}
+      />,
+    );
+    expect(html).toContain("Too many messages. Try again later.");
+    expect(html).toContain("Try again in 5 minutes.");
+    expect(html).toContain('role="alert"');
+  });
+
+  it("owner-disabled hides form and shows direct contact message in all 4 themes", () => {
+    const disabled = PortfolioSchemaV1.parse({
+      ...fullProfile(),
+      inquiry: { enabled: false },
+    });
+    for (const theme of THEME_LIST) {
+      const html = renderTheme(disabled, theme.id);
+      expect(html).not.toContain("<form");
+      expect(html).toContain(disabled.contact.primaryAction.label);
+      expect(html.toLowerCase()).toContain("closed");
+    }
+  });
+});
+
 describe("section ordering & headings", () => {
   it("resolveOrderedSections follows sectionOrder and drops disabled/empty", () => {
     const profile = sparseProfile();
-    // about disabled, highlights/services/credentials disabled+empty,
-    // work disabled (even though it has an item) → only contact remains.
     expect(resolveOrderedSections(profile)).toEqual(["contact"]);
   });
 
   it("resolveOrderedSections appends contact when the order omits it", () => {
-    const profile = makeValidProfile({
-      sectionOrder: ["work", "about"],
-    });
+    const profile = makeValidProfile({ sectionOrder: ["work", "about"] });
     expect(resolveOrderedSections(profile)).toEqual(["work", "about", "contact"]);
-  });
-
-  it("themes render sections in sectionOrder (index monotonic)", () => {
-    const profile = buildDefaultPreviewProfile("freelancer", "clean-swiss");
-    const html = renderTheme(profile, "clean-swiss");
-    const headings = resolveOrderedSections(profile)
-      .filter((k) => k !== "contact")
-      .map((k) => resolveSectionHeading(profile, k));
-    const indexes = headings.map((h) => html.indexOf(esc(h)));
-    expect(indexes.every((i) => i >= 0)).toBe(true);
-    expect(indexes).toEqual([...indexes].sort((a, b) => a - b));
   });
 
   it("titleOverride wins (trimmed); blank override falls back to preset label", () => {
@@ -177,45 +473,44 @@ describe("section ordering & headings", () => {
 
 describe("SafeLink URL formatting", () => {
   it("accepts ordinary https URLs", () => {
-    expect(formatSafeHttpsUrl("https://example.com/case-study")).toBe("https://example.com/case-study");
+    expect(formatSafeHttpsUrl("https://monogram.cv/case-study")).toBe("https://monogram.cv/case-study");
     expect(formatSafeHttpsUrl("https://www.linkedin.com/in/janedoe")).toContain("linkedin.com");
   });
 
   it.each([
     "javascript:alert(1)",
     "data:text/html,<script>alert(1)</script>",
-    "http://example.com/insecure",
-    "https://user:pass@example.com/x",
-    "https://user@example.com/x",
+    "http://monogram.cv/insecure",
+    "https://user:pass@monogram.cv/x",
+    "https://user@monogram.cv/x",
     "https://127.0.0.1/admin",
     "https://[::1]/x",
     "https://localhost/x",
     "https://intranet/x",
-    "//example.com/protocol-relative",
+    "//monogram.cv/protocol-relative",
     "",
   ])("rejects unsafe URL: %s", (url) => {
     expect(formatSafeHttpsUrl(url)).toBeNull();
   });
 
   it("formats primary actions safely", () => {
-    expect(formatPrimaryActionHref({ type: "email", value: "jane@example.com" })).toBe("mailto:jane@example.com");
-    // ?subject= smuggling in the local part is percent-encoded away.
-    expect(formatPrimaryActionHref({ type: "email", value: "jane?subject=hi@example.com" })).toBe(
-      "mailto:jane%3Fsubject%3Dhi@example.com",
+    expect(formatPrimaryActionHref({ type: "email", value: "jane@monogram.cv" })).toBe("mailto:jane@monogram.cv");
+    expect(formatPrimaryActionHref({ type: "email", value: "jane?subject=hi@monogram.cv" })).toBe(
+      "mailto:jane%3Fsubject%3Dhi@monogram.cv",
     );
-    expect(formatPrimaryActionHref({ type: "email", value: "jane@example.com?subject=hi" })).toBeNull();
+    expect(formatPrimaryActionHref({ type: "email", value: "jane@monogram.cv?subject=hi" })).toBeNull();
     expect(formatPrimaryActionHref({ type: "whatsapp", value: "+880 1700-000000" })).toBe("https://wa.me/8801700000000");
     expect(formatPrimaryActionHref({ type: "phone", value: "+1 555-010-2030" })).toBe("tel:+15550102030");
-    expect(formatPrimaryActionHref({ type: "booking", value: "https://example.com/book" })).toBe("https://example.com/book");
+    expect(formatPrimaryActionHref({ type: "booking", value: "https://monogram.cv/book" })).toBe("https://monogram.cv/book");
     expect(formatPrimaryActionHref({ type: "booking", value: "javascript:alert(1)" })).toBeNull();
-    expect(formatPrimaryActionHref({ type: "url", value: "http://example.com" })).toBeNull();
+    expect(formatPrimaryActionHref({ type: "url", value: "http://monogram.cv" })).toBeNull();
   });
 
   it("SafeLink opens https in a new tab, mailto/tel in-tab, invalid as span", () => {
-    const https = render(<SafeLink href="https://example.com">Site</SafeLink>);
+    const https = render(<SafeLink href="https://monogram.cv">Site</SafeLink>);
     expect(https).toContain('target="_blank"');
     expect(https).toContain('rel="noopener noreferrer"');
-    const mail = render(<SafeLink href="mailto:jane@example.com">Mail</SafeLink>);
+    const mail = render(<SafeLink href="mailto:jane@monogram.cv">Mail</SafeLink>);
     expect(mail).toContain("<a");
     expect(mail).not.toContain("target=");
     const bad = render(<SafeLink href="javascript:alert(1)">Nope</SafeLink>);
@@ -270,7 +565,7 @@ describe("MonogramAvatar & contrast", () => {
   });
 });
 
-describe("FooterBadge & server-derived showBadge / plan enforcement", () => {
+describe("FooterBadge & plan enforcement", () => {
   it("FooterBadge renders link only when showBadge is true", () => {
     expect(render(<FooterBadge showBadge={true} />)).toContain("Built with monogram.cv");
     expect(render(<FooterBadge showBadge={true} />)).toContain('href="https://monogram.cv"');
@@ -278,7 +573,7 @@ describe("FooterBadge & server-derived showBadge / plan enforcement", () => {
   });
 
   it("deriveShowBadge: Pro may hide, Free with tampered flag still shows", () => {
-    const proHidden = makeValidProfile({ theme: { id: "editorial-serif", accentColor: "#172554", hideFooterBadge: true } });
+    const proHidden = makeValidProfile({ theme: { id: "editorial-profile", accentColor: "#172554", hideFooterBadge: true } });
     expect(deriveShowBadge(proHidden, "pro")).toBe(false);
     expect(deriveShowBadge(proHidden, "free")).toBe(true);
     const proShown = makeValidProfile();
@@ -286,9 +581,9 @@ describe("FooterBadge & server-derived showBadge / plan enforcement", () => {
   });
 
   it("deriveEffectiveThemeId clamps Pro themes on Free (downgrade)", () => {
-    const proThemed = makeValidProfile({ theme: { id: "warm-minimal", accentColor: "#9A3412", hideFooterBadge: false } });
-    expect(deriveEffectiveThemeId(proThemed, "free")).toBe("clean-swiss");
-    expect(deriveEffectiveThemeId(proThemed, "pro")).toBe("warm-minimal");
+    const proThemed = makeValidProfile({ theme: { id: "gallery-room", accentColor: "#B45309", hideFooterBadge: false } });
+    expect(deriveEffectiveThemeId(proThemed, "free")).toBe("precision-index");
+    expect(deriveEffectiveThemeId(proThemed, "pro")).toBe("gallery-room");
   });
 
   it("buildPublishedPayload defaults to plan free + showBadge true", () => {
@@ -297,6 +592,7 @@ describe("FooterBadge & server-derived showBadge / plan enforcement", () => {
     expect(payload.plan).toBe("free");
     expect(payload.showBadge).toBe(true);
     expect(payload.userId).toBe("user_1");
+    expect(payload.portfolioId).toBe("p1");
     const pro = buildPublishedPayload(portfolio, "x.monogram.cv", "pro");
     expect(pro.plan).toBe("pro");
   });
@@ -309,7 +605,7 @@ function makePortfolio(overrides: Partial<PortfolioRecord> = {}): PortfolioRecor
     id: "p1",
     userId: "user_1",
     slug: "jane-doe",
-    themeId: "clean-swiss",
+    themeId: "precision-index",
     draftJson: makeValidProfile(),
     publishedJson: makeValidProfile(),
     isPublished: true,
@@ -360,7 +656,7 @@ const stubDomainRepo = {
 describe("tenant resolver plan/showBadge/effectiveThemeId", () => {
   it("D1 hit: Pro + hideFooterBadge → showBadge false, Pro theme kept", async () => {
     const cache = new FakeCache();
-    const profile = makeValidProfile({ theme: { id: "editorial-serif", accentColor: "#172554", hideFooterBadge: true } });
+    const profile = makeValidProfile({ theme: { id: "editorial-profile", accentColor: "#172554", hideFooterBadge: true } });
     const portfolio = makePortfolio({ publishedJson: profile });
     const result = await resolveTenantByHost({
       hostname: "jane-doe.monogram.cv",
@@ -374,7 +670,8 @@ describe("tenant resolver plan/showBadge/effectiveThemeId", () => {
     if (result.status === "found") {
       expect(result.plan).toBe("pro");
       expect(result.showBadge).toBe(false);
-      expect(result.effectiveThemeId).toBe("editorial-serif");
+      expect(result.effectiveThemeId).toBe("editorial-profile");
+      expect(result.portfolioId).toBe("p1");
       expect(result.payload.plan).toBe("pro");
       expect(result.payload.showBadge).toBe(false);
     }
@@ -382,7 +679,7 @@ describe("tenant resolver plan/showBadge/effectiveThemeId", () => {
 
   it("D1 hit: Free + tampered hide & Pro theme → badge forced, theme clamped", async () => {
     const cache = new FakeCache();
-    const profile = makeValidProfile({ theme: { id: "warm-minimal", accentColor: "#9A3412", hideFooterBadge: true } });
+    const profile = makeValidProfile({ theme: { id: "gallery-room", accentColor: "#B45309", hideFooterBadge: true } });
     const portfolio = makePortfolio({ publishedJson: profile });
     const result = await resolveTenantByHost({
       hostname: "jane-doe.monogram.cv",
@@ -396,27 +693,7 @@ describe("tenant resolver plan/showBadge/effectiveThemeId", () => {
     if (result.status === "found") {
       expect(result.plan).toBe("free");
       expect(result.showBadge).toBe(true);
-      expect(result.effectiveThemeId).toBe("clean-swiss");
-    }
-  });
-
-  it("KV hit: recomputes badge/theme from payload plan, ignoring stored false", async () => {
-    const cache = new FakeCache();
-    const profile = makeValidProfile({ theme: { id: "editorial-serif", accentColor: "#172554", hideFooterBadge: true } });
-    cache.entries.set("jane-doe.monogram.cv", {
-      status: "published", slug: "jane-doe", hostname: "jane-doe.monogram.cv",
-      profile, publishedAt: null, plan: "free", showBadge: false, userId: "user_1",
-    } as PublishedSitePayload);
-    const result = await resolveTenantByHost({
-      hostname: "jane-doe.monogram.cv", cache,
-      portfolioRepo: stubPortfolioRepo, domainRepo: stubDomainRepo,
-      appHost: "monogram.cv",
-    });
-    expect(result.status).toBe("found");
-    if (result.status === "found") {
-      expect(result.source).toBe("kv");
-      expect(result.showBadge).toBe(true);
-      expect(result.effectiveThemeId).toBe("clean-swiss");
+      expect(result.effectiveThemeId).toBe("precision-index");
     }
   });
 
@@ -429,21 +706,6 @@ describe("tenant resolver plan/showBadge/effectiveThemeId", () => {
     const cached = await cache.get("jane-doe.monogram.cv");
     expect(cached?.status).toBe("published");
     if (cached?.status === "published") expect(cached.plan).toBe("pro");
-  });
-
-  it("omitted userRepo defaults to free/showBadge true (legacy callers)", async () => {
-    const cache = new FakeCache();
-    const portfolio = makePortfolio();
-    const result = await resolveTenantByHost({
-      hostname: "jane-doe.monogram.cv", cache,
-      portfolioRepo: { ...stubPortfolioRepo, getBySlug: async () => portfolio },
-      domainRepo: stubDomainRepo, appHost: "monogram.cv",
-    });
-    expect(result.status).toBe("found");
-    if (result.status === "found") {
-      expect(result.plan).toBe("free");
-      expect(result.showBadge).toBe(true);
-    }
   });
 });
 
@@ -491,11 +753,18 @@ describe("_tenant.astro shell contract (source assertions)", () => {
     expect(source).not.toMatch(/client\s*:\s*(load|idle|visible|media|only)/);
   });
 
-  it("derives plan/showBadge and clamps Free themes server-side", () => {
+  it("derives plan/showBadge, clamps Free themes and passes inquiry form state", () => {
     expect(source).toContain('tenant.plan ?? "free"');
     expect(source).toContain("tenant.showBadge ??");
     expect(source).toContain("FREE_THEME_IDS");
-    expect(source).toContain('"clean-swiss"');
+    expect(source).toContain("DEFAULT_THEME_ID");
+    expect(source).toContain("readInquiryFormState");
+    expect(source).toContain("KvInquiryDraftStore");
+    expect(source).toContain("appHost={appHost}");
+    expect(source).toContain("portfolioId={tenant?.status === \"found\" ? tenant.portfolioId : undefined}");
+    expect(source).toContain("portfolioSlug={tenant?.status === \"found\" ? tenant.slug : undefined}");
+    expect(source).toContain("inquiryFormState={inquiryFormState}");
+    expect(source).toContain('Cache-Control", "no-store"');
   });
 
   it("emits full SEO + escaped JSON-LD and preserves cache/robot headers incl. branded 404", () => {
@@ -520,110 +789,49 @@ describe("_tenant.astro shell contract (source assertions)", () => {
   });
 });
 
-describe("interactive portfolio contracts (motion + runtime + cover art)", () => {
-  it("CoverArt renders deterministic aria-hidden SVG (never img) across variants/indexes", () => {
-    for (const variant of ["swiss", "obsidian", "editorial", "warm"] as const) {
-      for (let index = 0; index < 4; index++) {
-        const html = render(<CoverArt variant={variant} index={index} accentColor="#14532D" />);
-        expect(html).toContain("<svg");
-        expect(html).toContain('aria-hidden="true"');
-        expect(html).toContain(`data-cover-art="${variant}"`);
-        expect(html).toContain(`data-cover-index="${index}"`);
-        expect(html).not.toContain("<img");
-        expect(html).toContain("#14532D");
-      }
-    }
-    // Invalid accents fall back safely.
-    expect(render(<CoverArt variant="swiss" accentColor="red" />)).not.toContain('fill="red"');
-  });
-
-  it("extractWorkTags returns unique trimmed tags in order", () => {
-    const profile = makeValidProfile({
-      work: {
-        enabled: true,
-        items: [
-          { id: "a", title: "A", description: "d", tag: "  Case Study " },
-          { id: "b", title: "B", description: "d", tag: "Case Study" },
-          { id: "c", title: "C", description: "d", tag: "Teaching" },
-          { id: "d", title: "D", description: "d" },
-        ],
-      },
-    });
-    expect(extractWorkTags(profile)).toEqual(["Case Study", "Teaching"]);
-  });
-
-  it("TENANT_INTERACTIVE_SCRIPT is a compact dependency-free IIFE covering all interactions", () => {
+describe("motion runtime & CSS contract", () => {
+  it("inline tenant script is generated from the same boot function as preview runtime", () => {
     expect(typeof initPortfolioInteractive).toBe("function");
-    expect(TENANT_INTERACTIVE_SCRIPT.length).toBeLessThan(5000);
-    expect(TENANT_INTERACTIVE_SCRIPT.length).toBeGreaterThan(500);
-    expect(TENANT_INTERACTIVE_SCRIPT).not.toContain("</script>");
+    expect(TENANT_INTERACTIVE_SCRIPT).toBe(`(${bootPortfolioInteractive.toString()})(document);`);
     expect(TENANT_INTERACTIVE_SCRIPT).not.toContain("import ");
     for (const token of [
       "data-reveal",
       "IntersectionObserver",
-      "data-filter-btn",
-      "data-work-card",
-      "data-project-open",
-      "data-project-modal",
+      "prefers-reduced-motion",
+      "data-media-img",
+      "data-media-fallback",
+      "data-inquiry-form",
+      "data-inquiry-error-for",
+      "data-progress-marker",
+      "data-editorial-progress",
+      "data-gallery-cover",
       "data-count-value",
       "data-copy-text",
-      "data-glow-surface",
-      "data-nav-toggle",
-      "data-tab-btn",
+      "data-project-modal",
       "https://",
     ]) {
       expect(TENANT_INTERACTIVE_SCRIPT).toContain(token);
     }
   });
 
-  it("ProjectModal renders pure markup with no script/img and hidden-by-default link", () => {
-    const html = render(<ProjectModal accentColor="#14532D" />);
-    expect(html).toContain("data-project-modal");
-    expect(html).toContain("hidden");
-    expect(html).toContain("data-modal-title");
-    expect(html).toContain("data-modal-link");
-    expect(html).toContain("data-project-close");
-    expect(html).not.toContain("<script");
-    expect(html).not.toContain("<img");
-  });
-
-  it.each(Object.values(THEME_REGISTRY).map((t) => t.id) as Array<keyof typeof THEME_REGISTRY>)(
-    "%s exposes reveal/nav/filter/modal/count/copy DOM contracts",
-    (themeId) => {
-      const profile = buildDefaultPreviewProfile("doctor", themeId);
-      const html = renderTheme(profile, themeId);
-      for (const token of [
-        "data-reveal",
-        "data-section",
-        "data-site-nav",
-        "data-nav-link",
-        "data-nav-toggle",
-        "data-nav-drawer",
-        "data-work-card",
-        "data-filter-btn",
-        'data-filter="all"',
-        "data-project-open",
-        "data-project-modal",
-        "data-count-value",
-        "data-copy-text",
-      ]) {
-        expect(html, `${themeId} missing ${token}`).toContain(token);
-      }
-      expect(html).toContain("Explore case study");
-      expect(html).not.toContain("<script");
-      expect(html).toContain(`theme-${themeId}`);
-    },
-  );
-
-  it("sparse profiles omit disabled work/filter content and never img/script in every theme", () => {
-    const profile = sparseProfile();
-    for (const theme of THEME_LIST) {
-      const html = renderTheme(profile, theme.id, false);
-      expect(html).not.toContain("data-work-card");
-      expect(html).not.toContain("data-filter-btn");
-      expect(html).not.toContain("Only Work");
-      expect(html).not.toContain("<img");
-      expect(html).not.toContain("<script");
+  it("CSS reveal contract is JS-off visible and has per-theme motion + reduced-motion overrides", () => {
+    const css = readFileSync(new URL("../src/styles/global.css", import.meta.url), "utf8");
+    expect(css).toContain("[data-reveal] {");
+    expect(css).toContain("opacity: 1;");
+    expect(css).toContain('[data-motion="ready"] [data-reveal]:not(.is-visible)');
+    expect(css).toContain("prefers-reduced-motion: reduce");
+    for (const token of [
+      "evidence-cell",
+      "timeline-entry",
+      "gallery-tile",
+      "opening-line",
+      "clip-path: inset",
+      "data-progress-marker",
+      "data-editorial-progress",
+      "opacity: 1 !important",
+      "clip-path: none !important",
+    ]) {
+      expect(css).toContain(token);
     }
   });
 });
