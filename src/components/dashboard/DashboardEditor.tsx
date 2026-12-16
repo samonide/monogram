@@ -3,6 +3,7 @@ import type {
   Plan,
   PortfolioSchemaV1 as PortfolioProfile,
 } from "../../lib/schema/portfolio";
+import { buildPortfolioPath } from "../../lib/routing/host";
 import { LivePreview } from "../console/LivePreview";
 import { SectionEditor } from "../console/SectionEditor";
 import {
@@ -22,6 +23,7 @@ export interface DashboardEditorProps {
   appHost: string;
   slug: string;
   liveUrl: string;
+  billingAvailable?: boolean;
   isPublished: boolean;
   dirty: boolean;
   saving: boolean;
@@ -45,6 +47,7 @@ export function DashboardEditor({
   appHost,
   slug,
   liveUrl,
+  billingAvailable = true,
   isPublished,
   dirty,
   saving,
@@ -103,7 +106,7 @@ export function DashboardEditor({
               Page address
             </p>
             <p class="mt-1 flex flex-wrap items-center gap-2 font-mono text-sm font-semibold text-slate-900">
-              <span class="break-all">{slug}.{appHost}</span>
+              <span class="break-all">{appHost}{buildPortfolioPath(slug)}</span>
               <span
                 class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                   isPublished ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
@@ -248,6 +251,7 @@ export function DashboardEditor({
             plan={plan}
             onChange={onProfileChange}
             onUpgrade={onUpgrade}
+            billingAvailable={billingAvailable}
           />
         </aside>
       </div>
@@ -278,6 +282,7 @@ export function DashboardEditor({
             plan={plan}
             onChange={onProfileChange}
             onUpgrade={onUpgrade}
+            billingAvailable={billingAvailable}
           />
         </dialog>
       )}

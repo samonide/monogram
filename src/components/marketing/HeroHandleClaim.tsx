@@ -1,4 +1,5 @@
 import { useMemo, useState } from "preact/hooks";
+import { DEFAULT_APP_HOST } from "../../lib/routing/host";
 import { buildDefaultPreviewProfile, THEME_LIST } from "../../themes/registry";
 import { buildSignUpHref, checkHandleAvailability } from "./marketing-data";
 
@@ -39,9 +40,12 @@ export function HeroHandleClaim({ inputId = "hero-handle-input", tone = "light" 
       <form onSubmit={handleSubmit} noValidate class="flex flex-col gap-2.5 sm:block">
         <div class="mk-claim__field" data-invalid={errorText ? "true" : "false"}>
           <label for={inputId} class="sr-only">
-            Choose your monogram.cv address
+            Choose your page address on {DEFAULT_APP_HOST}
           </label>
-          <div class="flex min-w-0 flex-1 items-center pl-4">
+          <div class="flex min-w-0 flex-1 items-center gap-1 pl-4">
+            <span class={`shrink-0 font-mono text-[12px] ${dark ? "text-slate-400" : "text-slate-400"}`}>
+              {DEFAULT_APP_HOST}/p/
+            </span>
             <input
               id={inputId}
               type="text"
@@ -60,9 +64,6 @@ export function HeroHandleClaim({ inputId = "hero-handle-input", tone = "light" 
                 dark ? "text-white placeholder:text-slate-500" : "text-slate-900 placeholder:text-slate-400"
               }`}
             />
-            <span class={`shrink-0 pr-1 font-mono text-[13px] ${dark ? "text-slate-400" : "text-slate-400"}`}>
-              .monogram.cv
-            </span>
           </div>
           <button type="submit" class="mk-btn mk-btn--primary mk-btn--md hidden sm:inline-flex">
             Claim it free <span class="mk-btn__arrow" aria-hidden="true">→</span>
@@ -144,7 +145,7 @@ export function HeroProductPreview() {
             <svg aria-hidden="true" viewBox="0 0 16 16" class="h-3 w-3 shrink-0 text-emerald-600" fill="currentColor">
               <path d="M8 1a3.5 3.5 0 0 0-3.5 3.5V6H4a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 4 15h8a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 12 6h-.5V4.5A3.5 3.5 0 0 0 8 1Zm2 5H6V4.5a2 2 0 1 1 4 0V6Z" />
             </svg>
-            <span class="truncate">your-name.monogram.cv</span>
+            <span class="truncate">{DEFAULT_APP_HOST}/p/your-name</span>
           </span>
         </div>
         <span class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-slate-500">

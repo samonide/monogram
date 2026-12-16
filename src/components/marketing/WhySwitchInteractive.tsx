@@ -1,5 +1,6 @@
 import { useMemo, useState } from "preact/hooks";
 import { renderSVG } from "uqr";
+import { DEFAULT_APP_HOST } from "../../lib/routing/host";
 import { MonogramAvatar } from "../../themes/components/MonogramAvatar";
 import {
   ANTI_SLOP_COMPARISON,
@@ -17,7 +18,7 @@ export function WhySwitchInteractive() {
 
   const qrSvg = useMemo(
     () =>
-      renderSVG("https://your-name.monogram.cv", {
+      renderSVG(`https://${DEFAULT_APP_HOST}/p/sample-clinician`, {
         border: 1,
         pixelSize: 4,
         blackColor: "#0F172A",
@@ -147,7 +148,7 @@ export function WhySwitchInteractive() {
               </div>
               <div
                 class="h-[74px] w-[74px] shrink-0 rounded-xl bg-white p-1.5 shadow-[0_0_0_1px_rgb(15_23_42/0.07)]"
-                aria-label="Sample QR code for your-name.monogram.cv"
+                aria-label={`Sample QR code for ${DEFAULT_APP_HOST}/p/your-name`}
                 dangerouslySetInnerHTML={{ __html: qrSvg }}
               />
             </div>
@@ -160,7 +161,7 @@ export function WhySwitchInteractive() {
                 Sample role · Sample practice
               </div>
               <div class="mt-2 font-mono text-[12px] font-semibold text-blue-700">
-                your-name.monogram.cv
+                {DEFAULT_APP_HOST}/p/your-name
               </div>
             </div>
           </div>
@@ -191,7 +192,7 @@ export function WhySwitchInteractive() {
                 <tr class="border-b border-slate-200/80 bg-slate-50/90 text-[12px] font-semibold text-slate-500">
                   <th class="px-4 py-3">Dimension</th>
                   <th class="px-4 py-3">Generic Builders / Linktree</th>
-                  <th class="bg-blue-50/60 px-4 py-3 text-blue-700">Monogram.cv</th>
+                  <th class="bg-blue-50/60 px-4 py-3 text-blue-700">Monogram</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200/70 text-[13.5px] leading-[1.55]">
@@ -226,17 +227,17 @@ export function WhySwitchInteractive() {
           </div>
 
           <h3 class="mk-display mt-5 text-[24px] font-bold leading-[1.15] tracking-[-0.025em] text-slate-900 sm:text-[28px]">
-            Start on a free subdomain. Graduate to your own domain.
+            Start on a free page address. Custom domains are coming soon.
           </h3>
 
           <p class="mt-2.5 text-[15px] leading-[1.6] text-slate-600">
-            Publish immediately at yourname.monogram.cv, then connect your own domain on Pro with a CNAME record. Automatic HTTPS is included.
+            Publish immediately at {DEFAULT_APP_HOST}/p/your-name. Custom domains on Pro are coming soon, with a CNAME record and automatic HTTPS when they launch.
           </p>
 
           {/* Domain Flow Diagram */}
           <div class="mt-6 space-y-3 rounded-2xl bg-slate-50/90 p-5 shadow-[0_0_0_1px_rgb(15_23_42/0.07)]">
             <div class="flex items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 font-mono text-[12.5px] text-slate-600 shadow-[0_0_0_1px_rgb(15_23_42/0.06)]">
-              <span class="truncate">your-name.monogram.cv</span>
+              <span class="truncate">{DEFAULT_APP_HOST}/p/your-name</span>
               <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 font-sans text-[11px] font-semibold text-slate-600">
                 Free
               </span>
@@ -246,24 +247,24 @@ export function WhySwitchInteractive() {
               <span aria-hidden="true" class="flex h-5 w-5 items-center justify-center rounded-full bg-blue-100 text-[11px]">
                 ↓
               </span>
-              <span>CNAME record · Automatic HTTPS</span>
+              <span>Custom domain on Pro · Coming soon</span>
             </div>
 
             <div class="flex items-center justify-between gap-2 rounded-xl bg-blue-50/80 px-3.5 py-3 font-mono text-[12.5px] text-slate-900 shadow-[0_0_0_1px_rgb(37_99_235/0.25)]">
               <span class="truncate font-semibold">yourdomain.com</span>
-              <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 font-sans text-[11px] font-semibold text-emerald-800">
-                Custom domain
+              <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-sans text-[11px] font-semibold text-amber-800">
+                Coming soon
               </span>
             </div>
 
             <div class="grid grid-cols-2 gap-3 border-t border-slate-200/80 pt-3.5 text-[13px] studio-tabular">
               <div>
                 <div class="text-[11.5px] font-medium text-slate-500">Free address</div>
-                <div class="mt-0.5 font-mono font-semibold text-slate-900">*.monogram.cv</div>
+                <div class="mt-0.5 font-mono font-semibold text-slate-900">{DEFAULT_APP_HOST}/p/your-name</div>
               </div>
               <div>
                 <div class="text-[11.5px] font-medium text-slate-500">Custom domain</div>
-                <div class="mt-0.5 font-semibold text-slate-900">Pro plan</div>
+                <div class="mt-0.5 font-semibold text-slate-900">Coming soon on Pro</div>
               </div>
             </div>
           </div>

@@ -8,10 +8,13 @@ import {
 } from "../src/components/dashboard/DashboardApp";
 import { DashboardEditor } from "../src/components/dashboard/DashboardEditor";
 import { DashboardInquiries } from "../src/components/dashboard/DashboardInquiries";
+import { BillingSettings } from "../src/components/console/BillingSettings";
+import { DomainSettings } from "../src/components/console/DomainSettings";
 import { makeValidProfile } from "./fixtures";
 
 const noop = () => undefined;
 const legacyStudioPath = "/" + "studio";
+const legacyDomain = "monogram" + ".cv";
 
 function renderEditor() {
   return render(
@@ -20,7 +23,7 @@ function renderEditor() {
       plan="free"
       appHost="monogram-cv.pages.dev"
       slug="jane-doe"
-      liveUrl="https://jane-doe.monogram-cv.pages.dev"
+      liveUrl="https://monogram-cv.pages.dev/p/jane-doe"
       isPublished={false}
       dirty={false}
       saving={false}
@@ -112,6 +115,9 @@ describe("Dashboard editor wiring", () => {
     }
     expect(html).toContain("Jane Doe");
     expect(html).toContain("Precision Index");
+    expect(html).toContain("monogram-cv.pages.dev/p/jane-doe");
+    expect(html).not.toContain("jane-doe.monogram-cv.pages.dev");
+    expect(html).not.toContain(legacyDomain);
     expect(html).toContain("Live preview");
     expect(html).toContain("Save draft");
     expect(html).toContain("Publish");
@@ -143,5 +149,106 @@ describe("Dashboard editor wiring", () => {
     expect(source).not.toContain("StudioApp");
     expect(source).not.toContain(legacyStudioPath);
     expect(source).not.toContain("localStorage");
+  });
+});
+
+describe("Pages.dev path URLs and coming-soon states", () => {
+  it("DashboardApp defaults to the Pages app host and builds /p/ URLs", () => {
+    const source = readFileSync(
+      new URL("../src/components/dashboard/DashboardApp.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(source).toContain("DEFAULT_APP_HOST");
+    expect(source).toContain("buildPortfolioUrl(slug, appHost, devPort)");
+    expect(source).toContain("buildPortfolioPath(");
+    expect(source).toContain("billingAvailable = true");
+    expect(source).toContain("domainsAvailable = true");
+    expect(source).toContain("Paid plans are coming soon. Your Free page works now.");
+    expect(source).toContain("if (!billingAvailable)");
+    expect(source).not.toContain(legacyDomain);
+    expect(source).not.toContain(".${appHost}");
+  });
+
+  it("dashboard/index.astro passes billing and domain availability from runtime helpers", () => {
+    const source = readFileSync(
+      new URL("../src/pages/dashboard/index.astro", import.meta.url),
+      "utf8",
+    );
+    expect(source).toContain("getAppHost");
+    expect(source).toContain("isBillingConfigured");
+    expect(source).toContain("isSaasConfigured");
+    expect(source).toContain("billingAvailable={billingAvailable}");
+    expect(source).toContain("domainsAvailable={domainsAvailable}");
+    expect(source).toContain('encodeURIComponent("/dashboard")');
+    expect(source).toContain('redirect_url=\${encodeURIComponent("/dashboard")}');
+    expect(source).not.toContain(legacyDomain);
+  });
+
+  it("BillingSettings renders a clean coming-soon state when billing is unavailable", () => {
+    const html = render(<BillingSettings plan="free" billingAvailable={false} />);
+    expect(html).toContain("Free plan");
+    expect(html).toContain("Paid plans are coming soon. Your Free page works now.");
+    expect(html).not.toContain(">Upgrade to Pro<");
+    expect(html).not.toContain("Manage Subscription");
+    expect(html).not.toContain(legacyDomain);
+  });
+
+  it("BillingSettings keeps the upgrade button when billing is available", () => {
+    const html = render(<BillingSettings plan="free" billingAvailable={true} />);
+    expect(html).toContain("Upgrade to Pro");
+  });
+
+  it("DomainSettings free coming-soon state explains Pro domains and shows the /p/ page address", () => {
+    const html = render(
+      <DomainSettings
+        plan="free"
+        appHost="monogram-cv.pages.dev"
+        slug="jane-doe"
+        domainsAvailable={false}
+      />,
+    );
+    expect(html).toContain("Custom domains are coming soon.");
+    expect(html).toContain("monogram-cv.pages.dev/p/jane-doe");
+    expect(html).not.toContain("Upgrade to Pro");
+    expect(html).not.toContain("Connect domain");
+    expect(html).not.toContain("Verify DNS &amp; SSL");
+    expect(html).not.toContain(legacyDomain);
+  });
+
+  it("DomainSettings Pro coming-soon state hides the connect form and verify action", () => {
+    const html = render(
+      <DomainSettings
+        plan="pro"
+        appHost="monogram-cv.pages.dev"
+        slug="jane-doe"
+        domainsAvailable={false}
+      />,
+    );
+    expect(html).toContain("Custom domains are coming soon.");
+    expect(html).not.toContain("Connect domain");
+    expect(html).not.toContain("Your domain");
+    expect(html).not.toContain("Verify DNS &amp; SSL");
+    expect(html).not.toContain(legacyDomain);
+  });
+
+  it("DomainSettings keeps an existing domain status and disconnect when domains are unavailable", () => {
+    const html = render(
+      <DomainSettings
+        plan="pro"
+        appHost="monogram-cv.pages.dev"
+        slug="jane-doe"
+        domainsAvailable={false}
+        domain={{
+          hostname: "janedoe.example",
+          status: "active",
+          sslStatus: "active",
+        }}
+      />,
+    );
+    expect(html).toContain("janedoe.example");
+    expect(html).toContain("Active");
+    expect(html).toContain("Disconnect");
+    expect(html).not.toContain("Verify DNS &amp; SSL");
+    expect(html).not.toContain(legacyDomain);
   });
 });

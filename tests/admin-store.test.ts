@@ -16,6 +16,8 @@ import {
 } from "../src/schema/admin";
 import { THEME_LIST } from "../src/themes/registry";
 
+const legacyDomain = "monogram" + ".cv";
+
 describe("Platform Owner Console — demo admin store & pure operations", () => {
   it("seeds 10 demo professionals, 6 custom domains, and the 4 real theme controls", () => {
     const seed = createSeedAdminState();
@@ -34,6 +36,15 @@ describe("Platform Owner Console — demo admin store & pure operations", () => 
       "marcus-thorne",
     ]) {
       expect(findTenantById(seed, id)).toBeDefined();
+    }
+  });
+
+  it("uses Pages path page addresses and fallback CNAME targets in demo domains", () => {
+    const seed = createSeedAdminState();
+    for (const domain of seed.domains) {
+      expect(domain.subdomain).toMatch(/^monogram-cv\.pages\.dev\/p\//);
+      expect(domain.subdomain).not.toContain(legacyDomain);
+      expect(domain.cnameTarget).toBe("fallback.monogram-cv.pages.dev");
     }
   });
 

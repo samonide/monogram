@@ -26,6 +26,8 @@ export interface BillingSettingsProps {
   currentPeriodEnd?: BillingPeriodEnd;
   hasCustomerPortal?: boolean;
   billingProvider?: string | null;
+  /** When false, paid plans are not wired yet: show coming-soon state, never call checkout/portal. */
+  billingAvailable?: boolean;
   /** Whole-summary object alternative to the flat props above. */
   user?: BillingSummaryLike | null;
   billing?: BillingSummaryLike | null;
@@ -94,6 +96,7 @@ export function BillingSettings(props: BillingSettingsProps) {
   const currentPeriodEnd = props.currentPeriodEnd ?? summary.currentPeriodEnd ?? null;
   const hasCustomerPortal = Boolean(props.hasCustomerPortal ?? summary.hasCustomerPortal ?? false);
   const billingProvider = props.billingProvider ?? summary.billingProvider ?? null;
+  const billingAvailable = props.billingAvailable ?? true;
 
   const isPro = plan === "pro";
   const showManage = isPro && hasCustomerPortal;
@@ -177,7 +180,7 @@ export function BillingSettings(props: BillingSettingsProps) {
           )}
         </div>
         <div class="flex flex-wrap gap-2">
-          {showUpgrade && (
+          {billingAvailable && showUpgrade && (
             <button
               type="button"
               disabled={busy}
@@ -187,7 +190,7 @@ export function BillingSettings(props: BillingSettingsProps) {
               {busy ? "Working…" : "Upgrade to Pro"}
             </button>
           )}
-          {showManage && (
+          {billingAvailable && showManage && (
             <button
               type="button"
               disabled={busy}
@@ -199,6 +202,17 @@ export function BillingSettings(props: BillingSettingsProps) {
           )}
         </div>
       </div>
+
+      {!billingAvailable && (
+        <p
+          role="status"
+          class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          {isPro
+            ? "Paid plan management is coming soon. Your current page keeps working."
+            : "Paid plans are coming soon. Your Free page works now."}
+        </p>
+      )}
 
       {statusKey === "past_due" && (
         <p
@@ -214,8 +228,10 @@ export function BillingSettings(props: BillingSettingsProps) {
           role="status"
           class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
         >
-          Subscription canceled — you are back on the Free plan. Upgrade to Pro any time to
-          restore custom domains and premium themes.
+          Subscription canceled — you are back on the Free plan.{" "}
+          {billingAvailable
+            ? "Upgrade to Pro any time to restore custom domains and premium themes."
+            : "Paid plans are coming soon."}
         </p>
       )}
 

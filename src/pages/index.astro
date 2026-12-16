@@ -7,12 +7,13 @@ import WhySwitchInteractive from "../components/marketing/WhySwitchInteractive";
 import { PricingSection, FaqSection } from "../components/marketing/PricingAndFaq";
 import { WORKFLOW_STEPS } from "../components/marketing/marketing-data";
 import { ALL_THEME_IDS } from "../lib/schema/portfolio";
+import { DEFAULT_APP_HOST } from "../lib/routing/host";
 
 export const prerender = false;
 ---
 <BaseLayout
-  title="monogram.cv — Build a portfolio that wins trust."
-  description="Turn your credentials, projects, and case studies into a personal portfolio site with four editorial themes, a custom domain on Pro, and QR code download as SVG and PNG."
+  title="Monogram — Build a portfolio that wins trust."
+  description="Turn your credentials, projects, and case studies into a personal portfolio site with four editorial themes, QR code download as SVG and PNG, and custom domains coming soon on Pro."
   bodyClass="mk-page bg-white font-sans text-slate-900 antialiased overflow-x-clip"
 >
   <link
@@ -39,7 +40,7 @@ export const prerender = false;
         <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-b from-blue-500 to-blue-700 text-[13.5px] font-extrabold text-white shadow-xs">
           M
         </span>
-        <span>monogram.cv</span>
+        <span>Monogram</span>
       </a>
 
       {/* Desktop Primary Nav with Scroll-Spy */}
@@ -129,7 +130,7 @@ export const prerender = false;
               class="mk-enter mt-5 max-w-[46ch] text-[16.5px] leading-[1.65] text-slate-600 sm:text-[17px]"
               style="--mk-delay: 160ms;"
             >
-              Turn your credentials, publications, and case studies into a personal site — with {ALL_THEME_IDS.length} editorial themes (Precision Index and Field Notes on Free), a custom domain on Pro, and a QR code you can download as SVG or PNG.
+              Turn your credentials, publications, and case studies into a personal site — with {ALL_THEME_IDS.length} editorial themes (Precision Index and Field Notes on Free) and a QR code you can download as SVG or PNG. Your page lives at {DEFAULT_APP_HOST}/p/your-name, and custom domains on Pro are coming soon.
             </p>
 
             <div class="mk-enter mt-8 w-full" style="--mk-delay: 240ms;">
@@ -237,7 +238,7 @@ export const prerender = false;
             </h2>
           </div>
           <p class="max-w-[44ch] text-[15.5px] leading-[1.6] text-slate-600">
-            Every feature is engineered to make your work easy to verify — from structured discipline fields to QR code downloads in SVG & PNG and custom domains on Pro.
+            Every feature is engineered to make your work easy to verify — from structured discipline fields to QR code downloads in SVG & PNG. Custom domains on Pro are coming soon.
           </p>
         </div>
 
@@ -328,7 +329,7 @@ export const prerender = false;
                 Claim your address and publish your portfolio today.
               </h2>
               <p class="mt-4 max-w-[46ch] text-[15.5px] leading-[1.6] text-slate-300">
-                Reserve your permanent monogram.cv handle for free, preview all four editorial themes, and upgrade only when you connect a custom domain.
+                Claim your free page at {DEFAULT_APP_HOST}/p/your-name, preview all four editorial themes, and publish today. Paid plans and custom domains are coming soon.
               </p>
               <div class="mt-7 flex flex-wrap items-center gap-3">
                 <a href="/sign-up" class="mk-btn mk-btn--light mk-btn--lg">
@@ -364,7 +365,7 @@ export const prerender = false;
             <span class="flex h-6 w-6 items-center justify-center rounded-md bg-blue-600 text-[11px] font-extrabold text-white">
               M
             </span>
-            <span>monogram.cv</span>
+            <span>Monogram</span>
           </a>
           <span aria-hidden="true" class="text-slate-300">·</span>
           <span class="text-slate-500">Zero-AI portfolio platform for high-trust professionals</span>
@@ -385,7 +386,7 @@ export const prerender = false;
       </div>
 
       <div class="mt-6 flex flex-col justify-between gap-2 text-[12.5px] text-slate-500 sm:flex-row sm:items-center">
-        <span>© 2026 Monogram.cv. All rights reserved.</span>
+        <span>© 2026 Monogram. All rights reserved.</span>
         <span>Built for speed, clarity, and lasting credentials.</span>
       </div>
     </div>

@@ -44,13 +44,13 @@ export function checkHandleAvailability(raw: string): {
     return {
       normalized,
       status: "reserved",
-      message: `${normalized}.monogram.cv is reserved — try another handle`,
+      message: `monogram-cv.pages.dev/p/${normalized} is reserved — try another handle`,
     };
   }
   return {
     normalized,
     status: "available",
-    message: `${normalized}.monogram.cv is available`,
+    message: `monogram-cv.pages.dev/p/${normalized} is available`,
   };
 }
 
@@ -166,7 +166,7 @@ export const ROLE_PRESET_PREVIEWS: RolePresetPreview[] = [
     id: "doctor",
     label: "Doctor",
     sampleName: "Sample clinician profile",
-    slugPreview: "sample-clinician.monogram.cv",
+    slugPreview: "monogram-cv.pages.dev/p/sample-clinician",
     fields: [
       { label: "Specialty", value: "Clinical practice area" },
       { label: "Highlights", value: "Years of experience · Board certifications" },
@@ -178,7 +178,7 @@ export const ROLE_PRESET_PREVIEWS: RolePresetPreview[] = [
     id: "architect",
     label: "Architect",
     sampleName: "Sample architect profile",
-    slugPreview: "sample-architect.monogram.cv",
+    slugPreview: "monogram-cv.pages.dev/p/sample-architect",
     fields: [
       { label: "Studio role", value: "Principal or practice area" },
       { label: "Built work", value: "Selected projects and commissions" },
@@ -190,7 +190,7 @@ export const ROLE_PRESET_PREVIEWS: RolePresetPreview[] = [
     id: "researcher",
     label: "Researcher",
     sampleName: "Sample researcher profile",
-    slugPreview: "sample-researcher.monogram.cv",
+    slugPreview: "monogram-cv.pages.dev/p/sample-researcher",
     fields: [
       { label: "Laboratory", value: "Research group or department" },
       { label: "Publications", value: "Selected papers and datasets" },
@@ -250,9 +250,9 @@ export const WORKFLOW_STEPS: WorkflowStep[] = [
   },
   {
     index: "03",
-    title: "Publish to Your Domain",
+    title: "Publish Your Page",
     summary:
-      "Publish on yourname.monogram.cv, download your QR code as SVG or PNG, or connect a custom domain on Pro with automatic HTTPS.",
+      "Publish at monogram-cv.pages.dev/p/your-name and download your QR code as SVG or PNG. Custom domains on Pro are coming soon with automatic HTTPS.",
   },
 ];
 
@@ -267,19 +267,19 @@ export const MARKETING_FAQS: FaqEntry[] = [
     id: "no-design-skills",
     question: "Do I need design skills or coding knowledge to build my site?",
     answer:
-      "No. Monogram.cv replaces drag-and-drop canvas editors with structured fields tailored to your profession. Typographic scale, line length, spacing, and mobile responsiveness are locked into each theme so your site looks deliberate from the first minute.",
+      "No. Monogram replaces drag-and-drop canvas editors with structured fields tailored to your profession. Typographic scale, line length, spacing, and mobile responsiveness are locked into each theme so your site looks deliberate from the first minute.",
   },
   {
     id: "custom-domain-dns",
     question: "How does connecting a custom domain work?",
     answer:
-      "On Pro, enter any domain you own and add a CNAME record at your registrar. Monogram.cv provisions HTTPS certificates automatically and serves your site from the edge.",
+      "Your free page lives at monogram-cv.pages.dev/p/your-handle. Custom domains on Pro are coming soon; when they launch you will enter any domain you own and add a CNAME record at your registrar, and Monogram will provision HTTPS automatically.",
   },
   {
     id: "zero-ai-bio",
-    question: "Does Monogram.cv use AI to rewrite my biography or credentials?",
+    question: "Does Monogram use AI to rewrite my biography or credentials?",
     answer:
-      "Never. Monogram.cv is strictly zero-AI. High-credibility professionals should not sound like a language model. Every word published on your portfolio is written and controlled directly by you.",
+      "Never. Monogram is strictly zero-AI. High-credibility professionals should not sound like a language model. Every word published on your portfolio is written and controlled directly by you.",
   },
   {
     id: "lossless-themes",
@@ -291,6 +291,6 @@ export const MARKETING_FAQS: FaqEntry[] = [
     id: "cancel-pro",
     question: "What happens if I cancel Pro?",
     answer:
-      "You can cancel or downgrade anytime with no lock-in. Your site stays published on the Free plan at yourname.monogram.cv using Precision Index or Field Notes, and your full content archive remains intact if you upgrade again later.",
+      "You can cancel or downgrade anytime with no lock-in. Your site stays published on the Free plan at monogram-cv.pages.dev/p/your-name using Precision Index or Field Notes, and your full content archive remains intact if you upgrade again later.",
   },
 ];

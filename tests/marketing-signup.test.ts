@@ -9,6 +9,8 @@ import {
   validateLoginForm,
 } from "../src/components/marketing/marketing-data";
 
+const legacyDomain = "monogram" + ".cv";
+
 function read(rel: string): string {
   return readFileSync(new URL(rel, import.meta.url), "utf8");
 }
@@ -25,6 +27,7 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     const ok = checkHandleAvailability("Dr. Maya Chen");
     expect(ok.status).toBe("available");
     expect(ok.normalized).toBe("dr-maya-chen");
+    expect(ok.message).toContain("monogram-cv.pages.dev/p/dr-maya-chen is available");
   });
 
   it("validates classic account signup (name, email, password only) without profession preset fields", () => {
@@ -104,7 +107,10 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(pricingSrc).toContain("Up to 4 work items");
     expect(pricingSrc).toContain("Up to 8 work items");
     expect(pricingSrc).toContain("Custom domain via CNAME");
-    expect(pricingSrc).toContain("Hide the monogram.cv footer badge");
+    expect(pricingSrc).toContain("Hide the Monogram footer badge");
+    expect(pricingSrc).toContain("Paid plans are coming soon.");
+    expect(pricingSrc).not.toContain("Start Pro Account");
+    expect(pricingSrc).not.toContain(legacyDomain);
     expect(pricingSrc).not.toContain("Team");
     expect(pricingSrc).not.toMatch(/\$\d/);
 
@@ -131,5 +137,53 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(signUpSrc).toContain("Sample portfolio");
     expect(signUpSrc).not.toContain("dr-rahman.ch");
     expect(signUpSrc).not.toContain("4,800+");
+  });
+
+  it("marks paid plans and custom domains as coming soon in marketing copy", () => {
+    const indexSrc = read("../src/pages/index.astro");
+    const dataSrc = read("../src/components/marketing/marketing-data.ts");
+    expect(indexSrc).toContain("Paid plans and custom domains are coming soon.");
+    expect(indexSrc).toContain("{DEFAULT_APP_HOST}/p/your-name");
+    expect(indexSrc).toContain("DEFAULT_APP_HOST");
+    expect(dataSrc).toContain("Custom domains on Pro are coming soon");
+    expect(dataSrc).toContain("monogram-cv.pages.dev/p/sample-clinician");
+  });
+
+  it("marketing, auth, wizard and admin source files contain no legacy domain references", () => {
+    const sources = [
+      "../src/pages/index.astro",
+      "../src/pages/wizard.astro",
+      "../src/pages/preview.astro",
+      "../src/pages/admin.astro",
+      "../src/pages/sign-in/[...slug].astro",
+      "../src/pages/sign-up/[...slug].astro",
+      "../src/pages/billing/stub-checkout.astro",
+      "../src/pages/billing/stub-portal.astro",
+      "../src/layouts/BaseLayout.astro",
+      "../src/pages/dashboard/index.astro",
+      "../src/components/marketing/HeroHandleClaim.tsx",
+      "../src/components/marketing/PricingAndFaq.tsx",
+      "../src/components/marketing/ThemeShowcase.tsx",
+      "../src/components/marketing/WhySwitchInteractive.tsx",
+      "../src/components/marketing/marketing-data.ts",
+      "../src/components/wizard/PreSignupPreview.tsx",
+      "../src/components/wizard/WizardFlow.tsx",
+      "../src/components/admin/AdminConsoleApp.tsx",
+      "../src/data/adminStore.ts",
+    ];
+    for (const rel of sources) {
+      expect(read(rel), rel).not.toContain(legacyDomain);
+    }
+    expect(read("../src/components/marketing/WhySwitchInteractive.tsx")).toContain(
+      "/p/sample-clinician",
+    );
+    expect(read("../src/pages/billing/stub-checkout.astro")).toContain(
+      "Paid plans are coming soon",
+    );
+    expect(read("../src/pages/billing/stub-portal.astro")).toContain(
+      "Paid plans are coming soon",
+    );
+    expect(read("../src/pages/billing/stub-checkout.astro")).not.toContain("Stub checkout");
+    expect(read("../src/pages/billing/stub-portal.astro")).not.toContain("Stub billing");
   });
 });

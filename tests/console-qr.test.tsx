@@ -7,15 +7,15 @@ import { makeValidProfile, makeWorkItems } from "./fixtures";
 
 describe("generateQrSvg (uqr)", () => {
   it("produces an SVG document for a portfolio URL", () => {
-    const svg = generateQrSvg("https://jane-doe.monogram.cv");
+    const svg = generateQrSvg("https://monogram-cv.pages.dev/p/jane-doe");
     expect(svg).toContain("<svg");
     expect(svg).toContain("</svg>");
     expect(svg.length).toBeGreaterThan(200);
   });
 
   it("produces different output for different URLs", () => {
-    expect(generateQrSvg("https://a.monogram.cv")).not.toBe(
-      generateQrSvg("https://someone-else.monogram.cv"),
+    expect(generateQrSvg("https://monogram-cv.pages.dev/p/a")).not.toBe(
+      generateQrSvg("https://monogram-cv.pages.dev/p/someone-else"),
     );
   });
 });
@@ -23,10 +23,10 @@ describe("generateQrSvg (uqr)", () => {
 describe("QrModal SSR render", () => {
   it("renders the QR svg, URL, and SVG/PNG/Copy actions in a dialog overlay", () => {
     const html = render(
-      <QrModal url="https://jane-doe.monogram.cv" slug="jane-doe" onClose={() => undefined} />,
+      <QrModal url="https://monogram-cv.pages.dev/p/jane-doe" slug="jane-doe" onClose={() => undefined} />,
     );
     expect(html).toContain("<svg");
-    expect(html).toContain("https://jane-doe.monogram.cv");
+    expect(html).toContain("https://monogram-cv.pages.dev/p/jane-doe");
     expect(html).toContain("Download SVG");
     expect(html).toContain("Download PNG");
     expect(html).toContain("Copy URL");

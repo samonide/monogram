@@ -12,6 +12,7 @@ export interface LivePreviewProps {
   plan: Plan;
   onChange: (next: PortfolioProfile) => void;
   onUpgrade?: () => void | Promise<void | string>;
+  billingAvailable?: boolean;
 }
 
 type Viewport = "desktop" | "mobile";
@@ -21,7 +22,7 @@ type Viewport = "desktop" | "mobile";
  * the current draft (unsaved edits included). Pro themes / badge
  * hiding on Free show an upgrade prompt instead of mutating state.
  */
-export function LivePreview({ profile, plan, onChange, onUpgrade }: LivePreviewProps) {
+export function LivePreview({ profile, plan, onChange, onUpgrade, billingAvailable = true }: LivePreviewProps) {
   const [viewport, setViewport] = useState<Viewport>("desktop");
   const [upgradeNotice, setUpgradeNotice] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -37,7 +38,11 @@ export function LivePreview({ profile, plan, onChange, onUpgrade }: LivePreviewP
   const selectTheme = (themeId: PortfolioProfile["theme"]["id"], tier: Plan) => {
     if (plan === "free" && tier === "pro") {
       const name = THEME_REGISTRY[themeId].name;
-      setUpgradeNotice(`${name} is a Pro theme. Upgrade to use it — Free includes Precision Index and Field Notes.`);
+      setUpgradeNotice(
+        billingAvailable
+          ? `${name} is a Pro theme. Upgrade to use it — Free includes Precision Index and Field Notes.`
+          : `${name} is a Pro theme. Pro upgrades are coming soon — Free includes Precision Index and Field Notes.`,
+      );
       return;
     }
     setUpgradeNotice(null);
@@ -45,6 +50,10 @@ export function LivePreview({ profile, plan, onChange, onUpgrade }: LivePreviewP
   };
 
   const handleUpgrade = async () => {
+    if (!billingAvailable) {
+      setUpgradeNotice("Pro upgrades are coming soon. Your Free page works now.");
+      return;
+    }
     try {
       const result = onUpgrade ? await onUpgrade() : await redirectToBillingCheckout();
       if (typeof result === "string" && result && typeof window !== "undefined") {
@@ -57,7 +66,11 @@ export function LivePreview({ profile, plan, onChange, onUpgrade }: LivePreviewP
 
   const toggleBadge = (hide: boolean) => {
     if (plan === "free") {
-      setUpgradeNotice("Hiding the “Built with monogram.cv” footer badge is a Pro feature.");
+      setUpgradeNotice(
+        billingAvailable
+          ? "Hiding the “Built with monogram-cv.pages.dev” footer badge is a Pro feature."
+          : "Hiding the “Built with monogram-cv.pages.dev” footer badge is a Pro feature. Pro upgrades are coming soon.",
+      );
       return;
     }
     setUpgradeNotice(null);
@@ -131,15 +144,17 @@ export function LivePreview({ profile, plan, onChange, onUpgrade }: LivePreviewP
             class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
           >
             <p>{upgradeNotice}</p>
-            <span class="mt-2 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={handleUpgrade}
-                class="min-h-[44px] rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-              >
-                Upgrade to Pro
-              </button>
-            </span>
+            {billingAvailable && (
+              <span class="mt-2 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleUpgrade}
+                  class="min-h-[44px] rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                >
+                  Upgrade to Pro
+                </button>
+              </span>
+            )}
           </div>
         )}
       </div>
