@@ -10,9 +10,9 @@ import type {
   UserRepo,
 } from "../repos/types";
 import {
-  PortfolioSchemaV1,
   enforcePlanEntitlements,
   isAllowedAssetUrl,
+  safeParsePortfolio,
   validateSlug,
   type PortfolioSchemaV1 as PortfolioProfile,
 } from "../schema/portfolio";
@@ -138,8 +138,25 @@ function assetUrlOutcome(
   return null;
 }
 
+/** Apply legacy theme migration to a stored portfolio record before returning it. */
+function migratePortfolioRecord(record: PortfolioRecord): PortfolioRecord {
+  const draftParsed = safeParsePortfolio(record.draftJson);
+  const draftJson = draftParsed.success ? draftParsed.data : record.draftJson;
+  let publishedJson = record.publishedJson;
+  if (record.publishedJson) {
+    const publishedParsed = safeParsePortfolio(record.publishedJson);
+    if (publishedParsed.success) publishedJson = publishedParsed.data;
+  }
+  return {
+    ...record,
+    themeId: draftParsed.success ? draftParsed.data.theme.id : record.themeId,
+    draftJson,
+    publishedJson,
+  };
+}
+
 function parseProfile(raw: unknown): { ok: true; profile: PortfolioProfile } | { ok: false; outcome: ServiceOutcome } {
-  const parsed = PortfolioSchemaV1.safeParse(raw);
+  const parsed = safeParsePortfolio(raw);
   if (!parsed.success) {
     return {
       ok: false,
@@ -191,8 +208,9 @@ export async function getPortfolioForUser(
 ): Promise<ServiceOutcome<{ user: PortfolioUserSummary; portfolio: PortfolioRecord | null; domain: DomainRecord | null }>> {
   const user = await ensureAuthenticatedUser(deps.userRepo, auth);
   const portfolio = await deps.portfolioRepo.getByUserId(auth.userId);
+  const migratedPortfolio = portfolio ? migratePortfolioRecord(portfolio) : null;
   const domain = portfolio ? await deps.domainRepo.getByPortfolioId(portfolio.id) : null;
-  return { status: 200, body: { user: toPortfolioUserSummary(user), portfolio, domain } };
+  return { status: 200, body: { user: toPortfolioUserSummary(user), portfolio: migratedPortfolio, domain } };
 }
 
 export interface CreatePortfolioInput {

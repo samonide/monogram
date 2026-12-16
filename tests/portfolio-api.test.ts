@@ -459,6 +459,23 @@ describe("getPortfolioForUser", () => {
     expect(outcome.body.portfolio).toBeNull();
     expect(outcome.body.domain).toBeNull();
   });
+
+  it("migrates legacy theme ids when returning a stored portfolio", async () => {
+    const { deps, portfolioRepo } = makeDeps();
+    const auth = { userId: "user_jane", email: "jane@example.com" };
+    await createPortfolioForUser(deps, auth, { slug: "jane-doe", draftJson: makeValidProfile() });
+    const row = [...portfolioRepo.rows.values()][0];
+    const legacyProfile = {
+      ...row.draftJson,
+      theme: { ...row.draftJson.theme, id: "warm-minimal" },
+    };
+    portfolioRepo.rows.set(row.id, { ...row, themeId: "warm-minimal" as never, draftJson: legacyProfile as never });
+
+    const outcome = await getPortfolioForUser(deps, auth);
+    expect(outcome.status).toBe(200);
+    expect(outcome.body.portfolio?.draftJson.theme.id).toBe("field-notes");
+    expect(outcome.body.portfolio?.themeId).toBe("field-notes");
+  });
 });
 
 // ---------------------------------------------------------------------------
