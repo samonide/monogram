@@ -97,18 +97,19 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
       expect(indexSrc).toContain(themeName);
       expect(pricingSrc).toContain(themeName);
     }
-    expect(indexSrc).toContain("<ThemeShowcase client:load />");
+    expect(indexSrc).toContain('href="/themes"');
+    expect(indexSrc).not.toContain("ThemeShowcase");
     expect(indexSrc).not.toContain("LuxuryShowcase");
     expect(indexSrc).not.toContain("/" + "studio");
     expect(indexSrc).not.toContain("/admin");
     expect(indexSrc).not.toContain("CUSTOMER_TESTIMONIALS");
     expect(indexSrc).toContain("Build a preview");
-
+    expect(indexSrc).toContain("Up to 4 work items");
+    expect(indexSrc).toContain("Up to 8 work items");
+    expect(indexSrc).toContain("Custom domain via CNAME");
+    expect(indexSrc).toContain("Hide the Monogram footer badge");
+    expect(indexSrc).toContain("coming soon");
     expect(pricingSrc).toContain("Up to 4 work items");
-    expect(pricingSrc).toContain("Up to 8 work items");
-    expect(pricingSrc).toContain("Custom domain via CNAME");
-    expect(pricingSrc).toContain("Hide the Monogram footer badge");
-    expect(pricingSrc).toContain("Paid plans are coming soon.");
     expect(pricingSrc).not.toContain("Start Pro Account");
     expect(pricingSrc).not.toContain(legacyDomain);
     expect(pricingSrc).not.toContain("Team");
@@ -126,15 +127,21 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
   it("sign-in and sign-up no-account fallbacks keep customer copy free of environment details", () => {
     const signInSrc = read("../src/pages/sign-in/[...slug].astro");
     const signUpSrc = read("../src/pages/sign-up/[...slug].astro");
+    const unavailableSrc = read("../src/components/auth/AuthUnavailable.tsx");
+    expect(unavailableSrc).toContain("Accounts are temporarily unavailable.");
+    expect(unavailableSrc).toContain("Build a preview");
+    expect(unavailableSrc).toContain("Try again");
+    expect(unavailableSrc).toContain("Back to homepage");
+    expect(unavailableSrc).not.toContain("PUBLIC_CLERK_PUBLISHABLE_KEY");
+    expect(unavailableSrc).not.toContain("CLERK_SECRET_KEY");
     for (const source of [signInSrc, signUpSrc]) {
-      expect(source).toContain("Accounts are not available right now.");
-      expect(source).toContain("Build a preview");
+      expect(source).toContain("AuthUnavailable");
       expect(source).not.toContain("<code>PUBLIC_CLERK_PUBLISHABLE_KEY</code>");
       expect(source).not.toContain("<code>CLERK_SECRET_KEY</code>");
       expect(source).not.toContain(".env.example");
       expect(source).not.toContain("Set <code>");
     }
-    expect(signUpSrc).toContain("Sample portfolio");
+    expect(signUpSrc).toContain("Sample page");
     expect(signUpSrc).not.toContain("dr-rahman.ch");
     expect(signUpSrc).not.toContain("4,800+");
   });
@@ -142,8 +149,9 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
   it("marks paid plans and custom domains as coming soon in marketing copy", () => {
     const indexSrc = read("../src/pages/index.astro");
     const dataSrc = read("../src/components/marketing/marketing-data.ts");
-    expect(indexSrc).toContain("Paid plans and custom domains are coming soon.");
-    expect(indexSrc).toContain("{DEFAULT_APP_HOST}/p/your-name");
+    expect(indexSrc).toContain("Paid plans are coming soon.");
+    expect(indexSrc).toContain("Pricing to be announced.");
+    expect(indexSrc).toContain("/p/your-name");
     expect(indexSrc).toContain("DEFAULT_APP_HOST");
     expect(dataSrc).toContain("Custom domains on Pro are coming soon");
     expect(dataSrc).toContain("monogram-cv.pages.dev/p/sample-clinician");
@@ -163,7 +171,6 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
       "../src/pages/dashboard/index.astro",
       "../src/components/marketing/HeroHandleClaim.tsx",
       "../src/components/marketing/PricingAndFaq.tsx",
-      "../src/components/marketing/ThemeShowcase.tsx",
       "../src/components/marketing/WhySwitchInteractive.tsx",
       "../src/components/marketing/marketing-data.ts",
       "../src/components/wizard/PreSignupPreview.tsx",

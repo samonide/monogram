@@ -5,12 +5,16 @@ interface Props {
   title?: string;
   description?: string;
   bodyClass?: string;
+  canonical?: string;
+  noindex?: boolean;
 }
 
 const {
   title = "Monogram — Quiet authority, set in type",
   description = "A zero-AI portfolio platform for physicians, researchers, architects, executives, and independent designers.",
   bodyClass = "bg-[#F8F8F6] font-sans text-[#111214] antialiased",
+  canonical,
+  noindex = false,
 } = Astro.props;
 ---
 <!doctype html>
@@ -21,6 +25,8 @@ const {
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {canonical && <link rel="canonical" href={canonical} />}
+    {noindex && <meta name="robots" content="noindex,follow" />}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -31,5 +37,31 @@ const {
   </head>
   <body class={bodyClass}>
     <slot />
+    <script is:inline>
+      (function () {
+        var details = document.querySelector("details.menu");
+        var summary = details && details.querySelector("summary");
+        if (details && summary) {
+          function close(returnFocus) {
+            if (!details.open) return;
+            details.open = false;
+            summary.setAttribute("aria-label", "Open navigation menu");
+            if (returnFocus) summary.focus();
+          }
+          details.addEventListener("toggle", function () {
+            summary.setAttribute("aria-label", details.open ? "Close navigation menu" : "Open navigation menu");
+          });
+          document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(true); });
+          document.addEventListener("click", function (e) { if (details.open && !details.contains(e.target)) close(false); });
+          details.querySelectorAll("a").forEach(function (a) { a.addEventListener("click", function () { close(false); }); });
+        }
+        var header = document.querySelector(".site-header");
+        if (header) {
+          var onScroll = function () { header.classList.toggle("site-header--scrolled", window.scrollY > 8); };
+          window.addEventListener("scroll", onScroll, { passive: true });
+          onScroll();
+        }
+      })();
+    </script>
   </body>
 </html>

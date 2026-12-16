@@ -1,0 +1,61 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import "../../styles/redesign.css";
+import "../../styles/redesign-pages.css";
+import { THEME_REGISTRY, buildDefaultPreviewProfile } from "../../themes/registry";
+import type { ThemeId, ProfessionPreset } from "../../lib/schema/portfolio";
+export const prerender = false;
+const theme = Astro.params.id;
+const allowed: ThemeId[] = ["precision-index", "field-notes", "gallery-room", "editorial-profile"];
+const valid = Boolean(theme && allowed.includes(theme as ThemeId));
+if (!valid) Astro.response.status = 404;
+const id = valid ? (theme as ThemeId) : null;
+const meta = id ? THEME_REGISTRY[id] : null;
+const presets: Record<ThemeId, ProfessionPreset> = {
+  "precision-index": "doctor",
+  "field-notes": "researcher",
+  "gallery-room": "freelancer",
+  "editorial-profile": "educator",
+};
+const profile = id ? buildDefaultPreviewProfile(presets[id], id) : null;
+const ThemeComponent = meta?.Component;
+---
+{!valid || !meta || !profile || !ThemeComponent ? (
+  <BaseLayout title="Theme not found - Monogram" description="We could not find that theme." bodyClass="redesign">
+    <main class="wrap" style="min-height:70vh;display:grid;place-items:center;text-align:center;padding:64px 0">
+      <div>
+        <p class="eyebrow">404</p>
+        <h1 class="display" style="font-size:42px;margin:10px 0 12px">We could not find that theme.</h1>
+        <p class="muted" style="margin:0 0 22px">The sample you asked for does not exist. Browse the four real themes instead.</p>
+        <a class="btn btn--primary" href="/themes">Browse all themes</a>
+      </div>
+    </main>
+  </BaseLayout>
+) : (
+<BaseLayout title={meta.name + " sample - Monogram"} description={"A full sample portfolio in the " + meta.name + " theme."} canonical={"https://monogram-cv.pages.dev/themes/" + id} noindex={true} bodyClass="redesign">
+  <header class="demo-toolbar">
+    <div class="wrap demo-toolbar__row">
+      <div class="demo-toolbar__label">
+        <span class="demo-toolbar__chip">Sample portfolio</span>
+        <span class="demo-toolbar__name">{meta.name}</span>
+        <span class={"pill plan-chip" + (meta.tier === "pro" ? " pill--clay" : "")}>{meta.tier === "pro" ? "Pro" : "Free"}</span>
+      </div>
+      <div class="demo-toolbar__actions">
+        <a class="btn btn--ghost btn--sm" href="/themes">Back to themes</a>
+        <a class="btn btn--primary btn--sm" href={"/sign-up?theme=" + id}>Use this theme</a>
+      </div>
+    </div>
+  </header>
+  <div class="wrap" style="padding:16px 0 0">
+    <nav aria-label="Breadcrumb" style="font-size:12.5px;color:var(--muted)"><a href="/themes" style="color:var(--primary);font-weight:600">Themes</a> / <span aria-current="page">{meta.name}</span></nav>
+    {id === "gallery-room" || id === "editorial-profile" ? <p class="pro-panel" style="margin-top:12px"><b>{meta.name}</b> is a Pro theme. Pro is coming soon; your page still works on the Free plan today.</p> : null}
+  </div>
+  <main><ThemeComponent profile={profile} showBadge={true} /></main>
+  <script is:inline>
+    document.querySelectorAll("main form").forEach(function (form) {
+      form.addEventListener("submit", function (e) { e.preventDefault(); });
+      form.querySelectorAll("button[type=submit], input[type=submit]").forEach(function (b) { b.disabled = true; b.setAttribute("aria-disabled", "true"); });
+    });
+  </script>
+</BaseLayout>
+)}

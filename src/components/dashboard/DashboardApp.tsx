@@ -17,6 +17,7 @@ import {
   type WizardDraftLike,
 } from "../console/onboarding-claim";
 import { createOnboardingDeps, fetchJson } from "../console/onboarding-client";
+import { readPendingTheme, clearPendingTheme } from "../../lib/pending-theme";
 import { BillingSettings, type BillingPeriodEnd } from "../console/BillingSettings";
 import {
   DomainSettings,
@@ -116,6 +117,7 @@ export function DashboardApp({
   const [hasCustomerPortal, setHasCustomerPortal] = useState(false);
   const [billingProvider, setBillingProvider] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+const [pendingNotice, setPendingNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showQr, setShowQr] = useState(false);
@@ -179,6 +181,13 @@ export function DashboardApp({
       return;
     }
     if (result.kind === "claimed") {
+      const pendingTheme = readPendingTheme();
+      if (pendingTheme) {
+        const themeName = pendingTheme === "gallery-room" ? "Gallery Room" : pendingTheme === "editorial-profile" ? "Editorial Profile" : pendingTheme;
+        setPendingNotice(themeName);
+        setNotice(null);
+        clearPendingTheme();
+      }
       if (result.normalizedNotice?.length) {
         setNotice(
           `Your preview used a Pro feature, so we adjusted it for the Free plan: ${result.normalizedNotice.join(" ")}`,
@@ -605,6 +614,13 @@ export function DashboardApp({
             >
               Payment successful — welcome to Pro! Your subscription is active and your plan has been
               updated.
+            </div>
+          )}
+          {pendingNotice && (
+            <div role="status" class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+              <span><b>{pendingNotice}</b> is saved for when Pro launches. Your page is using Field Notes.</span>
+              <button type="button" class="font-semibold underline" onClick={() => { setPendingNotice(null); setTab("editor"); }}>Change theme</button>
+              <a href="/themes#pro" class="font-semibold underline">See Pro themes</a>
             </div>
           )}
           {notice && (
