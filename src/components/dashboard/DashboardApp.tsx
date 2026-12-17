@@ -1,282 +1,322 @@
-import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
-import type { DomainRecord, PortfolioRecord, UserRecord } from "../../lib/repos/types";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type {
   Plan,
   PortfolioSchemaV1 as PortfolioProfile,
 } from "../../lib/schema/portfolio";
+import type {
+  DomainRecord,
+  PortfolioRecord,
+} from "../../lib/db/schema";
 import {
   DEFAULT_APP_HOST,
-  buildPortfolioPath,
   buildPortfolioUrl,
   buildTenantBaseUrl,
 } from "../../lib/routing/host";
 import {
-  claimDraftWithSlug,
-  reconcileOnboardingClaim,
-  type WizardDraftLike,
-} from "../console/onboarding-claim";
+  DASHBOARD_TABS,
+  clearPendingTheme,
+  parseDashboardTab,
+  parseEditorSection,
+  parseSignUpContext,
+  readPendingTheme,
+  readSelectedTheme,
+  resolveThemeForPlan,
+  suggestHandles,
+  writePendingTheme,
+  writeSelectedTheme,
+  type DashboardTab,
+  type EditorSection,
+  type SignUpContext,
+} from "../../lib/dashboard/state";
+import { clearWizardDraft, loadWizardDraft } from "../../lib/wizard/draft-storage";
+import { claimDraftWithSlug, type WizardDraftLike } from "../console/onboarding-claim";
 import { createOnboardingDeps, fetchJson } from "../console/onboarding-client";
-import { BillingSettings, type BillingPeriodEnd } from "../console/BillingSettings";
-import {
-  DomainSettings,
-  domainStatusLabel,
-  domainSslStatusLabel,
-  type DomainSettingsDomain,
-} from "../console/DomainSettings";
-import { QrModal } from "../console/QrModal";
 import {
   cleanPortfolioDraft,
   validatePortfolioDraft,
   type DraftValidationError,
-  type EditorSection,
 } from "../console/portfolio-draft";
+import { OverviewTab } from "./OverviewTab";
 import { DashboardEditor } from "./DashboardEditor";
-import { DashboardInquiries } from "./DashboardInquiries";
+import { DashboardInquiries, type InquiryRow } from "./DashboardInquiries";
+import { ShareTab } from "./ShareTab";
+import { DomainsTab } from "./DomainsTab";
+import { BillingTab } from "./BillingTab";
+import { AccountTab } from "./AccountTab";
+
+export { DASHBOARD_TABS, parseDashboardTab };
+export type { DashboardTab };
+
+type LoadStatus = "loading" | "ready" | "empty" | "error";
+
+interface ConsoleUserLike {
+  id?: string;
+  email?: string;
+  plan?: Plan;
+  subscriptionStatus?: string | null;
+  currentPeriodEnd?: string | Date | number | null;
+  hasCustomerPortal?: boolean;
+  billingProvider?: string | null;
+}
+
+interface LocalDraft extends WizardDraftLike {
+  updatedAt?: string;
+}
+
+interface ConflictState {
+  draft: LocalDraft;
+  slug: string;
+  message: string;
+  retrySlug: string;
+}
+
+interface ActionError {
+  message: string;
+  retry?: () => void;
+}
 
 export interface DashboardAppProps {
   appHost?: string;
   hasClerk?: boolean;
   initialTab?: DashboardTab;
+  initialSection?: EditorSection;
   billingAvailable?: boolean;
   domainsAvailable?: boolean;
 }
 
-type DashboardStatus = "loading" | "ready" | "empty" | "conflict" | "error";
-export type DashboardTab =
-  | "overview"
-  | "editor"
-  | "inquiries"
-  | "domains"
-  | "subscription"
-  | "account";
-
-export const DASHBOARD_TABS: ReadonlyArray<{
-  id: DashboardTab;
-  label: string;
-  hint: string;
-}> = [
-  { id: "overview", label: "Overview", hint: "Status at a glance" },
-  { id: "editor", label: "Editor", hint: "Page content and preview" },
-  { id: "inquiries", label: "Inquiries", hint: "Messages from your page" },
-  { id: "domains", label: "Domains", hint: "Custom domain" },
-  { id: "subscription", label: "Subscription", hint: "Plan and billing" },
-  { id: "account", label: "Account", hint: "Sign-in and profile" },
-];
-
-export function parseDashboardTab(raw: string | null | undefined): DashboardTab {
-  const match = DASHBOARD_TABS.find((item) => item.id === raw);
-  return match ? match.id : "overview";
+function planFromUser(user: ConsoleUserLike | null): Plan {
+  return user?.plan === "pro" ? "pro" : "free";
 }
 
-type ConsoleUserLike = Partial<UserRecord> & {
-  subscriptionStatus?: string | null;
-  currentPeriodEnd?: BillingPeriodEnd;
-  hasCustomerPortal?: boolean;
-  billingProvider?: string | null;
-};
-
-function openClerkProfile(): void {
-  const clerk = (window as unknown as { Clerk?: { openUserProfile?: () => void } }).Clerk;
-  clerk?.openUserProfile?.();
+function portfolioProfile(record: PortfolioRecord | null): PortfolioProfile | null {
+  if (!record) return null;
+  return structuredClone(record.draftJson) as PortfolioProfile;
 }
-
-function signOut(): void {
-  const clerk = (
-    window as unknown as {
-      Clerk?: { signOut?: (opts?: { redirectUrl?: string }) => Promise<void> | void };
-    }
-  ).Clerk;
-  if (clerk?.signOut) {
-    void Promise.resolve(clerk.signOut({ redirectUrl: "/" })).catch(() => {
-      window.location.href = "/";
-    });
-    return;
-  }
-  window.location.href = "/";
-}
-
-const focusRing =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900";
-const secondaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
-const primaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 ${focusRing}`;
 
 export function DashboardApp({
   appHost = DEFAULT_APP_HOST,
   hasClerk = false,
   initialTab = "overview",
+  initialSection = "identity",
   billingAvailable = true,
   domainsAvailable = true,
 }: DashboardAppProps) {
-  const [status, setStatus] = useState<DashboardStatus>("loading");
-  const [tab, setTab] = useState<DashboardTab>(initialTab);
-  const [plan, setPlan] = useState<Plan>("free");
-  const [email, setEmail] = useState<string | null>(null);
+  const [status, setStatus] = useState<LoadStatus>("loading");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [tab, setTab] = useState<DashboardTab>(parseDashboardTab(initialTab));
+  const [activeSection, setActiveSection] = useState<EditorSection>(
+    parseEditorSection(initialSection),
+  );
+  const [user, setUser] = useState<ConsoleUserLike | null>(null);
   const [portfolio, setPortfolio] = useState<PortfolioRecord | null>(null);
+  const [domain, setDomain] = useState<DomainRecord | null>(null);
   const [profile, setProfile] = useState<PortfolioProfile | null>(null);
   const [savedProfile, setSavedProfile] = useState<PortfolioProfile | null>(null);
   const [dirty, setDirty] = useState(false);
-  const [activeSection, setActiveSection] = useState<EditorSection>("identity");
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [focusFieldId, setFocusFieldId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
-  const [slug, setSlug] = useState("");
-  const [slugInput, setSlugInput] = useState("");
-  const [isPublished, setIsPublished] = useState(false);
-  const [domain, setDomain] = useState<DomainRecord | null>(null);
-  const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
-  const [currentPeriodEnd, setCurrentPeriodEnd] = useState<BillingPeriodEnd>(null);
-  const [hasCustomerPortal, setHasCustomerPortal] = useState(false);
-  const [billingProvider, setBillingProvider] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [actionError, setActionError] = useState<ActionError | null>(null);
+  const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [showQr, setShowQr] = useState(false);
-  const [showAddressEditor, setShowAddressEditor] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [showBillingSuccess, setShowBillingSuccess] = useState(false);
-  const [conflict, setConflict] = useState<{
-    draft: WizardDraftLike;
-    slug: string;
-    message: string;
-  } | null>(null);
-  const [retrySlug, setRetrySlug] = useState("");
+  const [offline, setOffline] = useState(false);
+  const [localDraft, setLocalDraft] = useState<LocalDraft | null>(null);
+  const [conflict, setConflict] = useState<ConflictState | null>(null);
+  const [conflictBusy, setConflictBusy] = useState(false);
+  const [pendingTheme, setPendingTheme] = useState<string | null>(null);
+  const [carriedTheme, setCarriedTheme] = useState<string | null>(null);
+  const [carriedHandle, setCarriedHandle] = useState<string | null>(null);
+  const [inquiries, setInquiries] = useState<InquiryRow[]>([]);
+  const [inquiriesStatus, setInquiriesStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [inquiriesError, setInquiriesError] = useState<string | null>(null);
+  const [dirtyGuard, setDirtyGuard] = useState<{ nextTab: DashboardTab; section?: EditorSection } | null>(null);
+  const [headerSignOutOpen, setHeaderSignOutOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  const savedProfileRef = useRef(savedProfile);
+  savedProfileRef.current = savedProfile;
 
   const applyPortfolio = (
     nextPortfolio: PortfolioRecord,
-    user?: ConsoleUserLike | null,
-    domainArg?: DomainRecord | null,
-    options?: { syncDraft?: boolean },
+    nextUser?: ConsoleUserLike | null,
+    nextDomain?: DomainRecord | null,
+    opts?: { syncDraft?: boolean },
   ) => {
     setPortfolio(nextPortfolio);
-    setSlug(nextPortfolio.slug);
-    setSlugInput(nextPortfolio.slug);
-    setIsPublished(Boolean(nextPortfolio.isPublished));
-    if (user?.plan) setPlan(user.plan);
-    if (user && "email" in user && typeof user.email === "string") setEmail(user.email);
-    if (user && "subscriptionStatus" in user) {
-      setSubscriptionStatus(user.subscriptionStatus ?? null);
-    }
-    if (user && "currentPeriodEnd" in user) {
-      setCurrentPeriodEnd(user.currentPeriodEnd ?? null);
-    }
-    if (user && "hasCustomerPortal" in user) {
-      setHasCustomerPortal(Boolean(user.hasCustomerPortal));
-    }
-    if (user && "billingProvider" in user) {
-      setBillingProvider(user.billingProvider ?? null);
-    }
-    // Undefined = keep current domain (save/publish responses don't carry it).
-    if (domainArg !== undefined) setDomain(domainArg ?? null);
-    if (options?.syncDraft !== false) {
-      const nextProfile = structuredClone(nextPortfolio.draftJson) as PortfolioProfile;
-      setProfile(nextProfile);
-      setSavedProfile(structuredClone(nextProfile));
-      setDirty(false);
-      setFieldErrors({});
-      setSavedFlash(false);
+    if (nextUser !== undefined) setUser(nextUser);
+    if (nextDomain !== undefined) setDomain(nextDomain);
+    if (opts?.syncDraft !== false) {
+      const nextProfile = portfolioProfile(nextPortfolio);
+      if (nextProfile) {
+        setProfile(nextProfile);
+        setSavedProfile(structuredClone(nextProfile));
+        setDirty(false);
+        setFieldErrors({});
+        setSavedFlash(false);
+      }
     }
     setStatus("ready");
   };
 
+  const loadInquiries = async (hasPortfolio: boolean) => {
+    if (!hasPortfolio) {
+      setInquiries([]);
+      setInquiriesStatus("ready");
+      return;
+    }
+    setInquiriesStatus("loading");
+    setInquiriesError(null);
+    try {
+      const response = await fetch("/api/inquiries", { headers: { Accept: "application/json" } });
+      const body = (await response.json().catch(() => ({}))) as { inquiries?: InquiryRow[]; error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not load inquiries.");
+      setInquiries(Array.isArray(body.inquiries) ? body.inquiries : []);
+      setInquiriesStatus("ready");
+    } catch (err) {
+      setInquiriesError(err instanceof Error ? err.message : "Could not load inquiries.");
+      setInquiriesStatus("error");
+    }
+  };
+
+  const applyEntryContext = (ctx: SignUpContext, plan: Plan, draft: LocalDraft | null) => {
+    let themeId = ctx.theme ?? readSelectedTheme();
+    let nextDraft = draft;
+    let pending = readPendingTheme();
+    if (ctx.theme) {
+      writeSelectedTheme(ctx.theme);
+      themeId = ctx.theme;
+    }
+    if (ctx.redirectUrl) {
+      const redirectParams = new URLSearchParams(
+        ctx.redirectUrl.includes("?") ? ctx.redirectUrl.slice(ctx.redirectUrl.indexOf("?") + 1) : "",
+      );
+      const redirectContext = parseSignUpContext(redirectParams);
+      if (redirectContext.theme) themeId = redirectContext.theme;
+      if (redirectContext.handle) setCarriedHandle(redirectContext.handle);
+    }
+    if (ctx.handle) setCarriedHandle(ctx.handle);
+    setCarriedTheme(themeId);
+
+    if (themeId) {
+      const resolved = resolveThemeForPlan(themeId as never, plan);
+      if (resolved.pendingProTheme) {
+        pending = resolved.pendingProTheme;
+        writePendingTheme(resolved.pendingProTheme);
+      }
+      if (nextDraft?.profile && resolved.theme) {
+        nextDraft = {
+          ...nextDraft,
+          profile: {
+            ...nextDraft.profile,
+            theme: {
+              ...nextDraft.profile.theme,
+              id: resolved.theme,
+            },
+          },
+        };
+      }
+    }
+    if (nextDraft?.profile) {
+      const draftResolved = resolveThemeForPlan(nextDraft.profile.theme.id, plan);
+      if (draftResolved.pendingProTheme) {
+        pending = draftResolved.pendingProTheme;
+        writePendingTheme(draftResolved.pendingProTheme);
+      }
+      if (draftResolved.theme && draftResolved.theme !== nextDraft.profile.theme.id) {
+        nextDraft = {
+          ...nextDraft,
+          profile: {
+            ...nextDraft.profile,
+            theme: { ...nextDraft.profile.theme, id: draftResolved.theme, hideFooterBadge: false },
+          },
+        };
+      }
+    }
+    setPendingTheme(pending);
+    return nextDraft;
+  };
+
   const load = async () => {
     setStatus("loading");
-    setError(null);
-    const result = await reconcileOnboardingClaim(createOnboardingDeps());
-    if (result.kind === "existing") {
-      applyPortfolio(
-        result.portfolio as PortfolioRecord,
-        result.user as UserRecord | null,
-        (result.domain ?? null) as DomainRecord | null,
-      );
-      return;
-    }
-    if (result.kind === "claimed") {
-      if (result.normalizedNotice?.length) {
-        setNotice(
-          `Your preview used a Pro feature, so we adjusted it for the Free plan: ${result.normalizedNotice.join(" ")}`,
+    setLoadError(null);
+    setActionError(null);
+    try {
+      const { status: code, body } = await fetchJson("/api/portfolio");
+      if (code !== 200) {
+        throw new Error(
+          typeof body.error === "string" && body.error
+            ? body.error
+            : "The connection was interrupted. Your page is still safe.",
         );
       }
-      try {
-        const current = await fetchJson("/api/portfolio");
-        if (current.body.portfolio) {
-          applyPortfolio(
-            current.body.portfolio as unknown as PortfolioRecord,
-            current.body.user as UserRecord | undefined,
-            (current.body.domain ?? null) as DomainRecord | null,
-          );
-          return;
-        }
-      } catch {
-        // Fall through to the claimed portfolio.
+      const nextUser = (body.user as ConsoleUserLike | null) ?? null;
+      const nextPlan = planFromUser(nextUser);
+      setUser(nextUser);
+      const serverPortfolio = (body.portfolio as PortfolioRecord | null) ?? null;
+      const serverDomain = (body.domain as DomainRecord | null) ?? null;
+      setDomain(serverDomain);
+      const urlCtx = typeof window !== "undefined"
+        ? parseSignUpContext(window.location.search, window.location.origin)
+        : parseSignUpContext("");
+
+      if (serverPortfolio) {
+        clearWizardDraft();
+        setLocalDraft(null);
+        applyPortfolio(serverPortfolio, nextUser, serverDomain, { syncDraft: true });
+        void loadInquiries(true);
+        return;
       }
-      applyPortfolio(result.portfolio as PortfolioRecord);
-      return;
-    }
-    if (result.kind === "slug-conflict") {
-      setConflict({ draft: result.draft, slug: result.slug, message: result.message });
-      setRetrySlug("");
-      setStatus("conflict");
-      return;
-    }
-    if (result.kind === "error") {
-      setError(result.message);
+
+      const storedDraft = loadWizardDraft() as LocalDraft | null;
+      const draft = storedDraft?.profile ? storedDraft : null;
+      const appliedDraft = applyEntryContext(urlCtx, nextPlan, draft);
+      setLocalDraft(appliedDraft);
+      setStatus("empty");
+      void loadInquiries(false);
+    } catch (err) {
+      setLoadError(
+        err instanceof Error
+          ? err.message
+          : "The connection was interrupted. Your page is still safe.",
+      );
       setStatus("error");
-      return;
     }
-    setStatus("empty");
   };
 
   useEffect(() => {
-    let billingSuccess = false;
-    if (typeof window !== "undefined") {
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const rawTab = params.get("tab");
-        if (rawTab && DASHBOARD_TABS.some((item) => item.id === rawTab)) {
-          setTab(rawTab as DashboardTab);
-        }
-        if (params.get("billing") === "success") {
-          billingSuccess = true;
-          setShowBillingSuccess(true);
-          params.delete("billing");
-          const query = params.toString();
-          window.history.replaceState(
-            {},
-            "",
-            `${window.location.pathname}${query ? `?${query}` : ""}`,
-          );
-        }
-      } catch {
-        // Non-browser environment: skip URL state handling.
-      }
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const rawTab = params.get("tab");
+    if (rawTab === "subscription") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", "billing");
+      window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
     }
-    void (async () => {
-      await load();
-      if (billingSuccess) {
-        try {
-          const current = await fetchJson("/api/portfolio");
-          if (current.body.portfolio) {
-            applyPortfolio(
-              current.body.portfolio as unknown as PortfolioRecord,
-              current.body.user as UserRecord | undefined,
-              (current.body.domain ?? null) as DomainRecord | null,
-            );
-          }
-        } catch {
-          // Keep the loaded state and success banner.
-        }
-      }
-    })();
+    const initialRawTab = parseDashboardTab(rawTab);
+    setTab(initialRawTab);
+    setActiveSection(parseEditorSection(params.get("section")));
+    setOffline(navigator.onLine === false);
+    const onOnline = () => setOffline(false);
+    const onOffline = () => setOffline(true);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    void load();
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
     // Load once on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (!savedFlash || typeof window === "undefined") return;
-    const timer = window.setTimeout(() => setSavedFlash(false), 3000);
+    const timer = window.setTimeout(() => setSavedFlash(false), 4000);
     return () => window.clearTimeout(timer);
   }, [savedFlash]);
 
@@ -291,65 +331,101 @@ export function DashboardApp({
   }, [dirty]);
 
   useEffect(() => {
-    if (!focusFieldId || typeof document === "undefined") return;
-    const target =
-      document.getElementById(focusFieldId) ??
-      document.getElementById(`editor-tab-${activeSection}`);
-    target?.focus();
-    setFocusFieldId(null);
-  }, [focusFieldId, activeSection]);
+    if (typeof window === "undefined") return;
+    const onPop = () => {
+      const params = new URLSearchParams(window.location.search);
+      const nextTab = parseDashboardTab(params.get("tab"));
+      const nextSection = parseEditorSection(params.get("section"));
+      if (nextTab === tabRef.current) {
+        setActiveSection(nextSection);
+        return;
+      }
+      if (dirtyRef.current) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("tab", tabRef.current);
+        if (tabRef.current === "editor") url.searchParams.set("section", activeSection);
+        else url.searchParams.delete("section");
+        window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+        setDirtyGuard({ nextTab, section: nextTab === "editor" ? nextSection : undefined });
+        return;
+      }
+      setTab(nextTab);
+      if (nextTab === "editor") setActiveSection(nextSection);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [activeSection]);
 
-  const runAction = async (action: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await action();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
-    } finally {
-      setBusy(false);
-    }
+  const syncUrl = (
+    nextTab: DashboardTab,
+    nextSection: EditorSection,
+    mode: "push" | "replace",
+  ) => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", nextTab);
+    if (nextTab === "editor") url.searchParams.set("section", nextSection);
+    else url.searchParams.delete("section");
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    if (mode === "push") window.history.pushState({}, "", next);
+    else window.history.replaceState({}, "", next);
   };
 
   const discardDraft = () => {
-    if (savedProfile) setProfile(structuredClone(savedProfile));
+    const baseline = savedProfileRef.current;
+    if (baseline) setProfile(structuredClone(baseline));
     setDirty(false);
     setFieldErrors({});
     setSavedFlash(false);
+    setActionError(null);
   };
 
-  const syncTabUrl = (nextTab: DashboardTab) => {
-    if (typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    if (nextTab === "overview") url.searchParams.delete("tab");
-    else url.searchParams.set("tab", nextTab);
-    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-  };
-
-  const changeTab = (nextTab: DashboardTab) => {
-    if (nextTab === tab) return;
-    if (dirty) {
-      if (
-        typeof window !== "undefined" &&
-        !window.confirm("Discard unsaved changes?")
-      ) {
-        return;
-      }
-      discardDraft();
-    }
+  const performTabChange = (
+    nextTab: DashboardTab,
+    section?: EditorSection,
+  ) => {
+    const nextSection = section ?? activeSection;
     setTab(nextTab);
-    syncTabUrl(nextTab);
+    if (nextTab === "editor") setActiveSection(nextSection);
+    syncUrl(nextTab, nextSection, "push");
+    setActionError(null);
   };
 
-  const persistDraft = async (draft: PortfolioProfile): Promise<PortfolioRecord> => {
-    const { status: code, body } = await fetchJson("/api/portfolio", {
-      method: "PATCH",
-      body: JSON.stringify({ draftJson: draft }),
-    });
-    if (code !== 200) {
-      throw new Error(String(body.error ?? "Could not save your draft."));
+  const changeTab = (nextTab: DashboardTab, section?: EditorSection) => {
+    if (nextTab === tab) {
+      if (nextTab === "editor" && section && section !== activeSection) {
+        setActiveSection(section);
+        syncUrl(nextTab, section, "replace");
+      }
+      return;
     }
-    return body.portfolio as PortfolioRecord;
+    if (dirty) {
+      setDirtyGuard({ nextTab, section });
+      return;
+    }
+    performTabChange(nextTab, section);
+  };
+
+  const changeSection = (section: EditorSection) => {
+    if (section === activeSection) return;
+    setActiveSection(section);
+    syncUrl("editor", section, "replace");
+  };
+
+  const focusFirstError = (errors: DraftValidationError[], firstSection: EditorSection) => {
+    setActiveSection(firstSection);
+    if (tab !== "editor") {
+      setTab("editor");
+      syncUrl("editor", firstSection, "push");
+    } else {
+      syncUrl("editor", firstSection, "replace");
+    }
+    if (typeof window !== "undefined") {
+      window.setTimeout(() => {
+        const target = document.getElementById(errors[0]?.fieldId ?? "");
+        target?.focus();
+      }, 0);
+    }
   };
 
   const presentValidationErrors = (errors: DraftValidationError[], message: string) => {
@@ -358,12 +434,8 @@ export function DashboardApp({
       if (!map[item.fieldId]) map[item.fieldId] = item.message;
     }
     setFieldErrors(map);
-    setError(message);
-    const first = errors[0];
-    if (first) {
-      setActiveSection(first.section);
-      setFocusFieldId(first.fieldId);
-    }
+    setActionError({ message });
+    if (errors[0]) focusFirstError(errors, errors[0].section);
   };
 
   const handleProfileChange = (next: PortfolioProfile) => {
@@ -371,637 +443,715 @@ export function DashboardApp({
     setDirty(true);
     setFieldErrors({});
     setSavedFlash(false);
-    setError(null);
+    setActionError(null);
+    setPublishedUrl(null);
   };
 
-  const saveDraft = async (): Promise<boolean> => {
-    if (!profile || saving || publishing) return false;
+  const persistDraft = async (draft: PortfolioProfile): Promise<PortfolioRecord> => {
+    const { status: code, body } = await fetchJson("/api/portfolio", {
+      method: "PATCH",
+      body: JSON.stringify({ draftJson: draft }),
+    });
+    if (code !== 200) {
+      throw new Error(typeof body.error === "string" ? body.error : "Could not save your draft.");
+    }
+    return body.portfolio as PortfolioRecord;
+  };
+
+  const saveDraft = async (): Promise<void> => {
+    if (!profile || saving || publishing || offline) return;
     const validationErrors = validatePortfolioDraft(profile);
     if (validationErrors.length) {
-      presentValidationErrors(validationErrors, "Fix the highlighted fields before saving.");
-      return false;
+      presentValidationErrors(validationErrors, "Check the highlighted fields before saving.");
+      return;
     }
     const cleaned = cleanPortfolioDraft(profile);
     setSaving(true);
-    setError(null);
+    setActionError(null);
     try {
       const updated = await persistDraft(cleaned);
-      applyPortfolio(updated, { plan } as UserRecord, undefined, { syncDraft: true });
+      applyPortfolio(updated, undefined, undefined, { syncDraft: true });
       setSavedFlash(true);
-      return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save your draft.");
-      return false;
+    } catch {
+      setActionError({
+        message: "We could not save your changes. Your draft is still here.",
+        retry: () => void saveDraft(),
+      });
     } finally {
       setSaving(false);
     }
   };
 
   const publish = async (): Promise<void> => {
-    if (!profile || saving || publishing) return;
+    if (!profile || !portfolio || saving || publishing || offline) return;
     const validationErrors = validatePortfolioDraft(profile);
     if (validationErrors.length) {
-      presentValidationErrors(validationErrors, "Fix the highlighted fields before publishing.");
+      presentValidationErrors(validationErrors, "Check the highlighted fields before publishing.");
       return;
     }
     const cleaned = cleanPortfolioDraft(profile);
     setPublishing(true);
-    setError(null);
+    setActionError(null);
     try {
-      await persistDraft(cleaned);
-      const { status: code, body } = await fetchJson("/api/portfolio/publish", {
-        method: "POST",
-      });
+      const saved = await persistDraft(cleaned);
+      const { status: code, body } = await fetchJson("/api/portfolio/publish", { method: "POST" });
       if (code !== 200) {
-        throw new Error(String(body.error ?? "Could not publish."));
+        throw new Error(typeof body.error === "string" ? body.error : "Could not publish.");
       }
-      const published = body.portfolio as PortfolioRecord;
-      applyPortfolio(published, { plan } as UserRecord, undefined, { syncDraft: true });
-      setNotice(
-        `Published at ${String(body.liveUrl ?? buildPortfolioUrl(published.slug, appHost))}`,
-      );
-    } catch (err) {
-      // Keep the draft and dirty flag so the user can retry.
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Could not publish. Your draft is kept — please try again.",
-      );
+      const published = (body.portfolio as PortfolioRecord) ?? saved;
+      applyPortfolio(published, undefined, undefined, { syncDraft: true });
+      const live = typeof body.liveUrl === "string" && body.liveUrl
+        ? body.liveUrl
+        : buildPortfolioUrl(published.slug, appHost);
+      setPublishedUrl(live);
+      setSavedFlash(false);
+    } catch {
+      setActionError({
+        message: "We could not publish. Your draft is saved.",
+        retry: () => void publish(),
+      });
     } finally {
       setPublishing(false);
     }
   };
 
-  const unpublish = () => {
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm("Unpublish your site? Your draft is kept.")
-    ) {
-      return;
-    }
-    return runAction(async () => {
-      const { status: code, body } = await fetchJson("/api/portfolio/unpublish", {
-        method: "POST",
-      });
-      if (code !== 200) throw new Error(String(body.error ?? "Could not unpublish."));
+  const unpublish = async (): Promise<void> => {
+    if (!portfolio || publishing || saving) return;
+    setPublishing(true);
+    setActionError(null);
+    try {
+      const { status: code, body } = await fetchJson("/api/portfolio/unpublish", { method: "POST" });
+      if (code !== 200) throw new Error(typeof body.error === "string" ? body.error : "Could not unpublish.");
       const updated = body.portfolio as PortfolioRecord;
-      applyPortfolio(updated, { plan } as UserRecord, undefined, { syncDraft: false });
-      setNotice("Unpublished — your draft is kept, the public site is down.");
-    });
-  };
-
-  const renameSlug = () =>
-    runAction(async () => {
-      const nextSlug = slugInput.trim().toLowerCase();
-      if (!nextSlug || nextSlug === slug) return;
-      const { status: code, body } = await fetchJson("/api/portfolio", {
-        method: "PATCH",
-        body: JSON.stringify({ slug: nextSlug }),
+      applyPortfolio(updated, undefined, undefined, { syncDraft: false });
+      setPublishedUrl(null);
+      setNotice("Your page is unpublished. Your content stays saved.");
+    } catch {
+      setActionError({
+        message: "We could not unpublish. Please try again.",
+        retry: () => void unpublish(),
       });
-      if (code !== 200) throw new Error(String(body.error ?? "Could not change your page address."));
-      const updated = body.portfolio as PortfolioRecord;
-      applyPortfolio(updated, { plan } as UserRecord, undefined, { syncDraft: false });
-      setShowAddressEditor(false);
-      setNotice(
-        updated.isPublished
-          ? `Your site moved to ${appHost}${buildPortfolioPath(nextSlug)} — the old address now returns 404.`
-          : "Page address updated.",
-      );
-    });
-
-  const openBillingCheckout = async (): Promise<void> => {
-    if (!billingAvailable) {
-      setNotice("Paid plans are coming soon. Your Free page works now.");
-      return;
+    } finally {
+      setPublishing(false);
     }
-    const returnUrl = `${window.location.origin}/dashboard?billing=success`;
-    const { status: code, body } = await fetchJson("/api/billing/checkout", {
-      method: "POST",
-      body: JSON.stringify({ returnUrl }),
-    });
-    if (code !== 200 || typeof body.url !== "string") {
-      throw new Error(typeof body.error === "string" ? body.error : "Could not start checkout.");
-    }
-    window.location.href = body.url;
   };
 
-  const openBillingPortal = async (): Promise<void> => {
-    if (!billingAvailable) {
-      setNotice("Paid plan management is coming soon.");
-      return;
+  const normalizeDraftForClaim = (draft: LocalDraft): { draft: LocalDraft; pending: string | null } => {
+    const currentPlan = planFromUser(user);
+    let nextDraft = draft;
+    let pending = pendingTheme;
+    const selected = carriedTheme ?? ctxThemeFromUrl();
+    const requestedTheme = draft.profile?.theme.id ?? selected;
+    if (requestedTheme) {
+      const resolved = resolveThemeForPlan(requestedTheme as never, currentPlan);
+      if (resolved.pendingProTheme) {
+        pending = resolved.pendingProTheme;
+        writePendingTheme(resolved.pendingProTheme);
+      }
+      if (draft.profile && resolved.theme) {
+        nextDraft = {
+          ...draft,
+          profile: {
+            ...draft.profile,
+            theme: {
+              ...draft.profile.theme,
+              id: resolved.theme,
+              ...(currentPlan === "free" ? { hideFooterBadge: false } : {}),
+            },
+          },
+        };
+      }
     }
-    const returnUrl = `${window.location.origin}/dashboard`;
-    const { status: code, body } = await fetchJson("/api/billing/portal", {
-      method: "POST",
-      body: JSON.stringify({ returnUrl }),
-    });
-    if (code !== 200 || typeof body.url !== "string") {
-      throw new Error(typeof body.error === "string" ? body.error : "Could not open billing portal.");
-    }
-    window.location.href = body.url;
+    return { draft: nextDraft, pending };
   };
 
-  const claimWithRetrySlug = () =>
-    runAction(async () => {
-      if (!conflict) return;
-      const result = await claimDraftWithSlug(createOnboardingDeps(), conflict.draft, retrySlug);
-      if (result.kind === "claimed") {
-        setConflict(null);
-        if (result.normalizedNotice?.length) {
-          setNotice(
-            `Your preview used a Pro feature, so we adjusted it for the Free plan: ${result.normalizedNotice.join(" ")}`,
-          );
-        }
+  const ctxThemeFromUrl = (): string | null => {
+    if (typeof window === "undefined") return null;
+    return parseSignUpContext(window.location.search, window.location.origin).theme;
+  };
+
+  const finishClaim = async (draftToClaim: LocalDraft, slug: string) => {
+    const { draft: normalized, pending } = normalizeDraftForClaim(draftToClaim);
+    setPendingTheme(pending);
+    const result = await claimDraftWithSlug(createOnboardingDeps(), normalized, slug);
+    if (result.kind === "claimed") {
+      setConflict(null);
+      setLocalDraft(null);
+      const claimedPortfolio = result.portfolio as PortfolioRecord | null;
+      if (claimedPortfolio) {
+        applyPortfolio(claimedPortfolio, undefined, undefined, { syncDraft: true });
+      } else {
         await load();
-        return;
       }
-      if (result.kind === "slug-conflict") {
-        setConflict({ draft: result.draft, slug: result.slug, message: result.message });
-        return;
+      setStatus("ready");
+      setTab("editor");
+      setActiveSection("identity");
+      syncUrl("editor", "identity", "push");
+      void loadInquiries(true);
+      if (result.normalizedNotice?.length && !pending) {
+        setNotice("Your preview was adjusted for the Free plan.");
       }
-      throw new Error(result.kind === "error" ? result.message : "Could not claim that handle.");
-    });
+      return;
+    }
+    if (result.kind === "slug-conflict") {
+      setConflict({
+        draft: result.draft as LocalDraft,
+        slug: result.slug,
+        retrySlug: suggestHandles(result.slug)[0] ?? result.slug,
+        message: result.message,
+      });
+      return;
+    }
+    throw new Error(result.kind === "error" ? result.message : "Could not claim your page.");
+  };
 
-  const activeDomain =
-    domain && domain.status === "active" && domain.sslStatus === "active"
-      ? domain.hostname
-      : null;
-  const devPort = typeof window !== "undefined" ? window.location.port : "";
-  const liveUrl = slug
-    ? activeDomain
-      ? buildTenantBaseUrl(activeDomain, devPort)
-      : buildPortfolioUrl(slug, appHost, devPort)
-    : "";
-  const pageTitle = profile?.identity.fullName ?? "Your page";
+  const claimDraft = async () => {
+    if (!localDraft) return;
+    setConflictBusy(true);
+    setActionError(null);
+    try {
+      await finishClaim(localDraft, localDraft.slug);
+    } catch (err) {
+      setActionError({
+        message: err instanceof Error ? err.message : "Could not claim your page.",
+        retry: () => void claimDraft(),
+      });
+    } finally {
+      setConflictBusy(false);
+    }
+  };
 
-  const copyUrl = async () => {
+  const claimNewAddress = async () => {
+    if (!conflict || !conflict.retrySlug.trim()) return;
+    const retry = conflict;
+    setConflictBusy(true);
+    setActionError(null);
+    try {
+      await finishClaim(retry.draft, retry.retrySlug);
+    } catch (err) {
+      setConflict({
+        ...conflict,
+        message: err instanceof Error ? err.message : "Could not claim that address.",
+      });
+    } finally {
+      setConflictBusy(false);
+    }
+  };
+
+  const discardLocalDraft = () => {
+    clearWizardDraft();
+    setLocalDraft(null);
+    setConflict(null);
+    setStatus("empty");
+  };
+
+  const dismissPending = () => {
+    clearPendingTheme();
+    setPendingTheme(null);
+  };
+
+  const copyLink = async () => {
+    if (!isPublished || !liveUrl || typeof navigator === "undefined") return;
     try {
       await navigator.clipboard.writeText(liveUrl);
       setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
     }
   };
 
-  const shell = (content: ComponentChildren) => (
-    <div class="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div class="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div class="flex min-w-0 items-center gap-3">
-            <a href="/" class={`text-lg font-extrabold tracking-tight ${focusRing}`}>
-              Monogram
+  const updateInquiryStatus = async (id: string, nextStatus: InquiryRow["status"]) => {
+    const { status: code, body } = await fetchJson(`/api/inquiries/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: nextStatus }),
+    });
+    if (code !== 200) {
+      throw new Error(typeof body.error === "string" ? body.error : "Could not update this inquiry.");
+    }
+    setInquiries((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, status: nextStatus } : row)),
+    );
+  };
+
+  const openBillingCheckout = async (): Promise<void> => {
+    if (!billingAvailable) throw new Error("We could not open billing.");
+    const returnUrl = `${window.location.origin}/dashboard?tab=billing`;
+    const { status: code, body } = await fetchJson("/api/billing/checkout", {
+      method: "POST",
+      body: JSON.stringify({ returnUrl }),
+    });
+    if (code !== 200 || typeof body.url !== "string") {
+      throw new Error("We could not open billing.");
+    }
+    window.location.href = body.url;
+  };
+
+  const openBillingPortal = async (): Promise<void> => {
+    if (!billingAvailable) throw new Error("We could not open billing.");
+    const returnUrl = `${window.location.origin}/dashboard?tab=billing`;
+    const { status: code, body } = await fetchJson("/api/billing/portal", {
+      method: "POST",
+      body: JSON.stringify({ returnUrl }),
+    });
+    if (code !== 200 || typeof body.url !== "string") {
+      throw new Error("We could not open billing.");
+    }
+    window.location.href = body.url;
+  };
+
+  const signOut = async (): Promise<void> => {
+    const clerk = (
+      window as unknown as {
+        Clerk?: { signOut?: (opts?: { redirectUrl?: string }) => Promise<void> | void };
+      }
+    ).Clerk;
+    if (clerk?.signOut) {
+      await clerk.signOut({ redirectUrl: "/" });
+    } else {
+      window.location.href = "/";
+    }
+  };
+
+  const plan = planFromUser(user);
+  const planLabel = plan === "pro" ? "Pro" : "Free";
+  const profileReady = Boolean(portfolio && profile);
+  const activeDomain =
+    domain && domain.status === "active" && domain.sslStatus === "active" ? domain.hostname : null;
+  const devPort = typeof window !== "undefined" ? window.location.port : "";
+  const slug = portfolio?.slug ?? localDraft?.slug ?? "";
+  const liveUrl =
+    portfolio && slug
+      ? activeDomain
+        ? buildTenantBaseUrl(activeDomain, devPort)
+        : buildPortfolioUrl(slug, appHost, devPort)
+      : "";
+  const isPublished = Boolean(portfolio?.isPublished);
+  const tabMeta = DASHBOARD_TABS.find((item) => item.id === tab) ?? DASHBOARD_TABS[0]!;
+  const unreadCount = inquiries.filter((row) => row.status === "unread").length;
+  const email = user?.email ?? null;
+  const initials = (email?.[0] ?? "A").toUpperCase();
+
+  const dirtyNext = dirtyGuard;
+
+  const shell = (content: unknown) => (
+    <div class="shell">
+      <a class="skip" href="#main">Skip to content</a>
+      <aside class="side" aria-label="Dashboard">
+        <a class="side__brand" href="/" aria-label="Monogram home">
+          <span class="side__mark">M</span>Monogram
+        </a>
+        <p class="side__label">Dashboard</p>
+        <nav class="side__nav" aria-label="Dashboard">
+          {DASHBOARD_TABS.map((item) => (
+            <a
+              key={item.id}
+              href={`/dashboard?tab=${item.id}`}
+              aria-current={tab === item.id ? "page" : undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                changeTab(item.id);
+              }}
+            >
+              <span class="side__icon" aria-hidden="true">{item.icon}</span>
+              {item.label}
+              {item.id === "editor" && dirty && <span class="dot" aria-label="Unsaved changes" />}
+              {item.id === "inquiries" && unreadCount > 0 && (
+                <span class="badge" aria-label={`${unreadCount} unread`}>{unreadCount}</span>
+              )}
             </a>
-            <span class="h-4 w-px bg-slate-200" aria-hidden="true" />
-            <span class="text-sm font-semibold text-slate-700">Dashboard</span>
-          </div>
-          <div class="flex items-center gap-2 text-sm font-medium">
-            {isPublished && liveUrl && (
-              <a
-                href={liveUrl}
-                target="_blank"
-                rel="noreferrer"
-                class={primaryBtn}
-              >
-                View site
-              </a>
-            )}
-            {hasClerk && (
-              <button
-                type="button"
-                onClick={openClerkProfile}
-                class={secondaryBtn}
-              >
-                Account
-              </button>
-            )}
+          ))}
+        </nav>
+        <div class="side__account">
+          <span class="avatar" aria-hidden="true">{initials}</span>
+          <div>
+            <b>{profile?.identity.fullName || email || "Your account"}</b>
+            <span>{email ? `${email} · ${planLabel} plan` : `${planLabel} plan`}</span>
           </div>
         </div>
-      </header>
+      </aside>
 
-      <div class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row">
-        <nav aria-label="Dashboard sections" class="w-full min-w-0 shrink-0 lg:w-56">
-          <div class="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm lg:flex-col lg:overflow-visible">
-            {DASHBOARD_TABS.map((item) => (
-              <button
-                key={item.id}
-                id={`dashboard-tab-${item.id}`}
-                type="button"
-                aria-current={tab === item.id ? "page" : undefined}
-                onClick={() => changeTab(item.id)}
-                class={`min-h-[44px] shrink-0 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition lg:w-full ${
-                  tab === item.id
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-700 hover:bg-slate-100"
-                } ${focusRing}`}
-              >
-                <span class="flex items-center gap-2">
-                  <span class="block">{item.label}</span>
-                  {item.id === "editor" && dirty && (
-                    <span class="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-                  )}
-                </span>
-                <span
-                  class={`block text-[11px] font-normal ${
-                    tab === item.id ? "text-slate-300" : "text-slate-500"
-                  }`}
-                >
-                  {item.hint}
-                </span>
-              </button>
-            ))}
+      <main class="main" id="main">
+        {offline && (
+          <div class="banner" role="status" style="margin-top:12px">
+            You are offline. Changes will not save until you reconnect.
           </div>
+        )}
+        <header class="dhead">
+          <div>
+            <p class="crumb">Dashboard</p>
+            <h1>{tabMeta.label}</h1>
+          </div>
+          <div class="dhead__actions">
+            <a class="side__brand mobile-brand" href="/" aria-label="Monogram home">
+              <span class="side__mark">M</span>Monogram
+            </a>
+            {isPublished && liveUrl && (
+              <a
+                class="btn btn--ghost hide-sm"
+                href={liveUrl}
+                target="_blank"
+                rel="noopener"
+              >
+                View site ↗
+              </a>
+            )}
+            <details class="menu">
+              <summary class="btn btn--secondary btn--sm">Account</summary>
+              <div class="menu__panel">
+                <button
+                  type="button"
+                  class="menu__item"
+                  onClick={() => {
+                    const details = document.querySelector<HTMLDetailsElement>(".dhead .menu");
+                    if (details) details.open = false;
+                    changeTab("account");
+                  }}
+                >
+                  Account settings
+                </button>
+                {hasClerk && (
+                  <button
+                    type="button"
+                    class="menu__item menu__item--danger"
+                    onClick={() => {
+                      const details = document.querySelector<HTMLDetailsElement>(".dhead .menu");
+                      if (details) details.open = false;
+                      setHeaderSignOutOpen(true);
+                    }}
+                  >
+                    Sign out
+                  </button>
+                )}
+              </div>
+            </details>
+          </div>
+        </header>
+        <nav class="mtabs" aria-label="Dashboard sections">
+          {DASHBOARD_TABS.map((item) => (
+            <a
+              key={item.id}
+              href={`/dashboard?tab=${item.id}`}
+              aria-current={tab === item.id ? "page" : undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                changeTab(item.id);
+              }}
+            >
+              {item.label}
+              {item.id === "editor" && dirty && <span class="dot" aria-label="Unsaved changes" />}
+              {item.id === "inquiries" && unreadCount > 0 && (
+                <span class="badge" aria-label={`${unreadCount} unread`}>{unreadCount}</span>
+              )}
+            </a>
+          ))}
         </nav>
 
-        <main class="min-w-0 flex-1">
-          {showBillingSuccess && (
-            <div
-              role="status"
-              class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
-            >
-              Payment successful — welcome to Pro! Your subscription is active and your plan has been
-              updated.
+        {notice && (
+          <div class="notice notice--info" role="status" style="margin-bottom:16px">
+            <div class="spread" style="width:100%">
+              <span>{notice}</span>
+              <button type="button" class="btn btn--ghost btn--sm" onClick={() => setNotice(null)}>
+                Dismiss
+              </button>
             </div>
-          )}
-          {notice && (
-            <div
-              role="status"
-              class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
-            >
-              {notice}
+          </div>
+        )}
+        {tab !== "editor" && actionError && (
+          <div class="notice notice--danger" role="alert" style="margin-bottom:16px">
+            <div>
+              <b>{actionError.message}</b>
+              {actionError.retry && (
+                <div class="actions">
+                  <button type="button" class="btn btn--secondary btn--sm" onClick={actionError.retry}>
+                    Try again
+                  </button>
+                </div>
+              )}
             </div>
-          )}
-          {error && (
-            <div
-              role="alert"
-              class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-            >
-              {error}
-            </div>
-          )}
-          {content}
-        </main>
-      </div>
+          </div>
+        )}
+        {content as never}
+      </main>
 
-      {showQr && liveUrl && (
-        <QrModal url={liveUrl} slug={slug} onClose={() => setShowQr(false)} />
+      {dirtyNext && (
+        <div class="modal-backdrop">
+          <div role="dialog" aria-modal="true" aria-labelledby="dirty-h" class="modal">
+            <h2 id="dirty-h">Discard unsaved changes?</h2>
+            <p>Your latest edits will be lost.</p>
+            <div class="row" style="justify-content:flex-end;margin-top:16px">
+              <button
+                type="button"
+                class="btn btn--primary"
+                onClick={() => setDirtyGuard(null)}
+              >
+                Keep editing
+              </button>
+              <button
+                type="button"
+                class="btn btn--danger"
+                onClick={() => {
+                  const target = dirtyNext;
+                  discardDraft();
+                  setDirtyGuard(null);
+                  performTabChange(target.nextTab, target.section);
+                }}
+              >
+                Discard
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {headerSignOutOpen && (
+        <div class="modal-backdrop">
+          <div role="dialog" aria-modal="true" aria-labelledby="header-signout-h" class="modal">
+            <h2 id="header-signout-h">Sign out of Monogram?</h2>
+            <p>You will return to the sign-in page. Your saved portfolio stays on your account.</p>
+            <div class="row" style="justify-content:flex-end;margin-top:16px">
+              <button
+                type="button"
+                class="btn btn--secondary"
+                disabled={signingOut}
+                onClick={() => setHeaderSignOutOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="btn btn--danger"
+                disabled={signingOut}
+                onClick={() => {
+                  setSigningOut(true);
+                  void signOut()
+                    .catch(() => setNotice("We could not sign you out. Please try again."))
+                    .finally(() => {
+                      setSigningOut(false);
+                      setHeaderSignOutOpen(false);
+                    });
+                }}
+              >
+                {signingOut ? "Signing out..." : "Sign out"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
 
   if (status === "loading") {
     return shell(
-      <div aria-busy="true" aria-label="Loading dashboard" class="space-y-6">
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div class="h-4 w-24 animate-pulse rounded bg-slate-200" />
-          <div class="mt-3 h-8 w-48 animate-pulse rounded bg-slate-200" />
-          <div class="mt-4 h-4 w-64 max-w-full animate-pulse rounded bg-slate-100" />
-          <div class="mt-5 flex gap-2">
-            <div class="h-10 w-28 animate-pulse rounded-full bg-slate-100" />
-            <div class="h-10 w-24 animate-pulse rounded-full bg-slate-100" />
-          </div>
+      <div aria-busy="true" aria-label="Loading dashboard">
+        <div class="card card--pad" style="margin-bottom:16px">
+          <div class="skeleton skeleton--title" />
+          <div class="skeleton skeleton--line" />
+          <div class="skeleton skeleton--line" />
+          <div class="skeleton skeleton--card" />
         </div>
-        <div class="grid gap-6 md:grid-cols-2">
-          {[0, 1].map((card) => (
-            <div key={card} class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div class="h-4 w-24 animate-pulse rounded bg-slate-200" />
-              <div class="mt-3 h-6 w-36 animate-pulse rounded bg-slate-200" />
-              <div class="mt-3 h-4 w-full animate-pulse rounded bg-slate-100" />
-            </div>
-          ))}
+        <div class="grid grid--2">
+          <div class="card"><div class="skeleton skeleton--card" /></div>
+          <div class="card"><div class="skeleton skeleton--card" /></div>
         </div>
       </div>,
     );
   }
 
-  if (status === "empty") {
+  if (status === "error") {
     return shell(
-      <div class="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm sm:p-10">
-        <h1 class="text-3xl font-extrabold tracking-tight">No page yet</h1>
-        <p class="mt-3 leading-relaxed text-slate-600">
-          Answer five guided questions and we&rsquo;ll build a live preview of your portfolio —
-          then it lands right here.
-        </p>
-        <a
-          href="/wizard"
-          class={`mt-6 ${primaryBtn} px-6 py-3`}
-        >
-          Build your page →
-        </a>
-      </div>,
-    );
-  }
-
-  if (status === "conflict" && conflict) {
-    return shell(
-      <div
-        class="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10"
-        role="alertdialog"
-        aria-label="Handle already taken"
-      >
-        <h1 class="text-2xl font-extrabold tracking-tight">That handle is taken</h1>
-        <p class="mt-3 leading-relaxed text-slate-600">
-          {appHost}{buildPortfolioPath(conflict.slug)} was just claimed by someone else. Pick a different handle and
-          we&rsquo;ll publish your preview under it straight away — your answers are saved.
-        </p>
-        <label class="mt-6 block text-left">
-          <span class="block text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            New handle
-          </span>
-          <span class="mt-1 flex items-center gap-2">
-            <span class="shrink-0 font-mono text-sm text-slate-400">{appHost}/p/</span>
-            <input
-              class="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-slate-900 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-              value={retrySlug}
-              placeholder="your-name"
-              aria-label="New handle"
-              onInput={(e) => setRetrySlug((e.target as HTMLInputElement).value)}
-            />
-          </span>
-        </label>
-        <button
-          type="button"
-          disabled={busy || !retrySlug.trim()}
-          onClick={claimWithRetrySlug}
-          class={`mt-6 w-full ${primaryBtn} py-3`}
-        >
-          {busy ? "Claiming…" : "Claim this handle →"}
-        </button>
-      </div>,
-    );
-  }
-
-  if (status === "error" || !portfolio || !profile) {
-    return shell(
-      <div
-        role="alert"
-        class="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm"
-      >
-        <h1 class="text-2xl font-extrabold tracking-tight">We couldn&rsquo;t load your dashboard</h1>
-        <p class="mt-3 text-slate-600">{error ?? "Please try again."}</p>
-        <button
-          type="button"
-          onClick={() => void load()}
-          class={`mt-6 ${primaryBtn} px-6 py-3`}
-        >
+      <section class="card card--pad" role="alert">
+        <h1 class="empty__serif" style="text-align:left">We could not load your dashboard.</h1>
+        <p>{loadError ?? "The connection was interrupted. Your page is still safe."}</p>
+        <button type="button" class="btn btn--primary" style="margin-top:12px" onClick={() => void load()}>
           Try again
         </button>
-      </div>,
+      </section>,
     );
   }
 
-  const planLabel = plan === "pro" ? "Pro" : "Free";
-  const statusLabel = isPublished ? "Live" : "Draft";
-  const planFact =
-    plan === "pro"
-      ? "All 4 themes, up to 8 work items, custom domains, and badge hiding."
-      : "Precision Index and Field Notes themes, up to 4 work items. Pro adds Gallery Room, Editorial Profile, custom domains, and badge hiding.";
-  const domainSummary = domain
-    ? `${domainStatusLabel(domain.status)} · ${domainSslStatusLabel(domain.sslStatus)}`
-    : `Using your ${appHost} page address.`;
+  const goEditor = (section: EditorSection = "identity") => {
+    changeTab("editor", section);
+  };
 
-  const overview = (
-    <div class="space-y-6">
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <div class="min-w-0">
-            <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Your page</p>
-            <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">{pageTitle}</h1>
-            <p class="mt-1 flex flex-wrap items-center gap-2 font-mono text-sm font-semibold text-slate-700">
-              <span class="break-all">{appHost}{buildPortfolioPath(slug)}</span>
-              <span
-                class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                  isPublished ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                {statusLabel}
-              </span>
-            </p>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => changeTab("editor")}
-              class={primaryBtn}
-            >
-              Edit page
+  const goWizard = (handle?: string) => {
+    if (typeof window === "undefined") return;
+    window.location.href = handle
+      ? `/wizard?handle=${encodeURIComponent(handle)}`
+      : "/wizard";
+  };
+
+  const renderTab = () => {
+    if (tab === "overview") {
+      return (
+        <OverviewTab
+          appHost={appHost}
+          plan={plan}
+          planLabel={planLabel}
+          portfolio={portfolio}
+          profile={profile}
+          domain={domain}
+          slug={slug}
+          isPublished={isPublished}
+          dirty={dirty}
+          copied={copied}
+          onCopy={() => void copyLink()}
+          onGoTab={(next) => changeTab(next)}
+          onGoEditor={goEditor}
+          onGoWizard={goWizard}
+          draftDate={localDraft?.updatedAt ?? null}
+          draftSlug={localDraft?.profile ? localDraft.slug : null}
+          pendingThemeId={pendingTheme}
+          carriedHandle={carriedHandle}
+          conflict={
+            conflict
+              ? {
+                  slug: conflict.slug,
+                  message: conflict.message,
+                  retrySlug: conflict.retrySlug,
+                  busy: conflictBusy,
+                }
+              : null
+          }
+          onRetrySlugChange={(value) =>
+            setConflict((prev) => (prev ? { ...prev, retrySlug: value } : prev))
+          }
+          onClaimNewAddress={() => void claimNewAddress()}
+          onClaimDraft={() => void claimDraft()}
+          onDiscardDraft={discardLocalDraft}
+          onReviewTheme={() => goEditor("identity")}
+          onDismissPending={dismissPending}
+          inquiries={inquiries}
+          inquiriesStatus={inquiriesStatus}
+          onReloadInquiries={() => void loadInquiries(true)}
+        />
+      );
+    }
+
+    if (tab === "editor") {
+      if (!profileReady || !profile || !portfolio) {
+        return (
+          <section class="card card--pad">
+            <h1 class="empty__serif" style="text-align:left">No page yet.</h1>
+            <p>Start with your details, choose a theme and publish. Your page will appear here.</p>
+            <button type="button" class="btn btn--primary" style="margin-top:12px" onClick={() => goWizard(carriedHandle ?? undefined)}>
+              Build your page
             </button>
-            {isPublished && liveUrl && (
-              <a href={liveUrl} target="_blank" rel="noreferrer" class={secondaryBtn}>
-                View live
-              </a>
-            )}
-          </div>
-        </div>
+          </section>
+        );
+      }
+      return (
+        <DashboardEditor
+          profile={profile}
+          plan={plan}
+          appHost={appHost}
+          slug={portfolio.slug}
+          liveUrl={liveUrl}
+          isPublished={isPublished}
+          dirty={dirty}
+          saving={saving}
+          publishing={publishing}
+          saved={savedFlash}
+          offline={offline}
+          activeSection={activeSection}
+          fieldErrors={fieldErrors}
+          notice={notice}
+          error={actionError?.message ?? null}
+          onRetryError={actionError?.retry}
+          publishedUrl={publishedUrl}
+          onSectionChange={changeSection}
+          onProfileChange={handleProfileChange}
+          onSave={saveDraft}
+          onPublish={publish}
+          onUnpublish={unpublish}
+          onOpenQr={() => changeTab("share")}
+          onSeePro={() => changeTab("billing")}
+        />
+      );
+    }
 
-        <div class="mt-5 flex flex-wrap gap-2">
-          <button type="button" onClick={() => void copyUrl()} class={secondaryBtn}>
-            {copied ? "Copied ✓" : "Copy URL"}
-          </button>
-          <button type="button" onClick={() => setShowQr(true)} class={secondaryBtn}>
-            QR code
-          </button>
-          <button
-            type="button"
-            aria-expanded={showAddressEditor}
-            onClick={() => setShowAddressEditor((open) => !open)}
-            class={secondaryBtn}
-          >
-            Change address
-          </button>
-        </div>
+    if (tab === "inquiries") {
+      return (
+        <DashboardInquiries
+          inquiries={inquiries}
+          status={inquiriesStatus}
+          error={inquiriesError}
+          enabled={Boolean(profile?.inquiry?.enabled)}
+          onReload={() => void loadInquiries(profileReady)}
+          onUpdateStatus={updateInquiryStatus}
+          onOpenEditor={() => goEditor("contact")}
+        />
+      );
+    }
 
-        {showAddressEditor && (
-          <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <label class="block text-sm font-semibold text-slate-700" for="overview-page-address">
-              Page address
-            </label>
-            <div class="mt-2 flex flex-wrap items-center gap-2">
-              <span class="font-mono text-sm text-slate-500">{appHost}/p/</span>
-              <input
-                id="overview-page-address"
-                class="min-h-[44px] w-52 rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm focus:border-slate-900 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-                value={slugInput}
-                aria-label="Page address handle"
-                onInput={(e) => setSlugInput((e.target as HTMLInputElement).value)}
-              />
-              <button
-                type="button"
-                disabled={busy || slugInput.trim().toLowerCase() === slug}
-                onClick={renameSlug}
-                class={secondaryBtn}
-              >
-                Update handle
-              </button>
-            </div>
-            <p class="mt-2 text-sm text-slate-600">
-              Your page lives at <span class="font-mono">{appHost}{buildPortfolioPath(slug)}</span>. The old address stops working once changed.
-            </p>
-          </div>
-        )}
-      </section>
-
-      <div class="grid gap-6 md:grid-cols-2">
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Subscription</p>
-          <p class="mt-2 text-lg font-bold text-slate-900">{planLabel} plan</p>
-          <p class="mt-1 text-sm text-slate-600">{planFact}</p>
-          {plan === "free" ? (
-            billingAvailable ? (
-              <button
-                type="button"
-                onClick={() => void runAction(openBillingCheckout)}
-                class={`mt-4 ${primaryBtn}`}
-              >
-                Upgrade to Pro
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  disabled
-                  class={`mt-4 ${primaryBtn} cursor-not-allowed`}
-                >
-                  Upgrade to Pro — coming soon
-                </button>
-                <p class="mt-2 text-sm text-slate-600">
-                  Paid plans are coming soon. Your Free page works now.
-                </p>
-              </>
-            )
-          ) : (
-            <button
-              type="button"
-              onClick={() => changeTab("subscription")}
-              class={`mt-4 ${secondaryBtn}`}
-            >
-              Manage subscription
+    if (tab === "share") {
+      if (!profileReady || !portfolio) {
+        return (
+          <section class="card card--pad">
+            <h1 class="empty__serif" style="text-align:left">No page yet.</h1>
+            <p>Build your page first, then copy the link or download its QR code.</p>
+            <button type="button" class="btn btn--primary" style="margin-top:12px" onClick={() => goWizard(carriedHandle ?? undefined)}>
+              Build your page
             </button>
-          )}
-        </section>
+          </section>
+        );
+      }
+      return (
+        <ShareTab
+          appHost={appHost}
+          slug={portfolio.slug}
+          isPublished={isPublished}
+          liveUrl={liveUrl}
+          onOpenEditor={() => goEditor("identity")}
+        />
+      );
+    }
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Custom domain</p>
-          <p class="mt-2 break-all text-lg font-bold text-slate-900">
-            {domain ? domain.hostname : `${appHost}${buildPortfolioPath(slug)}`}
-          </p>
-          <p class="mt-1 text-sm text-slate-600">{domainSummary}</p>
-          <button
-            type="button"
-            onClick={() => changeTab("domains")}
-            class={`mt-4 ${secondaryBtn}`}
-          >
-            Manage domains
-          </button>
-        </section>
-      </div>
-    </div>
-  );
+    if (tab === "domains") {
+      return (
+        <DomainsTab
+          plan={plan}
+          appHost={appHost}
+          slug={slug}
+          domainsAvailable={domainsAvailable}
+          domain={domain}
+          isPublished={isPublished}
+          onDomainChange={(next) => setDomain(next as DomainRecord | null)}
+          onNotice={(message) => setNotice(message)}
+          onSeePro={() => changeTab("billing")}
+        />
+      );
+    }
 
-  const editorTab = (
-    <DashboardEditor
-      profile={profile}
-      plan={plan}
-      appHost={appHost}
-      slug={slug}
-      liveUrl={liveUrl}
-      billingAvailable={billingAvailable}
-      isPublished={isPublished}
-      dirty={dirty}
-      saving={saving}
-      publishing={publishing}
-      saved={savedFlash}
-      activeSection={activeSection}
-      fieldErrors={fieldErrors}
-      onSectionChange={setActiveSection}
-      onProfileChange={handleProfileChange}
-      onSave={() => void saveDraft()}
-      onDiscard={discardDraft}
-      onPublish={() => void publish()}
-      onUnpublish={unpublish}
-      onOpenQr={() => setShowQr(true)}
-      onUpgrade={() => runAction(openBillingCheckout)}
-    />
-  );
+    if (tab === "billing") {
+      return (
+        <BillingTab
+          plan={plan}
+          appHost={appHost}
+          slug={slug}
+          billingAvailable={billingAvailable}
+          subscriptionStatus={user?.subscriptionStatus ?? null}
+          currentPeriodEnd={user?.currentPeriodEnd ?? null}
+          hasCustomerPortal={Boolean(user?.hasCustomerPortal)}
+          billingProvider={user?.billingProvider ?? null}
+          onUpgrade={openBillingCheckout}
+          onManage={openBillingPortal}
+        />
+      );
+    }
 
-  const inquiriesTab = <DashboardInquiries enabled={Boolean(profile?.inquiry?.enabled)} />;
-
-  const domainsTab = (
-    <div>
-      <DomainSettings
+    return (
+      <AccountTab
+        email={email}
         plan={plan}
-        appHost={appHost}
-        slug={slug}
-        domainsAvailable={domainsAvailable}
-        domain={domain as DomainSettingsDomain | null}
-        isPublished={isPublished}
-        onDomainChange={(next) => setDomain(next as DomainRecord | null)}
-        onNotice={setNotice}
-        onUpgrade={openBillingCheckout}
+        hasClerk={hasClerk}
+        onViewBilling={() => changeTab("billing")}
+        onSignOut={signOut}
       />
-    </div>
-  );
+    );
+  };
 
-  const subscriptionTab = (
-    <div>
-      <BillingSettings
-        plan={plan}
-        subscriptionStatus={subscriptionStatus}
-        currentPeriodEnd={currentPeriodEnd}
-        hasCustomerPortal={hasCustomerPortal}
-        billingProvider={billingProvider}
-        billingAvailable={billingAvailable}
-        onUpgrade={openBillingCheckout}
-        onManageSubscription={openBillingPortal}
-      />
-    </div>
-  );
-
-  const accountTab = (
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-      <h2 class="text-lg font-bold text-slate-900">Account</h2>
-      <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-        {email && (
-          <div>
-            <dt class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Email</dt>
-            <dd class="mt-1 break-all font-semibold text-slate-900">{email}</dd>
-          </div>
-        )}
-        <div>
-          <dt class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Plan</dt>
-          <dd class="mt-1 font-semibold text-slate-900">{planLabel}</dd>
-        </div>
-      </dl>
-      {hasClerk && (
-        <div class="mt-5 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={openClerkProfile}
-            class={primaryBtn}
-          >
-            Manage account
-          </button>
-          <button
-            type="button"
-            onClick={signOut}
-            class={secondaryBtn}
-          >
-            Sign out
-          </button>
-        </div>
-      )}
-    </section>
-  );
-
-  return shell(
-    <>
-      {tab === "overview" && overview}
-      {tab === "editor" && editorTab}
-      {tab === "inquiries" && inquiriesTab}
-      {tab === "domains" && domainsTab}
-      {tab === "subscription" && subscriptionTab}
-      {tab === "account" && accountTab}
-    </>,
-  );
+  return shell(renderTab());
 }
 
 export default DashboardApp;

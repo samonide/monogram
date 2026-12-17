@@ -1,21 +1,34 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import DashboardApp from "../../components/dashboard/DashboardApp";
+import "../../styles/dashboard.css";
 import {
   getAppHost,
   isBillingConfigured,
   isSaasConfigured,
 } from "../../lib/api/runtime";
 import { isClerkConfigured, type ClerkRuntimeLike } from "../../lib/auth/auth-flow";
+import {
+  isLegacyDashboardTab,
+  parseDashboardTab,
+  parseEditorSection,
+} from "../../lib/dashboard/state";
 
 export const prerender = false;
 
-// Server-side protection (middleware also enforces this fail-closed for
-// /dashboard/*; this guards direct rendering when middleware ran).
+// Legacy bookmarks: ?tab=subscription -> ?tab=billing (302).
+const rawTab = Astro.url.searchParams.get("tab");
+if (isLegacyDashboardTab(rawTab)) {
+  const canonical = new URL(Astro.url);
+  canonical.searchParams.set("tab", "billing");
+  return Astro.redirect(`${canonical.pathname}${canonical.search}`, 302);
+}
+
 const auth = Astro.locals.auth?.();
 if (!auth?.userId) {
+  const returnTo = `${Astro.url.pathname}${Astro.url.search}`;
   return Astro.redirect(
-    `/sign-in?redirect_url=${encodeURIComponent("/dashboard")}`,
+    `/sign-in?redirect_url=${encodeURIComponent(returnTo)}`,
   );
 }
 
@@ -27,15 +40,8 @@ const appHost = getAppHost(envForHost);
 const billingAvailable = isBillingConfigured(envForHost);
 const domainsAvailable = isSaasConfigured(envForHost);
 const hasClerk = isClerkConfigured(Astro.locals as unknown as ClerkRuntimeLike);
-const tabParam = Astro.url.searchParams.get("tab");
-const initialTab =
-  tabParam === "editor" ||
-  tabParam === "inquiries" ||
-  tabParam === "domains" ||
-  tabParam === "subscription" ||
-  tabParam === "account"
-    ? tabParam
-    : "overview";
+const initialTab = parseDashboardTab(rawTab);
+const initialSection = parseEditorSection(Astro.url.searchParams.get("section"));
 ---
 <BaseLayout
   title="Dashboard — Monogram"
@@ -46,6 +52,7 @@ const initialTab =
     appHost={appHost}
     hasClerk={hasClerk}
     initialTab={initialTab}
+    initialSection={initialSection}
     billingAvailable={billingAvailable}
     domainsAvailable={domainsAvailable}
   />

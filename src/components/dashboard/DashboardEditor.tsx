@@ -4,18 +4,12 @@ import type {
   PortfolioSchemaV1 as PortfolioProfile,
 } from "../../lib/schema/portfolio";
 import { buildPortfolioPath } from "../../lib/routing/host";
-import { LivePreview } from "../console/LivePreview";
-import { SectionEditor } from "../console/SectionEditor";
 import {
   EDITOR_SECTIONS,
   type EditorSection,
-} from "../console/portfolio-draft";
-
-const focusRing =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900";
-const secondaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
-const primaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 ${focusRing}`;
-const quietDangerBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40 ${focusRing}`;
+} from "../../lib/dashboard/state";
+import { DashboardPreview } from "./DashboardPreview";
+import { EditorForm } from "./EditorForm";
 
 export interface DashboardEditorProps {
   profile: PortfolioProfile;
@@ -23,22 +17,25 @@ export interface DashboardEditorProps {
   appHost: string;
   slug: string;
   liveUrl: string;
-  billingAvailable?: boolean;
   isPublished: boolean;
   dirty: boolean;
   saving: boolean;
   publishing: boolean;
   saved: boolean;
+  offline?: boolean;
   activeSection: EditorSection;
   fieldErrors: Record<string, string>;
+  notice?: string | null;
+  error?: string | null;
+  onRetryError?: () => void;
+  publishedUrl?: string | null;
   onSectionChange: (section: EditorSection) => void;
   onProfileChange: (next: PortfolioProfile) => void;
   onSave: () => void | Promise<void>;
-  onDiscard: () => void;
   onPublish: () => void | Promise<void>;
   onUnpublish: () => void | Promise<void>;
-  onOpenQr: () => void;
-  onUpgrade: () => void | Promise<void>;
+  onOpenQr?: () => void;
+  onSeePro?: () => void;
 }
 
 export function DashboardEditor({
@@ -47,28 +44,46 @@ export function DashboardEditor({
   appHost,
   slug,
   liveUrl,
-  billingAvailable = true,
   isPublished,
   dirty,
   saving,
   publishing,
   saved,
+  offline = false,
   activeSection,
   fieldErrors,
+  notice,
+  error,
+  onRetryError,
+  publishedUrl,
   onSectionChange,
   onProfileChange,
   onSave,
-  onDiscard,
   onPublish,
   onUnpublish,
   onOpenQr,
-  onUpgrade,
+  onSeePro,
 }: DashboardEditorProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [confirmUnpublish, setConfirmUnpublish] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previewTriggerRef = useRef<HTMLButtonElement>(null);
   const previewCloseRef = useRef<HTMLButtonElement>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const busy = saving || publishing;
+  const pagePath = `${appHost}${buildPortfolioPath(slug)}`;
+  const statusLabel = isPublished ? "Live" : "Draft";
+  const saveStatus = saving
+    ? "Saving..."
+    : publishing
+      ? "Publishing..."
+      : dirty
+        ? "Unsaved changes"
+        : saved
+          ? "Saved"
+          : "No changes yet";
+  const saveStatusClass =
+    dirty || saving || publishing ? "chip--warn" : saved ? "chip--live" : "chip--draft";
 
   const closePreview = () => {
     const dialog = dialogRef.current;
@@ -89,169 +104,180 @@ export function DashboardEditor({
       dialog.setAttribute("open", "");
     }
     previewCloseRef.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
+      document.body.style.overflow = previousOverflow;
       if (dialog.open && typeof dialog.close === "function") {
         dialog.close();
       }
     };
   }, [previewOpen]);
-  const statusLabel = isPublished ? "Live" : "Draft";
+
+  const moveTabFocus = (currentIndex: number, key: string) => {
+    let nextIndex = currentIndex;
+    if (key === "ArrowRight") nextIndex = (currentIndex + 1) % EDITOR_SECTIONS.length;
+    else if (key === "ArrowLeft") nextIndex = (currentIndex - 1 + EDITOR_SECTIONS.length) % EDITOR_SECTIONS.length;
+    else if (key === "Home") nextIndex = 0;
+    else if (key === "End") nextIndex = EDITOR_SECTIONS.length - 1;
+    else return;
+    const next = EDITOR_SECTIONS[nextIndex];
+    if (!next) return;
+    onSectionChange(next.id);
+    tabRefs.current[next.id]?.focus();
+  };
+
+  const workLimit = plan === "pro" ? 8 : 4;
 
   return (
-    <div class="space-y-5">
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="min-w-0">
-            <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-              Page address
-            </p>
-            <p class="mt-1 flex flex-wrap items-center gap-2 font-mono text-sm font-semibold text-slate-900">
-              <span class="break-all">{appHost}{buildPortfolioPath(slug)}</span>
-              <span
-                class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                  isPublished ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                {statusLabel}
-              </span>
-              {dirty && (
-                <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-                  Unsaved changes
-                </span>
+    <div class="editor-wrap">
+      <div class="actionbar" aria-label="Editor actions">
+        <div class="actionbar__status">
+          <span class={`chip ${isPublished ? "chip--live" : "chip--draft"}`}>{statusLabel}</span>
+          <span class="actionbar__url">{pagePath}</span>
+          <span class={`chip ${saveStatusClass}`} role="status">
+            {saveStatus}
+          </span>
+          {offline && <span class="chip chip--warn">Offline</span>}
+        </div>
+        <div class="actionbar__actions">
+          <button
+            ref={previewTriggerRef}
+            type="button"
+            class="btn btn--secondary btn--sm preview-trigger"
+            onClick={() => setPreviewOpen(true)}
+          >
+            Preview
+          </button>
+          <details class="menu">
+            <summary class="btn btn--ghost btn--sm">More</summary>
+            <div class="menu__panel">
+              {isPublished && liveUrl && (
+                <a href={liveUrl} target="_blank" rel="noopener" class="menu__link">
+                  View site ↗
+                </a>
               )}
-              {saved && !dirty && (
-                <span
-                  role="status"
-                  class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800"
-                >
-                  Saved
-                </span>
+              {onOpenQr && (
+                <button type="button" onClick={onOpenQr}>
+                  QR code
+                </button>
               )}
-            </p>
-            <p class="mt-1 text-sm text-slate-600">
-              {isPublished
-                ? "Live. Edits stay in the preview until you publish."
-                : "Draft. Publish when you are ready for it to go live."}
-            </p>
-          </div>
+              {isPublished && (
+                <button type="button" onClick={() => setConfirmUnpublish(true)} disabled={busy}>
+                  Unpublish page
+                </button>
+              )}
+            </div>
+          </details>
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            disabled={!dirty || busy || offline}
+            onClick={() => void onSave()}
+          >
+            {saving ? "Saving..." : "Save draft"}
+          </button>
+          <button
+            type="button"
+            class="btn btn--primary btn--sm"
+            disabled={busy || offline}
+            onClick={() => void onPublish()}
+          >
+            {publishing ? "Publishing..." : isPublished ? "Publish updates" : "Publish"}
+          </button>
+        </div>
+      </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <button
-              ref={previewTriggerRef}
-              type="button"
-              onClick={() => setPreviewOpen(true)}
-              class={`${secondaryBtn} lg:hidden`}
-            >
-              Preview
-            </button>
-            <button type="button" onClick={onOpenQr} class={secondaryBtn}>
-              QR code
-            </button>
-            {isPublished && liveUrl && (
-              <a
-                href={liveUrl}
-                target="_blank"
-                rel="noreferrer"
-                class={secondaryBtn}
-              >
-                View site
-              </a>
+      {publishedUrl && (
+        <div class="notice notice--info" role="status" style="margin-bottom:16px">
+          <div>
+            Your page is live at <span class="mono">{publishedUrl}</span>.{" "}
+            <a href={publishedUrl} target="_blank" rel="noopener">View site</a>
+          </div>
+        </div>
+      )}
+      {notice && (
+        <div class="notice notice--info" role="status" style="margin-bottom:16px">
+          <p>{notice}</p>
+        </div>
+      )}
+      {error && (
+        <div class="notice notice--danger" role="alert" style="margin-bottom:16px">
+          <div>
+            <b>{error}</b>
+            {onRetryError && (
+              <div class="actions">
+                <button type="button" class="btn btn--secondary btn--sm" onClick={onRetryError}>
+                  Try again
+                </button>
+              </div>
             )}
           </div>
         </div>
-
-        <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={!dirty || busy}
-            class={secondaryBtn}
-          >
-            {saving ? "Saving…" : "Save draft"}
-          </button>
-          {dirty && (
-            <button
-              type="button"
-              onClick={onDiscard}
-              disabled={busy}
-              class={secondaryBtn}
-            >
-              Discard
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onPublish}
-            disabled={busy}
-            class={primaryBtn}
-          >
-            {publishing ? "Publishing…" : isPublished ? "Publish updates" : "Publish"}
-          </button>
-          {isPublished && (
-            <button
-              type="button"
-              onClick={onUnpublish}
-              disabled={busy}
-              class={`${quietDangerBtn} sm:ml-auto`}
-            >
-              Unpublish
-            </button>
-          )}
-        </div>
-      </section>
+      )}
 
       <div
+        class="tabs"
         role="tablist"
-        aria-label="Editor sections"
-        class="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm"
+        aria-label="Page sections"
       >
-        {EDITOR_SECTIONS.map((section) => {
+        {EDITOR_SECTIONS.map((section, index) => {
           const active = activeSection === section.id;
+          const sectionData =
+            section.id === "identity" || section.id === "contact"
+              ? null
+              : (profile[section.id] as { enabled: boolean });
           return (
             <button
               key={section.id}
+              ref={(el) => {
+                tabRefs.current[section.id] = el as HTMLButtonElement | null;
+              }}
               id={`editor-tab-${section.id}`}
               type="button"
               role="tab"
               aria-selected={active}
-              aria-controls="editor-section-panel"
+              aria-controls={`editor-panel-${section.id}`}
+              tabindex={active ? 0 : -1}
               onClick={() => onSectionChange(section.id)}
-              class={`min-h-[44px] shrink-0 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                active
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-              } ${focusRing}`}
+              onKeyDown={(event) => moveTabFocus(index, event.key)}
             >
               {section.label}
+              {sectionData && !sectionData.enabled && <span class="chip chip--draft">Off</span>}
+              {section.id === "work" && (
+                <span class="chip chip--free">
+                  {profile.work.items.length}/{workLimit}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
 
-      <div
-        id="editor-section-panel"
-        role="tabpanel"
-        class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,42%)]"
-      >
-        <div class="min-w-0">
-          <SectionEditor
-            profile={profile}
-            plan={plan}
-            activeSection={activeSection}
-            fieldErrors={fieldErrors}
-            onChange={onProfileChange}
-          />
+      <div class="editor">
+        <div class="editor__form">
+          <div
+            role="tabpanel"
+            id={`editor-panel-${activeSection}`}
+            aria-labelledby={`editor-tab-${activeSection}`}
+            tabindex={0}
+          >
+            <EditorForm
+              profile={profile}
+              plan={plan}
+              activeSection={activeSection}
+              fieldErrors={fieldErrors}
+              onChange={onProfileChange}
+              onSeePro={onSeePro}
+            />
+          </div>
         </div>
-        <aside
-          aria-label="Live preview"
-          class="hidden min-w-0 lg:sticky lg:top-20 lg:block"
-        >
-          <LivePreview
+        <aside class="editor__preview" aria-label="Live preview">
+          <DashboardPreview
             profile={profile}
             plan={plan}
             onChange={onProfileChange}
-            onUpgrade={onUpgrade}
-            billingAvailable={billingAvailable}
+            onSeePro={onSeePro}
           />
         </aside>
       </div>
@@ -260,31 +286,63 @@ export function DashboardEditor({
         <dialog
           ref={dialogRef}
           aria-label="Live preview"
+          class="preview-dialog"
           onCancel={(event) => {
             event.preventDefault();
             closePreview();
           }}
-          class="fixed inset-0 z-50 m-0 h-full max-h-none w-full max-w-none overflow-y-auto border-0 bg-slate-50 p-4 backdrop:bg-slate-900/40 lg:hidden"
         >
-          <div class="mb-3 flex items-center justify-between gap-3">
-            <h2 class="text-lg font-bold text-slate-900">Preview</h2>
+          <div class="preview-dialog__bar">
             <button
               ref={previewCloseRef}
               type="button"
+              class="btn btn--secondary btn--sm"
               onClick={closePreview}
-              class={secondaryBtn}
             >
               Close
             </button>
+            <b class="small">Preview</b>
           </div>
-          <LivePreview
-            profile={profile}
-            plan={plan}
-            onChange={onProfileChange}
-            onUpgrade={onUpgrade}
-            billingAvailable={billingAvailable}
-          />
+          <div class="preview-dialog__body">
+            <DashboardPreview
+              profile={profile}
+              plan={plan}
+              onChange={onProfileChange}
+              onSeePro={onSeePro}
+            />
+          </div>
         </dialog>
+      )}
+
+      {confirmUnpublish && (
+        <div class="modal-backdrop">
+          <div role="dialog" aria-modal="true" aria-labelledby="unpublish-h" class="modal">
+            <h2 id="unpublish-h">Unpublish your page?</h2>
+            <p>
+              Your content stays saved, but <span class="mono">{pagePath}</span> will stop working.
+            </p>
+            <div class="row" style="justify-content:flex-end;margin-top:16px">
+              <button
+                type="button"
+                class="btn btn--secondary"
+                onClick={() => setConfirmUnpublish(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="btn btn--danger"
+                disabled={busy}
+                onClick={() => {
+                  setConfirmUnpublish(false);
+                  void onUnpublish();
+                }}
+              >
+                {busy ? "Unpublishing..." : "Unpublish"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
