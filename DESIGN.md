@@ -2,11 +2,16 @@
 
 **Status:** Approved for Implementation Planning  
 **Positioning:** Zero-AI, guided-form personal portfolio website generator for non-technical professionals (`username.monogram.cv` + custom domains).  
-**Primary Stack:** Astro + Preact (Cloudflare Workers), Clerk Auth, Cloudflare D1 (Drizzle ORM), Workers KV, Cloudflare R2, Cloudflare for SaaS.
+**Primary Stack:** Astro + Preact (Cloudflare Workers), owned email/password auth with D1 sessions, Cloudflare D1 (Drizzle ORM), Workers KV, Cloudflare R2, Cloudflare for SaaS.
 
 ## Market
 
 Profile B — international / general. Audience is price-sensitive: keep claims factual, never invent prices, testimonials, or customer outcomes, and make the free tier genuinely try-able before signup.
+
+## Database & Auth Decision (2026-12)
+
+- **No Supabase.** Cloudflare D1 is already the managed SQL database in this project (SQLite via Drizzle) and remains the source of truth. Cloudflare does not offer a native managed Postgres; using Postgres would mean Hyperdrive plus an external provider. That adds cost and operational surface without a current need.
+- **Clerk is removed.** Accounts are our own email/password flow: PBKDF2-SHA256 password hashes, opaque sessions stored in D1 (`sessions.token_hash` = SHA-256 of the cookie token), and an HttpOnly, SameSite=Lax `monogram_session` cookie. Middleware resolves the session only on protected app routes.
 
 ---
 
@@ -60,7 +65,7 @@ Non-technical professionals (doctors, researchers, consultants, freelancers, edu
                 │                             │
                 │  1. Host Router (FIRST)     │
                 │     ├─ Tenant? ─► KV ─► D1  │──► Zero-JS HTML + CSS (<3ms CPU)
-                │     └─ App?    ─► Clerk     │──► Static/Island Pages + API
+                │     └─ App?    ─► Session   │──► Static/Island Pages + API
                 └──────┬──────────────┬───────┘
                        │              │
                        ▼              ▼
@@ -73,9 +78,9 @@ Non-technical professionals (doctors, researchers, consultants, freelancers, edu
 
 ### Cloudflare Free-Tier Constraints & Mitigations
 1. **Worker Bundle Limit (3 MB compressed) & CPU Limit (10 ms/request):**
-   - **Host-header routing executes first** in `src/middleware.ts`, before Clerk middleware. Public requests (`*.monogram.cv` and custom domains) **never invoke Clerk SDK code**, keeping tenant TTFB and CPU minimal (~2–3 ms).
-   - **Public portfolio routes emit zero-framework HTML/CSS** (Astro SSR wrapping pure stateless Preact components with zero `client:*` directives) plus one allowlisted progressive-enhancement micro-script: a ~3 KB dependency-free vanilla IIFE (`src/themes/tenant-interactive.ts`, inlined only as `<script is:inline data-tenant-interactive>` with no `src=`) driving scroll reveals, work filters, the project modal, count-ups, tabs, copy buttons, and the pointer spotlight. Themes stay fully readable with JS disabled, and middleware strips every other script (Clerk included) from tenant HTML — zero Clerk/framework bloat on tenant routes.
-   - **Clerk UI scripts** (`@clerk/astro`) load exclusively on `/sign-in`, `/sign-up`, and `/dashboard/*`.
+   - **Host-header routing executes first** in `src/middleware.ts`, before session auth. Public requests (`*.monogram.cv` and custom domains) **never load session auth code**, keeping tenant TTFB and CPU minimal (~2–3 ms).
+   - **Public portfolio routes emit zero-framework HTML/CSS** (Astro SSR wrapping pure stateless Preact components with zero `client:*` directives) plus one allowlisted progressive-enhancement micro-script: a ~3 KB dependency-free vanilla IIFE (`src/themes/tenant-interactive.ts`, inlined only as `<script is:inline data-tenant-interactive>` with no `src=`) driving scroll reveals, work filters, the project modal, count-ups, tabs, copy buttons, and the pointer spotlight. Themes stay fully readable with JS disabled, and middleware strips every other script from tenant HTML — zero auth/framework bloat on tenant routes.
+   - **Auth UI** is small Preact islands on `/sign-in`, `/sign-up`, `/wizard`, and `/dashboard/*`; tenant routes load none of it.
    - **No heavy server dependencies:** No `aws-sdk` (use `aws4fetch` ~4 KB for R2 presigning), no server QR/image libraries (`uqr` ~3 KB client-side for SVG QR, browser Canvas/OffscreenCanvas for WebP resizing).
 2. **Custom Domain Routing (`Cloudflare for SaaS`):**
    - Free tier includes **100 Custom Hostnames** with automated DCV + Let's Encrypt/Google Trust Services SSL—aligning directly with the threshold for later migrating to a VPS + Caddy.
@@ -95,9 +100,9 @@ Non-technical professionals (doctors, researchers, consultants, freelancers, edu
    - **Yes → App Plane:**
      - Redirect `www.monogram.cv` → `https://monogram.cv` (301).
      - Public marketing/wizard routes (`/`, `/wizard`, `/preview`, `/themes`, `/pricing`) bypass forced auth checks.
-     - Protected routes (`/dashboard/*`, `/api/portfolio/*`, `/api/domains/*`, `/api/media/*`, `/api/billing/*`) execute Clerk middleware and verify `auth().userId`.
+     - Protected routes (`/dashboard/*`, `/api/portfolio/*`, `/api/domains/*`, `/api/media/*`, `/api/billing/*`) resolve the session cookie and verify `locals.user.id`.
    - **No → Tenant Plane (`*.monogram.cv` or Custom Domain):**
-     - **Immediately short-circuit before Clerk.**
+     - **Immediately short-circuit before session auth.**
      - Reject non-`GET`/`HEAD` requests (`405`) and non-root paths except `/robots.txt` (`404`).
      - Resolve portfolio via **Read-Through Cache** and render theme HTML + the allowlisted `data-tenant-interactive` vanilla micro-script (middleware preserves only JSON-LD and that inline, `src=`-free script; everything else is stripped).
 
@@ -279,9 +284,9 @@ All 4 themes are pure Preact components sharing semantic layout primitives (`Con
 5. **Step 5 — Contact & Claim Handle:** Primary CTA (`Email`, `WhatsApp`, `Booking URL`, `Phone`) + social/academic links + live availability check for `username.monogram.cv`.
 6. **Stepped Deterministic Reveal (~1.5s):** Animated checklist (*"Structuring profile → Generating monogram identity → Applying theme → Rendering live preview"*) leading directly into the interactive **Pre-Signup Preview** with live theme switcher.
 
-### Pre-Signup Persistence & Clerk Handoff
+### Pre-Signup Persistence & Sign-Up Handoff
 - While unauthenticated on `/wizard` and `/preview`, the entire `PortfolioSchemaV1` draft + desired `slug` + any compressed temporary avatar Data URL lives in `localStorage` (`monogram_wizard_draft_v1`).
-- Clicking **"Publish & Claim `username.monogram.cv`"** redirects to `/sign-up` (Clerk).
+- Clicking **"Publish & Claim `username.monogram.cv`"** redirects to `/sign-up`.
 - On first authenticated redirect to `/dashboard?onboarding=claim`:
   1. Console reads `monogram_wizard_draft_v1`.
   2. If `avatar.imageUrl` is a temporary `data:image/webp` string, console requests a presigned R2 URL, uploads the WebP blob, and replaces `imageUrl` with `https://assets.monogram.cv/...`.
@@ -306,8 +311,10 @@ All D1/KV/R2 interactions sit behind thin repository interfaces (`src/lib/repos/
 ```sql
 -- 1. Users & Provider-Agnostic Billing Entitlements
 CREATE TABLE users (
-  id TEXT PRIMARY KEY,                         -- Clerk userId ("user_...")
-  email TEXT NOT NULL,
+  id TEXT PRIMARY KEY,                         -- nanoid / UUID
+  name TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL DEFAULT '',      -- PBKDF2-SHA256 (src/lib/auth/password.ts)
   plan TEXT NOT NULL DEFAULT 'free',           -- 'free' | 'pro'
   billing_provider TEXT,                       -- 'polar' | 'lenden' | NULL
   external_customer_id TEXT,
@@ -317,6 +324,13 @@ CREATE TABLE users (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+CREATE TABLE sessions (
+  token_hash TEXT PRIMARY KEY,                 -- SHA-256 of the cookie token
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX idx_sessions_user_id ON sessions(user_id);
 
 -- 2. Portfolios (Unified JSON Schema)
 CREATE TABLE portfolios (
@@ -391,22 +405,22 @@ export interface BillingGateway {
 | :--- | :--- | :--- |
 | `GET /api/health` | Public | Health check for uptime/monitoring |
 | `GET /api/slugs/check?slug=...` | Public | Validate format, reserved list, and D1 availability |
-| `GET /api/portfolio` | Clerk | Fetch authenticated user's portfolio draft, publish state, and entitlements |
-| `POST /api/portfolio` | Clerk | Initial claim from onboarding wizard (creates user + portfolio) |
-| `PATCH /api/portfolio` | Clerk | Save `draft_json` or change `slug` (updates KV if slug changed while published) |
-| `POST /api/portfolio/publish` | Clerk | Freeze `draft_json` → `published_json` and write KV edge cache |
-| `POST /api/portfolio/unpublish` | Clerk | Set `is_published = 0` and purge KV keys |
-| `POST /api/media/upload-url` | Clerk | Validate MIME/size and return 60s presigned R2 `PUT` URL |
-| `POST /api/domains` | Clerk (Pro) | Register custom domain in D1 + Cloudflare for SaaS |
-| `POST /api/domains/verify` | Clerk (Pro) | Poll Cloudflare DCV/TLS status and activate KV routing |
-| `DELETE /api/domains` | Clerk | Remove custom domain from Cloudflare, KV, and D1 |
-| `POST /api/billing/checkout` | Clerk | Delegate to active `BillingGateway` (Final Milestone) |
+| `GET /api/portfolio` | Session | Fetch authenticated user's portfolio draft, publish state, and entitlements |
+| `POST /api/portfolio` | Session | Initial claim from onboarding wizard (creates user + portfolio) |
+| `PATCH /api/portfolio` | Session | Save `draft_json` or change `slug` (updates KV if slug changed while published) |
+| `POST /api/portfolio/publish` | Session | Freeze `draft_json` → `published_json` and write KV edge cache |
+| `POST /api/portfolio/unpublish` | Session | Set `is_published = 0` and purge KV keys |
+| `POST /api/media/upload-url` | Session | Validate MIME/size and return 60s presigned R2 `PUT` URL |
+| `POST /api/domains` | Session (Pro) | Register custom domain in D1 + Cloudflare for SaaS |
+| `POST /api/domains/verify` | Session (Pro) | Poll Cloudflare DCV/TLS status and activate KV routing |
+| `DELETE /api/domains` | Session | Remove custom domain from Cloudflare, KV, and D1 |
+| `POST /api/billing/checkout` | Session | Delegate to active `BillingGateway` (Final Milestone) |
 | `POST /api/webhooks/billing` | Signature | Verify Polar/Lenden webhook and update `users` entitlements |
 
 ### Proposed Repository Layout
 ```text
 src/
-├── middleware.ts                 # 1. Host router FIRST -> 2. Clerk ONLY on app host
+├── middleware.ts                 # 1. Host router FIRST -> 2. session auth ONLY on app host
 ├── env.d.ts                      # Cloudflare bindings (DB, KV, R2, secrets)
 ├── lib/
 │   ├── schema/portfolio.ts       # Zod schemas, PortfolioSchemaV1, slug & URL validators
@@ -429,8 +443,8 @@ src/
     ├── index.astro               # Marketing landing page (zero-JS / minimal island)
     ├── wizard.astro              # Guided wizard island
     ├── preview.astro             # Pre-signup live preview island
-    ├── sign-in/[...slug].astro   # Clerk auth
-    ├── sign-up/[...slug].astro   # Clerk auth
+    ├── sign-in/[...slug].astro   # own auth
+    ├── sign-up/[...slug].astro   # own auth
     ├── dashboard/index.astro     # Authenticated console
     ├── _tenant.astro             # Internal/programmatic zero-JS tenant portfolio shell
     └── api/                      # Typed API endpoints
@@ -447,6 +461,6 @@ Following our agreed thread workflow (**Hydrogen High** for planning, architectu
 | **Phase 1** | **Foundation & Data Contract** | Astro + Preact + `@astrojs/cloudflare` scaffold, Drizzle D1 schema + migrations, `PortfolioSchemaV1` Zod contract, `src/lib/repos/*`, KV+D1 read-through resolver, host-first `middleware.ts` | **Plan/Review:** Hydrogen High<br>**Build:** Muse Ember (`max`) |
 | **Phase 2** | **Pure Theme Engine & Tenant Renderer** | Shared `MonogramAvatar` & primitives, all 4 zero-JS Preact/Astro themes (`CleanSwiss`, `CompactShowcase`, `EditorialSerif`, `WarmMinimal`), branded 404, tenant SSR benchmark (<10 ms CPU) | **Plan/Review:** Hydrogen High<br>**Build:** Muse Ember (`max`) |
 | **Phase 3** | **Marketing Site & Guided Wizard** | Editorial landing page (`monogram.cv`), 6 profession presets, 5-step wizard Preact island, client WebP compression, stepped reveal, `localStorage` pre-signup preview & theme switcher | **Plan/Review:** Hydrogen High<br>**Build:** Muse Ember (`max`) |
-| **Phase 4** | **Clerk Auth & User Console** | Clerk integration (scoped strictly to app host), onboarding claim flow, structured section editors + reordering, live theme preview, instant Publish/Unpublish, client-side SVG/PNG QR generator | **Plan/Review:** Hydrogen High<br>**Build:** Muse Ember (`max`) |
+| **Phase 4** | **Auth & User Console** | Own session auth (scoped strictly to app host), onboarding claim flow, structured section editors + reordering, live theme preview, instant Publish/Unpublish, client-side SVG/PNG QR generator | **Plan/Review:** Hydrogen High<br>**Build:** Muse Ember (`max`) |
 | **Phase 5** | **R2 Direct Uploads & Custom Domains** | `aws4fetch` presigned R2 uploads (`assets.monogram.cv`), Cloudflare for SaaS Custom Hostnames integration (`fallback.monogram.cv`), DNS instructions & verification polling UI | **Plan/Review:** Hydrogen High<br>**Build:** Muse Ember (`max`) |
 | **Phase 6** | **Billing Integration & Launch Hardening** | Implement `PolarGateway` or `LendenGateway` behind `BillingGateway`, webhook sync & downgrade enforcement, bundle-size check (<3 MB), end-to-end tests & production Cloudflare deploy | **Plan/Review:** Hydrogen High<br>**Build:** Muse Ember (`max`) |

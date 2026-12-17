@@ -23,7 +23,7 @@ type Viewport = "desktop" | "mobile";
 /**
  * Pre-signup live preview: reads the wizard draft, renders the real
  * theme components with a theme switcher + viewport toggle, and
- * hands off to Clerk sign-up persisting the chosen theme.
+ * hands off to sign-up persisting the chosen theme.
  */
 export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
   const [draft, setDraft] = useState<WizardDraft | null>(draftProp ?? null);

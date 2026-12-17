@@ -9,7 +9,6 @@ import {
   validateLoginForm,
 } from "../src/components/marketing/marketing-data";
 import {
-  isClerkConfigured,
   resolvePostAuthRedirect,
   sanitizeAuthRedirectUrl,
 } from "../src/lib/auth/auth-flow";
@@ -75,35 +74,6 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(deriveHandleFromName("admin")).toBe("your-portfolio");
   });
 
-  it("requires both Clerk keys before treating accounts as available", () => {
-    expect(
-      isClerkConfigured(
-        {
-          runtime: {
-            env: {
-              PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_fake",
-              CLERK_SECRET_KEY: "sk_test_fake",
-            },
-          },
-        },
-        {},
-      ),
-    ).toBe(true);
-    expect(
-      isClerkConfigured(
-        { runtime: { env: { PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_fake" } } },
-        {},
-      ),
-    ).toBe(false);
-    expect(
-      isClerkConfigured(
-        { runtime: { env: { CLERK_SECRET_KEY: "sk_test_fake" } } },
-        {},
-      ),
-    ).toBe(false);
-    expect(isClerkConfigured({ runtime: { env: {} } }, {})).toBe(false);
-  });
-
   it("sanitizes post-auth redirect_url values and resolves handle signups to the wizard", () => {
     expect(sanitizeAuthRedirectUrl("/dashboard?onboarding=claim")).toBe(
       "/dashboard?onboarding=claim",
@@ -141,7 +111,7 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(resolvePostAuthRedirect("")).toBe("/dashboard");
   });
 
-  it("auth pages use the safe next URL, preserve query on cross-links, and gate on both keys", () => {
+  it("auth pages use the safe next URL and preserve query on cross-links", () => {
     for (const rel of [
       "../src/pages/sign-in/[...slug].astro",
       "../src/pages/sign-up/[...slug].astro",
@@ -149,26 +119,19 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
       const source = read(rel);
       expect(source).toContain("resolvePostAuthRedirect(");
       expect(source).toContain("sanitizeAuthRedirectUrl(");
-      expect(source).toContain("isClerkConfigured(");
-      expect(source).toContain("fallbackRedirectUrl={nextUrl}");
       expect(source).toContain("authQuery");
-      expect(source).not.toContain('fallbackRedirectUrl="/dashboard"');
+      expect(source).not.toContain("@clerk");
+      expect(source).toContain("nextUrl={nextUrl}");
     }
     const dashboardSrc = read("../src/pages/dashboard/index.astro");
-    expect(dashboardSrc).toContain("isClerkConfigured(");
+    expect(dashboardSrc).toContain("Astro.locals.user");
     const wizardSrc = read("../src/components/wizard/WizardFlow.tsx");
     expect(wizardSrc).toContain('params?.get("handle")');
     expect(wizardSrc).toContain("validateSlug(urlHandleRaw)");
-    expect(read("../src/pages/sign-in/[...slug].astro")).toContain(
-      "signUpUrl={`/sign-up${authQuery}`}",
-    );
-    expect(read("../src/pages/sign-up/[...slug].astro")).toContain(
-      "signInUrl={`/sign-in${authQuery}`}",
-    );
+    expect(read("../src/pages/sign-in/[...slug].astro")).toContain('mode="sign-in"');
+    expect(read("../src/pages/sign-up/[...slug].astro")).toContain('mode="sign-up"');
     const astroConfigSrc = read("../astro.config.mjs");
-    expect(astroConfigSrc).toContain(".dev.vars");
-    expect(astroConfigSrc).toContain("clerkPublishableKey");
-    expect(astroConfigSrc).toContain("clerk({ publishableKey: clerkPublishableKey })");
+    expect(astroConfigSrc).not.toContain("@clerk");
   });
 
   it("removes the inline signup form from index.astro and routes to /sign-up and /sign-in", () => {
@@ -180,8 +143,10 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
 
     const signUpSrc = read("../src/pages/sign-up/[...slug].astro");
     const signInSrc = read("../src/pages/sign-in/[...slug].astro");
-    expect(signUpSrc).toContain("<SignUp");
-    expect(signInSrc).toContain("<SignIn");
+    expect(signUpSrc).toContain("<AuthPage");
+    expect(signInSrc).toContain("<AuthPage");
+    expect(signUpSrc).not.toContain("@clerk");
+    expect(signInSrc).not.toContain("@clerk");
   });
 
   it("landing copy uses only the four real theme names and no fake prices, proof or Studio links", () => {
@@ -224,20 +189,28 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(dataSrc).toContain("Editorial Profile");
   });
 
-  it("sign-in and sign-up no-account fallbacks keep customer copy free of environment details", () => {
-    const signInSrc = read("../src/pages/sign-in/[...slug].astro");
-    const signUpSrc = read("../src/pages/sign-up/[...slug].astro");
-    for (const source of [signInSrc, signUpSrc]) {
-      expect(source).toContain("Accounts are not available right now.");
-      expect(source).toContain("Build a preview");
-      expect(source).not.toContain("<code>PUBLIC_CLERK_PUBLISHABLE_KEY</code>");
-      expect(source).not.toContain("<code>CLERK_SECRET_KEY</code>");
+  it("auth pages use the branded form with labels and real states, not environment details", () => {
+    const signInPage = read("../src/pages/sign-in/[...slug].astro");
+    const signUpPage = read("../src/pages/sign-up/[...slug].astro");
+    const authPage = read("../src/components/auth/AuthPage.astro");
+    const authForm = read("../src/components/auth/AuthForm.tsx");
+    for (const source of [signInPage, signUpPage, authPage]) {
+      expect(source).not.toContain("@clerk");
       expect(source).not.toContain(".env.example");
-      expect(source).not.toContain("Set <code>");
     }
-    expect(signUpSrc).toContain("Sample portfolio");
-    expect(signUpSrc).not.toContain("dr-rahman.ch");
-    expect(signUpSrc).not.toContain("4,800+");
+    expect(authPage).toContain("<AuthForm");
+    expect(authPage).toContain("client:load");
+    expect(authPage).toContain("Sample portfolio");
+    expect(authForm).toContain("Full name");
+    expect(authForm).toContain("Email address");
+    expect(authForm).toContain("Password");
+    expect(authForm).toContain("Create free account");
+    expect(authForm).toContain("Sign in");
+    expect(authForm).toContain("/api/auth/sign-up");
+    expect(authForm).toContain("/api/auth/sign-in");
+    expect(authForm).toContain("aria-invalid");
+    expect(authForm).toContain("role=\"alert\"");
+    expect(authForm).toContain("disabled={submitting}");
   });
 
   it("marks paid plans and custom domains as coming soon in marketing copy", () => {

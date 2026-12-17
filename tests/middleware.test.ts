@@ -11,8 +11,8 @@ import {
   isProtectedAppRoute,
   onRequest,
   stripTenantScriptTags,
-  type ClerkMiddlewareRunner,
 } from "../src/middleware";
+import type { AuthUser } from "../src/lib/auth/auth-service";
 
 interface MockContext {
   request: Request;
@@ -31,27 +31,25 @@ function makeContext(
   };
 }
 
-const CLERK_ENV = {
-  APP_HOST: "monogram-cv.pages.dev",
-  PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_fake",
-  CLERK_SECRET_KEY: "sk_test_fake",
-};
-
-function makeClerkContext(url: string, host = "monogram-cv.pages.dev", method = "GET"): MockContext {
+function makeAuthContext(url: string, host = "monogram-cv.pages.dev", method = "GET"): MockContext {
   return {
     request: new Request(url, { method, headers: { host } }),
-    locals: { runtime: { env: { ...CLERK_ENV } } },
+    locals: { runtime: { env: { APP_HOST: "monogram-cv.pages.dev" } } },
   };
 }
 
 type Handler = (c: unknown, n: unknown) => Promise<Response>;
 
-/** Injectable fake Clerk runner: counts invocations, sets locals.auth like the real one. */
-function fakeClerkRunner(userId: string | null, counter: { calls: number }): ClerkMiddlewareRunner {
-  return async (context, next, handler) => {
+/** Injectable fake session resolver: counts invocations and returns the signed-in user. */
+function fakeSessionResolver(
+  userId: string | null,
+  counter: { calls: number },
+): () => Promise<AuthUser | null> {
+  return async () => {
     counter.calls += 1;
-    (context.locals as unknown as Record<string, unknown>).auth = () => ({ userId });
-    return handler({ userId, next });
+    return userId
+      ? { id: userId, name: "Test User", email: "test@example.com" }
+      : null;
   };
 }
 
@@ -260,63 +258,63 @@ describe("host-first middleware", () => {
   });
 });
 
-describe("host-first Clerk isolation (Phase 4)", () => {
-  it("never invokes Clerk for path-based portfolios (/p/<slug>)", async () => {
+describe("host-first session auth isolation (Phase 4)", () => {
+  it("never invokes session auth for path-based portfolios (/p/<slug>)", async () => {
     const counter = { calls: 0 };
     const handler = createOnRequest({
-      runClerkMiddleware: fakeClerkRunner(null, counter),
+      resolveSessionUser: fakeSessionResolver(null, counter),
     }) as unknown as Handler;
     const next = vi.fn(async (target?: string) => new Response(`next:${target}`));
 
     const getRes = await handler(
-      makeClerkContext("https://monogram-cv.pages.dev/p/jane-doe?inquiry=sent"),
+      makeAuthContext("https://monogram-cv.pages.dev/p/jane-doe?inquiry=sent"),
       next,
     );
     expect(getRes.status).toBe(200);
     expect(next).toHaveBeenCalledWith("/tenant?inquiry=sent");
 
     const postRes = await handler(
-      makeClerkContext("https://monogram-cv.pages.dev/p/jane-doe", "monogram-cv.pages.dev", "POST"),
+      makeAuthContext("https://monogram-cv.pages.dev/p/jane-doe", "monogram-cv.pages.dev", "POST"),
       next,
     );
     expect(postRes.status).toBe(405);
     expect(counter.calls).toBe(0);
   });
 
-  it("never invokes Clerk for tenant hosts (subdomain, robots, invalid)", async () => {
+  it("never invokes session auth for tenant hosts (subdomain, robots, invalid)", async () => {
     const counter = { calls: 0 };
     const handler = createOnRequest({
-      runClerkMiddleware: fakeClerkRunner("user_1", counter),
+      resolveSessionUser: fakeSessionResolver("user_1", counter),
     }) as unknown as Handler;
 
     const next = vi.fn(async (target?: string) => new Response(`next:${target ?? "app"}`));
 
     const sub = await handler(
-      makeClerkContext("https://jane.example.com/", "jane.example.com"),
+      makeAuthContext("https://jane.example.com/", "jane.example.com"),
       next,
     );
     expect(sub.status).toBe(200);
 
     const robots = await handler(
-      makeClerkContext("https://jane.example.com/robots.txt", "jane.example.com"),
+      makeAuthContext("https://jane.example.com/robots.txt", "jane.example.com"),
       next,
     );
     expect(robots.status).toBe(200);
 
     const custom = await handler(
-      makeClerkContext("https://drrahman.com/", "drrahman.com"),
+      makeAuthContext("https://drrahman.com/", "drrahman.com"),
       next,
     );
     expect(custom.status).toBe(200);
 
     const invalid = await handler(
-      makeClerkContext("https://192.0.2.1/", "192.0.2.1"),
+      makeAuthContext("https://192.0.2.1/", "192.0.2.1"),
       next,
     );
     expect(invalid.status).toBe(400);
 
     const post = await handler(
-      makeClerkContext("https://jane.example.com/", "jane.example.com", "POST"),
+      makeAuthContext("https://jane.example.com/", "jane.example.com", "POST"),
       next,
     );
     expect(post.status).toBe(405);
@@ -324,29 +322,29 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     expect(counter.calls).toBe(0);
   });
 
-  it("does not invoke Clerk for public app routes", async () => {
+  it("does not invoke session auth for public app routes", async () => {
     const counter = { calls: 0 };
     const handler = createOnRequest({
-      runClerkMiddleware: fakeClerkRunner(null, counter),
+      resolveSessionUser: fakeSessionResolver(null, counter),
     }) as unknown as Handler;
     const next = vi.fn(async () => new Response("public-ok"));
 
     for (const path of ["/", "/wizard", "/preview", "/sign-in", "/sign-up"]) {
-      const res = await handler(makeClerkContext(`https://monogram-cv.pages.dev${path}`), next);
+      const res = await handler(makeAuthContext(`https://monogram-cv.pages.dev${path}`), next);
       expect(res.status, path).toBe(200);
     }
     expect(counter.calls).toBe(0);
     expect(next).toHaveBeenCalledTimes(5);
   });
 
-  it("redirects unauthenticated /dashboard to /sign-in (Clerk invoked on app plane)", async () => {
+  it("redirects unauthenticated /dashboard to /sign-in (session auth invoked on app plane)", async () => {
     const counter = { calls: 0 };
     const handler = createOnRequest({
-      runClerkMiddleware: fakeClerkRunner(null, counter),
+      resolveSessionUser: fakeSessionResolver(null, counter),
     }) as unknown as Handler;
     const next = vi.fn(async () => new Response("dashboard"));
 
-    const res = await handler(makeClerkContext("https://monogram-cv.pages.dev/dashboard"), next);
+    const res = await handler(makeAuthContext("https://monogram-cv.pages.dev/dashboard"), next);
     expect(counter.calls).toBe(1);
     expect(res.status).toBeGreaterThanOrEqual(300);
     expect(res.status).toBeLessThan(400);
@@ -358,13 +356,13 @@ describe("host-first Clerk isolation (Phase 4)", () => {
   it("returns 401 JSON (never HTML redirect) for unauthenticated /api/portfolio*", async () => {
     const counter = { calls: 0 };
     const handler = createOnRequest({
-      runClerkMiddleware: fakeClerkRunner(null, counter),
+      resolveSessionUser: fakeSessionResolver(null, counter),
     }) as unknown as Handler;
     const next = vi.fn(async () => new Response("api"));
 
     for (const path of ["/api/portfolio", "/api/portfolio/publish", "/api/media/upload-url", "/api/domains"]) {
       const res = await handler(
-        makeClerkContext(`https://monogram-cv.pages.dev${path}`, "monogram-cv.pages.dev", "POST"),
+        makeAuthContext(`https://monogram-cv.pages.dev${path}`, "monogram-cv.pages.dev", "POST"),
         next,
       );
       expect(res.status, path).toBe(401);
@@ -377,30 +375,27 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it("allows authenticated app requests through Clerk to next()", async () => {
+  it("allows authenticated app requests through session auth to next()", async () => {
     const counter = { calls: 0 };
     const handler = createOnRequest({
-      runClerkMiddleware: fakeClerkRunner("user_42", counter),
+      resolveSessionUser: fakeSessionResolver("user_42", counter),
     }) as unknown as Handler;
     const next = vi.fn(async () => new Response("secret-ok"));
 
-    const dash = await handler(makeClerkContext("https://monogram-cv.pages.dev/dashboard"), next);
+    const dash = await handler(makeAuthContext("https://monogram-cv.pages.dev/dashboard"), next);
     expect(dash.status).toBe(200);
     expect(await dash.text()).toBe("secret-ok");
 
-    const api = await handler(makeClerkContext("https://monogram-cv.pages.dev/api/portfolio"), next);
+    const api = await handler(makeAuthContext("https://monogram-cv.pages.dev/api/portfolio"), next);
     expect(api.status).toBe(200);
     expect(counter.calls).toBe(2);
   });
 
-  it("fails closed without invoking Clerk when keys are missing (public routes still work)", async () => {
-    const counter = { calls: 0 };
-    const handler = createOnRequest({
-      runClerkMiddleware: fakeClerkRunner("user_1", counter),
-    }) as unknown as Handler;
+  it("fails closed with the default resolver when no D1 binding exists (public routes still work)", async () => {
+    const handler = createOnRequest() as unknown as Handler;
     const next = vi.fn(async () => new Response("ok", { status: 200 }));
 
-    // Public routes unaffected with no Clerk keys.
+    // Public routes unaffected without a database binding.
     const home = await handler(makeContext("https://monogram-cv.pages.dev/", "monogram-cv.pages.dev"), next);
     expect(home.status).toBe(200);
     const health = await handler(
@@ -418,7 +413,6 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     expect(api.status).toBe(401);
     expect(((await api.json()) as { code: string }).code).toBe("UNAUTHORIZED");
 
-    expect(counter.calls).toBe(0);
   });
 
   it("classifies protected routes segment-aware", () => {
@@ -480,16 +474,16 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     expect(await plain.text()).toBe("rewrote:/tenant");
   });
 
-  it("requires Clerk auth for /api/billing/checkout and /api/billing/portal (401 when unauthenticated)", async () => {
+  it("requires session auth for /api/billing/checkout and /api/billing/portal (401 when unauthenticated)", async () => {
     const counter = { calls: 0 };
     const handler = createOnRequest({
-      runClerkMiddleware: fakeClerkRunner(null, counter),
+      resolveSessionUser: fakeSessionResolver(null, counter),
     }) as unknown as Handler;
     const next = vi.fn(async () => new Response("billing"));
 
     for (const path of ["/api/billing/checkout", "/api/billing/portal"]) {
       const res = await handler(
-        makeClerkContext(`https://monogram-cv.pages.dev${path}`, "monogram-cv.pages.dev", "POST"),
+        makeAuthContext(`https://monogram-cv.pages.dev${path}`, "monogram-cv.pages.dev", "POST"),
         next,
       );
       expect(res.status, path).toBe(401);
@@ -501,15 +495,15 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it("bypasses Clerk for POST /api/webhooks/billing (next() called, Clerk NOT called)", async () => {
+  it("bypasses session auth for POST /api/webhooks/billing (next() called, resolver NOT called)", async () => {
     const counter = { calls: 0 };
     const handler = createOnRequest({
-      runClerkMiddleware: fakeClerkRunner(null, counter),
+      resolveSessionUser: fakeSessionResolver(null, counter),
     }) as unknown as Handler;
     const next = vi.fn(async () => new Response("webhook-ok", { status: 200 }));
 
     const res = await handler(
-      makeClerkContext("https://monogram-cv.pages.dev/api/webhooks/billing", "monogram-cv.pages.dev", "POST"),
+      makeAuthContext("https://monogram-cv.pages.dev/api/webhooks/billing", "monogram-cv.pages.dev", "POST"),
       next,
     );
 
@@ -522,11 +516,11 @@ describe("host-first Clerk isolation (Phase 4)", () => {
   it("sets security headers on app-plane responses (incl. X-Frame-Options: DENY)", async () => {
     const counter = { calls: 0 };
     const handler = createOnRequest({
-      runClerkMiddleware: fakeClerkRunner(null, counter),
+      resolveSessionUser: fakeSessionResolver(null, counter),
     }) as unknown as Handler;
     const next = vi.fn(async () => new Response("app-home", { status: 200 }));
 
-    const res = await handler(makeClerkContext("https://monogram-cv.pages.dev/"), next);
+    const res = await handler(makeAuthContext("https://monogram-cv.pages.dev/"), next);
     expect(res.status).toBe(200);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
@@ -534,7 +528,7 @@ describe("host-first Clerk isolation (Phase 4)", () => {
 
     // Auth-failure responses on the app plane carry the same headers.
     const unauth = await handler(
-      makeClerkContext("https://monogram-cv.pages.dev/api/billing/checkout", "monogram-cv.pages.dev", "POST"),
+      makeAuthContext("https://monogram-cv.pages.dev/api/billing/checkout", "monogram-cv.pages.dev", "POST"),
       next,
     );
     expect(unauth.status).toBe(401);
@@ -546,12 +540,12 @@ describe("host-first Clerk isolation (Phase 4)", () => {
   it("sets tenant security headers (nosniff + referrer, no DENY)", async () => {
     const counter = { calls: 0 };
     const handler = createOnRequest({
-      runClerkMiddleware: fakeClerkRunner("user_1", counter),
+      resolveSessionUser: fakeSessionResolver("user_1", counter),
     }) as unknown as Handler;
     const next = vi.fn(async (target?: string) => new Response(`rewrote:${target}`));
 
     const res = await handler(
-      makeClerkContext("https://jane.example.com/", "jane.example.com"),
+      makeAuthContext("https://jane.example.com/", "jane.example.com"),
       next,
     );
     expect(res.status).toBe(200);
@@ -560,7 +554,7 @@ describe("host-first Clerk isolation (Phase 4)", () => {
     expect(res.headers.get("x-frame-options")).toBeNull();
 
     const robots = await handler(
-      makeClerkContext("https://jane.example.com/robots.txt", "jane.example.com"),
+      makeAuthContext("https://jane.example.com/robots.txt", "jane.example.com"),
       next,
     );
     expect(robots.headers.get("x-content-type-options")).toBe("nosniff");
@@ -569,7 +563,7 @@ describe("host-first Clerk isolation (Phase 4)", () => {
   });
 });
 
-describe("owner inquiry routes (public POST, Clerk-context GET/PATCH/DELETE)", () => {
+describe("owner inquiry routes (public POST, session-context GET/PATCH/DELETE)", () => {
   it("classifies /api/inquiries and /api/inquiries/:id as owner inquiry routes only", () => {
     expect(isOwnerInquiryRoute("/api/inquiries")).toBe(true);
     expect(isOwnerInquiryRoute("/api/inquiries/abc")).toBe(true);
@@ -577,10 +571,10 @@ describe("owner inquiry routes (public POST, Clerk-context GET/PATCH/DELETE)", (
     expect(isOwnerInquiryRoute("/api/portfolio")).toBe(false);
   });
 
-  it("runs Clerk for owner GET/PATCH/DELETE so locals.auth is populated", async () => {
+  it("resolves the session for owner GET/PATCH/DELETE so locals.user is populated", async () => {
     const counter = { calls: 0 };
     const handler = createOnRequest({
-      runClerkMiddleware: fakeClerkRunner("user_owner", counter),
+      resolveSessionUser: fakeSessionResolver("user_owner", counter),
     }) as unknown as Handler;
     const next = vi.fn(async () => new Response(JSON.stringify({ inquiries: [] }), {
       status: 200,
@@ -588,28 +582,28 @@ describe("owner inquiry routes (public POST, Clerk-context GET/PATCH/DELETE)", (
     }));
 
     for (const method of ["GET", "PATCH", "DELETE"]) {
-      const ctx = makeClerkContext(
+      const ctx = makeAuthContext(
         method === "GET" ? "https://monogram-cv.pages.dev/api/inquiries" : "https://monogram-cv.pages.dev/api/inquiries/inq1",
         "monogram-cv.pages.dev",
         method,
       );
       const res = await handler(ctx, next);
       expect(res.status, method).toBe(200);
-      const auth = ctx.locals.auth as (() => { userId: string | null }) | undefined;
-      expect(auth?.().userId, method).toBe("user_owner");
+      const user = ctx.locals.user as { id?: string } | null | undefined;
+      expect(user?.id, method).toBe("user_owner");
     }
     expect(counter.calls).toBe(3);
   });
 
-  it("keeps public POST /api/inquiries free of Clerk and passes through", async () => {
+  it("keeps public POST /api/inquiries free of session auth and passes through", async () => {
     const counter = { calls: 0 };
     const handler = createOnRequest({
-      runClerkMiddleware: fakeClerkRunner("user_owner", counter),
+      resolveSessionUser: fakeSessionResolver("user_owner", counter),
     }) as unknown as Handler;
     const next = vi.fn(async () => new Response(null, { status: 303, headers: { Location: "https://jane.example.com/?inquiry=sent" } }));
 
     const res = await handler(
-      makeClerkContext("https://monogram-cv.pages.dev/api/inquiries", "monogram-cv.pages.dev", "POST"),
+      makeAuthContext("https://monogram-cv.pages.dev/api/inquiries", "monogram-cv.pages.dev", "POST"),
       next,
     );
     expect(res.status).toBe(303);
@@ -618,15 +612,11 @@ describe("owner inquiry routes (public POST, Clerk-context GET/PATCH/DELETE)", (
     expect(next).toHaveBeenCalledWith();
   });
 
-  it("passes owner inquiry requests through without Clerk when keys are missing (handlers return 401)", async () => {
-    const counter = { calls: 0 };
-    const handler = createOnRequest({
-      runClerkMiddleware: fakeClerkRunner("user_owner", counter),
-    }) as unknown as Handler;
+  it("passes owner inquiry requests through with no D1 binding (handlers return 401)", async () => {
+    const handler = createOnRequest() as unknown as Handler;
     const next = vi.fn(async () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 }));
     const res = await handler(makeContext("https://monogram-cv.pages.dev/api/inquiries", "monogram-cv.pages.dev"), next);
     expect(res.status).toBe(401);
-    expect(counter.calls).toBe(0);
     expect(next).toHaveBeenCalledWith();
   });
 });

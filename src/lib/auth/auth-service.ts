@@ -61,6 +61,11 @@ function publicUser(user: AuthUserRecord): AuthUser {
   return { id: user.id, name: user.name, email: user.email };
 }
 
+// A real PBKDF2 hash of a random throwaway password. Unknown emails verify
+// against this so they take the same time as a wrong password.
+const DUMMY_PASSWORD_HASH =
+  "pbkdf2-sha25600000$XYaphzH/bXz6DrJlL5xK+A==$8yFkI48Q5pKUYIzJqs22+nMZLBtGejFmEskLnMBr6J4=";
+
 function nowOf(deps: AuthServiceDeps): Date {
   return deps.now?.() ?? new Date();
 }
@@ -152,7 +157,7 @@ export async function signInUser(
   const verifier = deps.verifyPassword ?? verifyPassword;
   const valid = user
     ? await verifier(input.password, user.passwordHash)
-    : await verifier(input.password, "pbkdf2-sha256$1$AA==$AA==");
+    : await verifier(input.password, DUMMY_PASSWORD_HASH);
   if (!user || !valid) return invalidCredentials();
 
   const session = await issueSession(deps, user.id);

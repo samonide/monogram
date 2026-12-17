@@ -162,7 +162,7 @@ export function saveWizardDraft(
   }
 }
 
-/** Remove the draft key (Phase 4 Clerk claim handoff clears after claim). */
+/** Remove the draft key (the claim handoff clears it after claiming). */
 export function clearWizardDraft(storage?: WizardStorageLike): void {
   const store = resolveStorage(storage);
   if (!store) return;

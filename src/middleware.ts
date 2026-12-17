@@ -10,25 +10,22 @@ import { D1DomainRepo } from "./lib/repos/d1-domain-repo";
 import { D1PortfolioRepo } from "./lib/repos/d1-portfolio-repo";
 import { KvCacheStore } from "./lib/repos/kv-cache-store";
 import { classifyHost, DEFAULT_APP_HOST } from "./lib/routing/host";
-import { isClerkConfigured } from "./lib/auth/auth-flow";
-
-export { isClerkConfigured };
+import type { AuthUser } from "./lib/auth/auth-service";
 
 /**
  * Host-first middleware (DESIGN.md §3).
  *
  * 1. classifyHost runs FIRST. Tenant hosts (subdomain / custom domain)
- *    and invalid hosts short-circuit before Clerk is ever invoked, so
- *    they never touch Clerk SDK code paths.
+ *    and invalid hosts short-circuit before any session lookup, so they
+ *    never touch auth code paths.
  * 2. App hosts: www → apex 301, direct /tenant blocked, then — only
- *    for protected routes — Clerk middleware runs (lazily imported,
- *    app plane only) and unauthenticated requests fail closed:
- *    `/api/*` → 401 JSON, `/dashboard/*` → redirect to /sign-in.
+ *    for protected routes — the session cookie is verified against D1
+ *    (lazily imported, app plane only) and unauthenticated requests fail
+ *    closed: `/api/*` → 401 JSON, `/dashboard/*` → redirect to /sign-in.
  * 3. Tenant hosts are GET/HEAD-only, serve `/robots.txt`, 404 every
  *    other path, resolve via the KV+D1 read-through cache, and rewrite
  *    `/` to `/tenant`. Tenant HTML is stripped of any injected client
- *    `<script>` tags so it stays 100% zero-JS even with the Clerk
- *    integration's global page script present on app pages.
+ *    `<script>` tags so it stays 100% zero-JS.
  */
 
 interface CloudflareRuntime {
@@ -45,19 +42,8 @@ type MiddlewareContextLike = {
 
 type MiddlewareNext = (target?: string) => Promise<Response>;
 
-export type ClerkDecisionHandler = (input: {
-  userId: string | null;
-  next: MiddlewareNext;
-}) => Promise<Response> | Response;
-
-export type ClerkMiddlewareRunner = (
-  context: MiddlewareContextLike,
-  next: MiddlewareNext,
-  handler: ClerkDecisionHandler,
-) => Promise<Response>;
-
 export interface MiddlewareDeps {
-  runClerkMiddleware?: ClerkMiddlewareRunner;
+  resolveSessionUser?: (context: MiddlewareContextLike) => Promise<AuthUser | null>;
 }
 
 function runtimeOf(locals: App.Locals): CloudflareRuntime {
@@ -93,9 +79,9 @@ function isInternalTenantTarget(pathname: string): boolean {
 
 /**
  * Protected app-plane prefixes. `/api/billing` covers checkout + portal
- * (Clerk auth required). `/api/webhooks/billing` is deliberately NOT
+ * (session required). `/api/webhooks/billing` is deliberately NOT
  * listed: provider webhooks are authenticated by signature verification
- * in the handler, not by a Clerk session, so they bypass Clerk entirely.
+ * in the handler, not by a session, so they bypass session auth entirely.
  */
 const PROTECTED_PREFIXES = ["/dashboard", "/api/portfolio", "/api/media", "/api/domains", "/api/billing"] as const;
 
@@ -109,10 +95,10 @@ export function isProtectedAppRoute(pathname: string): boolean {
 
 /**
  * Owner inbox routes under /api/inquiries. The POST collection endpoint is
- * public (tenant forms post cross-origin), while GET/PATCH/DELETE need Clerk
- * session context populated into locals.auth. They are therefore not in
- * PROTECTED_PREFIXES (which would 401 the public POST); middleware runs Clerk
- * for non-POST requests on this prefix and the route handlers enforce 401.
+ * public (tenant forms post cross-origin), while GET/PATCH/DELETE need the
+ * session user populated into locals.user. They are therefore not in
+ * PROTECTED_PREFIXES (which would 401 the public POST); middleware resolves
+ * the session for non-POST requests on this prefix and route handlers enforce 401.
  */
 export function isOwnerInquiryRoute(pathname: string): boolean {
   const path = normalizePathname(pathname);
@@ -128,7 +114,6 @@ export interface ProtectedAccessInput {
   pathname: string;
   search?: string;
   userId?: string | null;
-  clerkConfigured?: boolean;
 }
 
 /**
@@ -161,8 +146,6 @@ export function signInRedirectResponse(requestUrl: string, pathname: string, sea
   return Response.redirect(new URL(path, requestUrl).toString(), 302);
 }
 
-/** Both Clerk keys must be present before Clerk middleware is invoked. */
-
 async function respondProtected(
   context: MiddlewareContextLike,
   next: MiddlewareNext,
@@ -180,23 +163,15 @@ async function respondProtected(
 }
 
 /**
- * Default Clerk runner: lazily imports `@clerk/astro/server` so tenant
- * (and public app) requests never load/invoke Clerk server code, then
- * delegates the allow/deny decision to `handler` with the verified
- * `auth().userId`.
+ * Default session resolver: lazily imports the D1-backed resolver so tenant
+ * (and public app) requests never load auth code, then verifies the cookie.
  */
-const defaultRunClerkMiddleware: ClerkMiddlewareRunner = async (context, next, handler) => {
-  const { clerkMiddleware } = await import("@clerk/astro/server");
-  const middleware = clerkMiddleware(async (auth) => {
-    let userId: string | null = null;
-    try {
-      userId = auth().userId ?? null;
-    } catch {
-      userId = null;
-    }
-    return handler({ userId, next });
-  });
-  return (await middleware(context as never, next as never)) as Response;
+const defaultResolveSessionUser = async (
+  context: MiddlewareContextLike,
+): Promise<AuthUser | null> => {
+  const runtime = runtimeOf(context.locals);
+  const { resolveSessionUserFromEnv } = await import("./lib/auth/session-resolver");
+  return resolveSessionUserFromEnv(context.request, runtime.env);
 };
 
 // ---------------------------------------------------------------------------
@@ -204,11 +179,10 @@ const defaultRunClerkMiddleware: ClerkMiddlewareRunner = async (context, next, h
 // ---------------------------------------------------------------------------
 
 /**
- * Strip client `<script>` tags (and Clerk script preloads) from tenant
+ * Strip client `<script>` tags from tenant
  * HTML, preserving only JSON-LD and the inline
  * `data-tenant-interactive` progressive-enhancement script (no `src=`).
- * Everything else — Clerk's global page script included — is stripped.
- * Non-HTML responses pass through untouched.
+ * Everything else is stripped. Non-HTML responses pass through untouched.
  */
 export type SecurityHeaderPlane = "app" | "tenant";
 
@@ -275,7 +249,7 @@ export async function stripTenantScriptTags(response: Response): Promise<Respons
 // ---------------------------------------------------------------------------
 
 export function createOnRequest(deps: MiddlewareDeps = {}) {
-  const runClerkMiddleware = deps.runClerkMiddleware ?? defaultRunClerkMiddleware;
+  const resolveSessionUser = deps.resolveSessionUser ?? defaultResolveSessionUser;
 
   return defineMiddleware(async (context, next) => {
     const middlewareContext = context as unknown as MiddlewareContextLike;
@@ -283,7 +257,7 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
     const runtime = runtimeOf(middlewareContext.locals);
     const appHost =
       runtime.env?.APP_HOST?.trim().toLowerCase().replace(/\.$/, "") || DEFAULT_APP_HOST;
-    // INVARIANT: host classification runs FIRST, before any Clerk code.
+    // INVARIANT: host classification runs FIRST, before any auth code.
     const classification = classifyHost(context.request.headers.get("host"), appHost);
     const requestUrl = new URL(context.request.url);
     const pathname = normalizePathname(requestUrl.pathname);
@@ -305,7 +279,7 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
         return withSecurityHeaders(new Response("Not Found", { status: 404 }), "app", { allowFraming });
       }
       // Path-based public portfolios on the single Pages host: GET/HEAD
-      // /p/<slug> (optional trailing slash). Handled before any auth/Clerk.
+      // /p/<slug> (optional trailing slash). Handled before any auth.
       if (pathname === "/p" || pathname.startsWith("/p/")) {
         if (context.request.method !== "GET" && context.request.method !== "HEAD") {
           return withSecurityHeaders(new Response("Method Not Allowed", {
@@ -347,46 +321,26 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
         return withSecurityHeaders(await stripTenantScriptTags(tenantResponse), "tenant");
       }
       if (isProtectedAppRoute(pathname)) {
-        // Fail closed when Clerk is not configured (local dry-run /
-        // unconfigured dev): never crash, never allow through.
-        if (!isClerkConfigured(runtime)) {
-          return withSecurityHeaders(
-            await respondProtected(middlewareContext, middlewareNext, null),
-            "app",
-            { allowFraming },
-          );
-        }
+        let user: AuthUser | null = null;
         try {
-          return withSecurityHeaders(
-            await runClerkMiddleware(middlewareContext, middlewareNext, ({ userId, next: innerNext }) =>
-              respondProtected(middlewareContext, innerNext, userId),
-            ),
-            "app",
-            { allowFraming },
-          );
+          user = await resolveSessionUser(middlewareContext);
         } catch {
-          return withSecurityHeaders(
-            await respondProtected(middlewareContext, middlewareNext, null),
-            "app",
-            { allowFraming },
-          );
+          user = null;
         }
+        middlewareContext.locals.user = user;
+        return withSecurityHeaders(
+          await respondProtected(middlewareContext, middlewareNext, user?.id ?? null),
+          "app",
+          { allowFraming },
+        );
       }
       if (isOwnerInquiryRoute(pathname) && context.request.method !== "POST") {
-        if (!isClerkConfigured(runtime)) {
-          return withSecurityHeaders(await next(), "app", { allowFraming });
-        }
         try {
-          return withSecurityHeaders(
-            await runClerkMiddleware(middlewareContext, middlewareNext, ({ next: innerNext }) =>
-              innerNext(),
-            ),
-            "app",
-            { allowFraming },
-          );
+          middlewareContext.locals.user = await resolveSessionUser(middlewareContext);
         } catch {
-          return withSecurityHeaders(await next(), "app", { allowFraming });
+          middlewareContext.locals.user = null;
         }
+        return withSecurityHeaders(await next(), "app", { allowFraming });
       }
       return withSecurityHeaders(await next(), "app", { allowFraming });
     }
@@ -396,7 +350,7 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
     }
 
     // --- Tenant plane (subdomain / custom domain) --------------------------
-    // Short-circuit: Clerk middleware is never invoked past this point.
+    // Short-circuit: session auth is never invoked past this point.
     const host = classification.host;
 
     if (context.request.method !== "GET" && context.request.method !== "HEAD") {

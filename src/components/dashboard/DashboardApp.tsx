@@ -36,7 +36,7 @@ import { DashboardInquiries } from "./DashboardInquiries";
 
 export interface DashboardAppProps {
   appHost?: string;
-  hasClerk?: boolean;
+  authenticated?: boolean;
   initialTab?: DashboardTab;
   billingAvailable?: boolean;
   domainsAvailable?: boolean;
@@ -76,24 +76,12 @@ type ConsoleUserLike = Partial<UserRecord> & {
   billingProvider?: string | null;
 };
 
-function openClerkProfile(): void {
-  const clerk = (window as unknown as { Clerk?: { openUserProfile?: () => void } }).Clerk;
-  clerk?.openUserProfile?.();
-}
-
 function signOut(): void {
-  const clerk = (
-    window as unknown as {
-      Clerk?: { signOut?: (opts?: { redirectUrl?: string }) => Promise<void> | void };
-    }
-  ).Clerk;
-  if (clerk?.signOut) {
-    void Promise.resolve(clerk.signOut({ redirectUrl: "/" })).catch(() => {
+  void fetch("/api/auth/sign-out", { method: "POST", credentials: "same-origin" })
+    .catch(() => undefined)
+    .finally(() => {
       window.location.href = "/";
     });
-    return;
-  }
-  window.location.href = "/";
 }
 
 const focusRing =
@@ -103,7 +91,7 @@ const primaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded
 
 export function DashboardApp({
   appHost = DEFAULT_APP_HOST,
-  hasClerk = false,
+  authenticated = false,
   initialTab = "overview",
   billingAvailable = true,
   domainsAvailable = true,
@@ -565,14 +553,23 @@ export function DashboardApp({
                 View site
               </a>
             )}
-            {hasClerk && (
-              <button
-                type="button"
-                onClick={openClerkProfile}
-                class={secondaryBtn}
-              >
-                Account
-              </button>
+            {authenticated && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => changeTab("account")}
+                  class={secondaryBtn}
+                >
+                  Account
+                </button>
+                <button
+                  type="button"
+                  onClick={signOut}
+                  class={secondaryBtn}
+                >
+                  Sign out
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -971,24 +968,6 @@ export function DashboardApp({
           <dd class="mt-1 font-semibold text-slate-900">{planLabel}</dd>
         </div>
       </dl>
-      {hasClerk && (
-        <div class="mt-5 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={openClerkProfile}
-            class={primaryBtn}
-          >
-            Manage account
-          </button>
-          <button
-            type="button"
-            onClick={signOut}
-            class={secondaryBtn}
-          >
-            Sign out
-          </button>
-        </div>
-      )}
     </section>
   );
 

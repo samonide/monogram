@@ -6,14 +6,13 @@ import {
   isBillingConfigured,
   isSaasConfigured,
 } from "../../lib/api/runtime";
-import { isClerkConfigured, type ClerkRuntimeLike } from "../../lib/auth/auth-flow";
 
 export const prerender = false;
 
 // Server-side protection (middleware also enforces this fail-closed for
 // /dashboard/*; this guards direct rendering when middleware ran).
-const auth = Astro.locals.auth?.();
-if (!auth?.userId) {
+const user = Astro.locals.user;
+if (!user) {
   return Astro.redirect(
     `/sign-in?redirect_url=${encodeURIComponent("/dashboard")}`,
   );
@@ -26,7 +25,6 @@ const envForHost = runtimeEnv ?? {};
 const appHost = getAppHost(envForHost);
 const billingAvailable = isBillingConfigured(envForHost);
 const domainsAvailable = isSaasConfigured(envForHost);
-const hasClerk = isClerkConfigured(Astro.locals as unknown as ClerkRuntimeLike);
 const tabParam = Astro.url.searchParams.get("tab");
 const initialTab =
   tabParam === "editor" ||
@@ -44,7 +42,7 @@ const initialTab =
   <DashboardApp
     client:load
     appHost={appHost}
-    hasClerk={hasClerk}
+    authenticated={Boolean(user)}
     initialTab={initialTab}
     billingAvailable={billingAvailable}
     domainsAvailable={domainsAvailable}

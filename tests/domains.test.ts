@@ -238,7 +238,9 @@ class FakeUserRepo implements UserRepo {
       ? { ...existing, email: input.email, plan: input.plan ?? existing.plan, updatedAt: now }
       : {
           id: input.id,
+          name: "",
           email: input.email,
+          passwordHash: "",
           plan: input.plan ?? "free",
           billingProvider: null,
           externalCustomerId: null,
@@ -765,7 +767,7 @@ describe("dual-host KV sync (publish/unpublish/slug rename)", () => {
 // ---------------------------------------------------------------------------
 
 describe("domain routes auth", () => {
-  const unauthLocals = { auth: () => ({ userId: null }) } as never;
+    const unauthLocals = { user: null } as never;
 
   it("POST /api/domains 401s unauthenticated", async () => {
     const res = await domainsPOST({

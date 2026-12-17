@@ -1,0 +1,193 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import "../../styles/marketing.css";
+import AuthForm from "./AuthForm";
+import { DEFAULT_APP_HOST } from "../../lib/routing/host";
+
+interface Props {
+  mode: "sign-in" | "sign-up";
+  nextUrl: string;
+  authQuery: string;
+  handle?: string | null;
+}
+
+const { mode, nextUrl, authQuery, handle = null } = Astro.props;
+const isSignUp = mode === "sign-up";
+const pageTitle = isSignUp ? "Create your account — Monogram" : "Sign in — Monogram";
+const pageDescription = isSignUp
+  ? "Create a free Monogram account to claim your page address, choose from four editorial themes, and publish your portfolio."
+  : "Sign in to your Monogram console to edit and publish your portfolio.";
+const switchHref = `${isSignUp ? "/sign-in" : "/sign-up"}${authQuery}`;
+
+const copy = isSignUp
+  ? {
+      eyebrow: "Zero-AI portfolio platform",
+      headline: "Your credentials, set in type and ready to publish.",
+      supporting:
+        "Create your account, choose from four editorial themes, and publish at your own address — with zero layout wrestling.",
+      formEyebrow: "Create your account",
+      formTitle: "Start your page.",
+      formDescription:
+        "Save your progress, publish when you are ready, and switch themes whenever you like.",
+    }
+  : {
+      eyebrow: "Your Monogram console",
+      headline: "Pick up where you left off.",
+      supporting:
+        "Edit your work, switch themes, and publish updates without rebuilding a thing.",
+      formEyebrow: "Welcome back",
+      formTitle: "Sign in to your console.",
+      formDescription:
+        "Use the email address and password you signed up with.",
+    };
+
+const guarantees = [
+  "Switch between all four themes anytime with zero data loss",
+  `Automatic HTTPS on your ${DEFAULT_APP_HOST} page`,
+  "Free forever starter plan — no credit card required",
+];
+---
+
+<BaseLayout title={pageTitle} description={pageDescription} bodyClass="mk-page bg-[#fbfaf7] font-sans text-slate-900 antialiased overflow-x-clip">
+  <meta slot="head" name="theme-color" content="#9f1d2c" />
+
+  <div class="grid min-h-screen grid-cols-1 lg:grid-cols-12">
+    <aside class="mk-auth-aside hidden flex-col justify-between p-10 text-white lg:col-span-5 lg:flex xl:p-14">
+      <div class="relative z-10">
+        <a
+          href="/"
+          class="mk-display inline-flex items-center gap-2.5 text-[18px] font-extrabold tracking-[-0.03em] text-white"
+        >
+          <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--mk-accent)] text-[13.5px] font-extrabold text-white">
+            M
+          </span>
+          <span>Monogram</span>
+        </a>
+
+        <div class="mt-14 max-w-[38ch]">
+          <p class="text-[12.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-blue-300)]">
+            {copy.eyebrow}
+          </p>
+          <p class="mk-display mt-3 text-[36px] font-extrabold leading-[1.06] tracking-[-0.025em] text-white [text-wrap:balance] xl:text-[42px]">
+            {copy.headline}
+          </p>
+          <p class="mt-4 text-[15px] leading-[1.65] text-slate-300">
+            {copy.supporting}
+          </p>
+        </div>
+
+        <div class="mt-10 rounded-2xl bg-white/[0.05] p-5 ring-1 ring-white/10 backdrop-blur-sm">
+          <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+            <div class="flex min-w-0 items-center gap-3">
+              <span
+                aria-hidden="true"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 font-mono text-[12px] font-semibold text-white ring-1 ring-white/15"
+              >
+                SP
+              </span>
+              <div class="min-w-0">
+                <div class="mk-display truncate text-[15px] font-bold text-white">
+                  Sample portfolio
+                </div>
+                <div class="truncate text-[12px] text-slate-400">
+                  Sample profile · Precision Index theme
+                </div>
+              </div>
+            </div>
+            <span class="shrink-0 rounded-full bg-white/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-white ring-1 ring-white/15">
+              Free
+            </span>
+          </div>
+
+          <div class="mt-4 grid grid-cols-3 gap-3 text-left studio-tabular">
+            <div>
+              <div class="mk-display text-[17px] font-bold text-white">4 themes</div>
+              <div class="text-[11px] text-slate-400">2 Free · 2 Pro</div>
+            </div>
+            <div>
+              <div class="mk-display text-[17px] font-bold text-white">4 / 8</div>
+              <div class="text-[11px] text-slate-400">Work items</div>
+            </div>
+            <div>
+              <div class="mk-display text-[17px] font-bold text-white">SVG &amp; PNG</div>
+              <div class="text-[11px] text-slate-400">QR download</div>
+            </div>
+          </div>
+          <p class="mt-3 text-[11.5px] leading-[1.5] text-slate-400">
+            Sample specimen only — your page will use your own details.
+          </p>
+        </div>
+
+        <ul class="mt-8 space-y-3 text-[13.5px] text-slate-300">
+          {guarantees.map((guarantee) => (
+            <li class="flex items-center gap-2.5">
+              <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold text-white">
+                ✓
+              </span>
+              <span>{guarantee}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div class="relative z-10 mt-12 border-t border-white/10 pt-6">
+        <p class="text-[13.5px] leading-[1.6] text-slate-300">
+          Four editorial themes, one structured page, and custom domains coming soon on Pro.
+        </p>
+      </div>
+    </aside>
+
+    <div class="flex min-h-screen flex-col lg:col-span-7">
+      <header class="flex items-center justify-between gap-4 border-b border-slate-200/70 px-5 py-4 sm:px-8 lg:border-b-0">
+        <a
+          href="/"
+          class="mk-display flex items-center gap-2 text-[17px] font-extrabold tracking-[-0.03em] text-slate-900 lg:hidden"
+        >
+          <span class="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--mk-accent)] text-[12px] font-extrabold text-white">
+            M
+          </span>
+          <span>Monogram</span>
+        </a>
+
+        <a
+          href="/"
+          class="hidden items-center gap-1.5 text-[13.5px] font-medium text-slate-500 transition-colors hover:text-slate-900 lg:inline-flex"
+        >
+          <span aria-hidden="true">←</span>
+          <span>Back to homepage</span>
+        </a>
+
+        <div class="flex items-center gap-2 text-[13px] text-slate-500">
+          <span class="hidden sm:inline">
+            {isSignUp ? "Already have an account?" : "New to Monogram?"}
+          </span>
+          <a href={switchHref} class="mk-btn mk-btn--secondary mk-btn--sm">
+            {isSignUp ? "Log in" : "Create account"}
+          </a>
+        </div>
+      </header>
+
+      <main class="flex flex-1 items-center justify-center px-4 py-10 sm:px-8 sm:py-14">
+        <div class="w-full max-w-[440px]">
+          <p class="mk-eyebrow">{copy.formEyebrow}</p>
+          <h1 class="mk-display mt-3 text-[36px] font-extrabold leading-[1.08] tracking-[-0.025em] text-slate-900 [text-wrap:balance] sm:text-[42px]">
+            {copy.formTitle}
+          </h1>
+          <p class="mt-3 text-[15.5px] leading-[1.65] text-slate-600">
+            {copy.formDescription}
+          </p>
+
+          <div class="mt-8">
+            <AuthForm
+              client:load
+              mode={mode}
+              nextUrl={nextUrl}
+              initialHandle={handle}
+              switchHref={switchHref}
+            />
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</BaseLayout>

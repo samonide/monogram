@@ -45,7 +45,7 @@ function renderEditor() {
 
 describe("DashboardApp SSR", () => {
   it("renders the dashboard tabs in order, without the old Page tab", () => {
-    const html = render(<DashboardApp appHost="monogram-cv.pages.dev" hasClerk={true} />);
+    const html = render(<DashboardApp appHost="monogram-cv.pages.dev" authenticated={true} />);
     for (const label of ["Overview", "Editor", "Inquiries", "Domains", "Subscription", "Account"]) {
       expect(html).toContain(label);
     }
@@ -65,7 +65,7 @@ describe("DashboardApp SSR", () => {
   });
 
   it("renders a skeleton loading state rather than bare loading text", () => {
-    const html = render(<DashboardApp appHost="monogram-cv.pages.dev" hasClerk={false} />);
+    const html = render(<DashboardApp appHost="monogram-cv.pages.dev" authenticated={false} />);
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain("animate-pulse");
     expect(html).not.toContain("Loading your dashboard");

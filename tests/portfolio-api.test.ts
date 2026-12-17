@@ -49,7 +49,9 @@ class FakeUserRepo implements UserRepo {
       ? { ...existing, email: input.email, plan: input.plan ?? existing.plan, updatedAt: now }
       : {
           id: input.id,
+          name: "",
           email: input.email,
+          passwordHash: "",
           plan: input.plan ?? "free",
           billingProvider: null,
           externalCustomerId: null,

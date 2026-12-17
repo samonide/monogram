@@ -9,7 +9,7 @@ export const prerender = false;
 
 /**
  * POST /api/webhooks/billing — provider webhook endpoint.
- * Deliberately NOT behind Clerk auth (not in PROTECTED_PREFIXES):
+ * Deliberately NOT behind session auth (not in PROTECTED_PREFIXES):
  * authenticity comes from Standard Webhooks signature verification
  * inside the gateway. Always ack ignored/unknown-user events with 200
  * so the provider does not retry forever.

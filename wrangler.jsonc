@@ -7,8 +7,7 @@
   "vars": {
     "APP_HOST": "monogram-cv.pages.dev",
     "ASSETS_BASE_URL": "https://monogram-cv.pages.dev/media",
-    "BILLING_PROVIDER": "stub",
-    "PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_cmVhbC1idXJyby0zNjc4LmNsZXJrLmFjY291bnRzLmRldiQ"
+    "BILLING_PROVIDER": "stub"
   },
   "d1_databases": [
     {

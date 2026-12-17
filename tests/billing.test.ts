@@ -64,7 +64,9 @@ class FakeUserRepo implements UserRepo {
       ? { ...existing, email: input.email, plan: input.plan ?? existing.plan, updatedAt: now }
       : {
           id: input.id,
+          name: "",
           email: input.email,
+          passwordHash: "",
           plan: input.plan ?? "free",
           billingProvider: null,
           externalCustomerId: null,
@@ -1103,7 +1105,7 @@ describe("billing API routes — graceful disable", () => {
         body: "{}",
       }),
       locals: {
-        auth: () => ({ userId: "user_jane" }),
+        user: { id: "user_jane", name: "Jane", email: "jane@example.com" },
         runtime: { env },
       },
     } as unknown as Parameters<typeof checkoutPOST>[0];

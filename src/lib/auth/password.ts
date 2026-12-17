@@ -9,7 +9,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function base64ToBytes(value: string): Uint8Array | null {
+function base64ToBytes(value: string): Uint8Array<ArrayBuffer> | null {
   try {
     const binary = atob(value);
     const bytes = new Uint8Array(binary.length);
@@ -22,7 +22,7 @@ function base64ToBytes(value: string): Uint8Array | null {
 
 async function derive(
   password: string,
-  salt: Uint8Array,
+  salt: Uint8Array<ArrayBuffer>,
   iterations: number,
 ): Promise<Uint8Array> {
   const key = await crypto.subtle.importKey(

@@ -1,11 +1,9 @@
 ---
-import BaseLayout from "../../layouts/BaseLayout.astro";
-import { SignIn } from "@clerk/astro/components";
+import AuthPage from "../../components/auth/AuthPage.astro";
 import {
-  isClerkConfigured,
+  parseAuthHandle,
   resolvePostAuthRedirect,
   sanitizeAuthRedirectUrl,
-  type ClerkRuntimeLike,
 } from "../../lib/auth/auth-flow";
 
 export const prerender = false;
@@ -17,48 +15,14 @@ if (rawRedirectUrl && !sanitizeAuthRedirectUrl(rawRedirectUrl, origin)) {
   cleanUrl.searchParams.delete("redirect_url");
   return Astro.redirect(`${cleanUrl.pathname}${cleanUrl.search}`, 302);
 }
-const hasClerk = isClerkConfigured(Astro.locals as unknown as ClerkRuntimeLike);
 const nextUrl = resolvePostAuthRedirect(Astro.url.searchParams, origin);
+const handle = parseAuthHandle(Astro.url.searchParams.get("handle"));
 const authQuery = Astro.url.search;
 ---
-<BaseLayout
-  title="Sign in — Monogram"
-  description="Sign in to your Monogram console to edit and publish your portfolio."
->
-  <main class="mx-auto flex w-full max-w-xl flex-col items-center px-6 py-16 sm:py-24">
-    <a href="/" class="text-lg font-extrabold tracking-tight">
-      Monogram
-    </a>
-    <h1 class="mt-4 text-center text-3xl font-extrabold tracking-tight">Sign in to your console</h1>
-    <p class="mt-2 text-center text-slate-600">
-      Pick up your portfolio, preview, and publishing controls.
-    </p>
-    <div class="mt-8 w-full">
-      {
-        hasClerk ? (
-          <SignIn
-            path="/sign-in"
-            signUpUrl={`/sign-up${authQuery}`}
-            fallbackRedirectUrl={nextUrl}
-          />
-        ) : (
-          <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-slate-700">
-            <p class="font-semibold">Accounts are not available right now.</p>
-            <p class="mt-2 text-sm">
-              You can still build and preview your portfolio without signing up.
-            </p>
-            <a
-              href="/wizard"
-              class="mt-4 inline-flex rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
-            >
-              Build a preview →
-            </a>
-          </div>
-        )
-      }
-    </div>
-    <p class="mt-6 text-sm text-slate-500">
-      No account yet? <a href={`/sign-up${authQuery}`} class="font-semibold text-slate-900 underline">Create one</a>
-    </p>
-  </main>
-</BaseLayout>
+
+<AuthPage
+  mode="sign-in"
+  nextUrl={nextUrl}
+  authQuery={authQuery}
+  handle={handle}
+/>

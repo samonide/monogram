@@ -10,7 +10,7 @@ import {
 
 export const prerender = false;
 
-/** Public, not Clerk-protected: tenant inquiry forms POST cross-origin here. */
+/** Public, not session-protected: tenant inquiry forms POST cross-origin here. */
 export const POST: APIRoute = async ({ request, locals }) => {
   const deps = buildInquiryServiceDeps(locals);
   if (!deps) return serviceUnavailableJson();

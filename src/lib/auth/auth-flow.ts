@@ -1,50 +1,19 @@
 import { validateSlug } from "../schema/portfolio";
 
 /**
- * Auth configuration and post-auth destination helpers shared by
- * middleware, auth pages, and the dashboard entry point.
+ * Post-auth destination helpers shared by auth pages, auth API routes,
+ * and the dashboard entry point.
  */
-export interface ClerkRuntimeLike {
-  runtime?: { env?: Partial<Env> };
-  env?: Partial<Env>;
-}
 
-type EnvRecord = Record<string, unknown>;
-
-const PUBLISHABLE_KEY = "PUBLIC_CLERK_PUBLISHABLE_KEY";
-const SECRET_KEY = "CLERK_SECRET_KEY";
-
-function nonEmptyString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
-}
-
-function metaEnvValue(name: string, metaEnv?: EnvRecord): string | undefined {
-  const env = metaEnv ?? (import.meta.env as unknown as EnvRecord);
-  return nonEmptyString(env?.[name]);
-}
-
-export function getClerkKey(
-  locals: ClerkRuntimeLike | undefined,
-  name: typeof PUBLISHABLE_KEY | typeof SECRET_KEY,
-  metaEnv?: EnvRecord,
-): string | undefined {
-  const runtimeEnv = locals?.runtime?.env ?? locals?.env;
-  return nonEmptyString(runtimeEnv?.[name]) ?? metaEnvValue(name, metaEnv);
-}
-
-/**
- * Clerk is usable only when both the publishable key (client UI) and the
- * secret key (server session verification) are present. Checking only one
- * produces either an empty widget or a sign-in redirect loop.
- */
-export function isClerkConfigured(
-  locals: ClerkRuntimeLike | undefined,
-  metaEnv?: EnvRecord,
-): boolean {
-  return Boolean(
-    getClerkKey(locals, PUBLISHABLE_KEY, metaEnv) &&
-      getClerkKey(locals, SECRET_KEY, metaEnv),
-  );
+/** Same-origin check for state-changing auth POSTs (CSRF defense). */
+export function isTrustedOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
 }
 
 /**
