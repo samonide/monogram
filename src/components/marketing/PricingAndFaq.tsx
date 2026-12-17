@@ -193,7 +193,9 @@ export function FaqSection() {
                 <span
                   aria-hidden="true"
                   class={`mk-acc__icon flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-[16px] font-medium ${
-                    isOpen ? "bg-blue-50 text-blue-600" : "bg-slate-100 text-slate-500"
+                    isOpen
+                      ? "bg-[var(--mk-accent-soft)] text-[var(--mk-accent-strong)]"
+                      : "bg-slate-100 text-slate-700"
                   }`}
                 >
                   +

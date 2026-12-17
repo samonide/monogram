@@ -6,7 +6,6 @@ import ThemeShowcase from "../components/marketing/ThemeShowcase";
 import WhySwitchInteractive from "../components/marketing/WhySwitchInteractive";
 import { PricingSection, FaqSection } from "../components/marketing/PricingAndFaq";
 import { WORKFLOW_STEPS } from "../components/marketing/marketing-data";
-import { ALL_THEME_IDS } from "../lib/schema/portfolio";
 import { DEFAULT_APP_HOST } from "../lib/routing/host";
 
 export const prerender = false;
@@ -14,13 +13,9 @@ export const prerender = false;
 <BaseLayout
   title="Monogram — Build a portfolio that wins trust."
   description="Turn your credentials, projects, and case studies into a personal portfolio site with four editorial themes, QR code download as SVG and PNG, and custom domains coming soon on Pro."
-  bodyClass="mk-page bg-white font-sans text-slate-900 antialiased overflow-x-clip"
+  bodyClass="mk-page bg-[#fbfaf7] font-sans text-slate-900 antialiased overflow-x-clip"
 >
-  <link
-    slot="head"
-    href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&display=swap"
-    rel="stylesheet"
-  />
+  <meta slot="head" name="theme-color" content="#b23a1b" />
 
   <a
     href="#main"
@@ -37,7 +32,7 @@ export const prerender = false;
         href="/"
         class="mk-display flex shrink-0 items-center gap-2.5 whitespace-nowrap text-[18px] font-extrabold tracking-[-0.03em] text-slate-900"
       >
-        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-b from-blue-500 to-blue-700 text-[13.5px] font-extrabold text-white shadow-xs">
+        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--mk-accent)] text-[13.5px] font-extrabold text-white shadow-xs">
           M
         </span>
         <span>Monogram</span>
@@ -56,9 +51,8 @@ export const prerender = false;
         <a href="/sign-in" class="mk-btn mk-btn--ghost mk-btn--sm hidden sm:inline-flex">
           Log in
         </a>
-        <a href="/sign-up" class="mk-btn mk-btn--primary mk-btn--sm">
-          Start Free
-          <span class="mk-btn__arrow" aria-hidden="true">→</span>
+        <a href="/sign-up" class="mk-btn mk-btn--secondary mk-btn--sm">
+          Start free
         </a>
 
         {/* Progressive-enhancement Mobile Menu */}
@@ -92,8 +86,8 @@ export const prerender = false;
                 <a href="/sign-in" class="mk-btn mk-btn--secondary mk-btn--md mk-btn--block">
                   Log in
                 </a>
-                <a href="/sign-up" class="mk-btn mk-btn--primary mk-btn--md mk-btn--block">
-                  Start Free <span class="mk-btn__arrow" aria-hidden="true">→</span>
+                <a href="/sign-up" class="mk-btn mk-btn--secondary mk-btn--md mk-btn--block">
+                  Start free
                 </a>
               </div>
             </nav>
@@ -107,9 +101,6 @@ export const prerender = false;
   <main id="main">
     {/* 2. Atmospheric Daylight Hero — Handle Claim + Live Product Stage */}
     <section class="mk-hero border-b border-slate-200/80 bg-gradient-to-b from-slate-50/70 via-white to-white">
-      <div class="mk-hero__grid" aria-hidden="true" />
-      <div class="mk-hero__glow" aria-hidden="true" />
-
       <div class="relative mx-auto max-w-[1200px] px-4 pt-12 pb-16 sm:px-6 lg:pt-20 lg:pb-24">
         <div class="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
           {/* Left Column: Positioning + Claim Input */}
@@ -130,7 +121,7 @@ export const prerender = false;
               class="mk-enter mt-5 max-w-[46ch] text-[16.5px] leading-[1.65] text-slate-600 sm:text-[17px]"
               style="--mk-delay: 160ms;"
             >
-              Turn your credentials, publications, and case studies into a personal site — with {ALL_THEME_IDS.length} editorial themes (Precision Index and Field Notes on Free) and a QR code you can download as SVG or PNG. Your page lives at {DEFAULT_APP_HOST}/p/your-name, and custom domains on Pro are coming soon.
+              Turn your credentials, projects, and case studies into a personal site that feels considered at first glance. Four editorial layouts, one structured page — no AI rewriting, no layout wrestling.
             </p>
 
             <div class="mk-enter mt-8 w-full" style="--mk-delay: 240ms;">
@@ -138,39 +129,18 @@ export const prerender = false;
             </div>
           </div>
 
-          {/* Right Column: Live Interactive Specimen + Subtle Parallax Chips */}
+          {/* Right Column: Live Interactive Specimen */}
           <div class="mk-enter relative min-w-0 lg:col-span-6" style="--mk-delay: 180ms;">
             <HeroProductPreview client:load />
-
-            {/* Subtle Desktop Parallax Floating Callout Chips */}
-            <div
-              data-parallax="-0.05"
-              class="mk-float -top-4 -right-3 hidden items-center gap-2 px-3.5 py-2 text-[12px] font-semibold text-slate-700 xl:flex"
-              aria-hidden="true"
-            >
-              <span class="h-2 w-2 rounded-full bg-emerald-500" />
-              <span>4 themes · 2 free · 2 Pro</span>
-            </div>
-
-            <div
-              data-parallax="0.04"
-              class="mk-float -bottom-4 -left-4 hidden items-center gap-2.5 px-3.5 py-2 text-[12px] font-semibold text-slate-700 xl:flex"
-              aria-hidden="true"
-            >
-              <span class="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-50 font-mono text-[11px] font-bold text-blue-700">
-                QR
-              </span>
-              <span>QR download · SVG &amp; PNG</span>
-            </div>
           </div>
         </div>
 
         {/* Full-Width Product Facts Strip */}
         <div
           data-reveal="fade"
-          class="mk-card mt-14 grid grid-cols-2 divide-y divide-slate-100 overflow-hidden sm:grid-cols-4 sm:divide-x sm:divide-y-0"
+          class="mt-14 grid grid-cols-2 border-y border-slate-200 sm:grid-cols-4"
         >
-          <div class="p-5 sm:p-6">
+          <div class="border-r border-b border-slate-200 p-5 sm:border-b-0 sm:p-6">
             <div class="mk-display text-[26px] font-extrabold tracking-[-0.03em] text-slate-900 studio-tabular">
               4 themes
             </div>
@@ -178,7 +148,7 @@ export const prerender = false;
               Precision Index · Field Notes · Gallery Room · Editorial Profile
             </div>
           </div>
-          <div class="p-5 sm:p-6">
+          <div class="border-b border-slate-200 p-5 sm:border-r sm:border-b-0 sm:p-6">
             <div class="mk-display text-[26px] font-extrabold tracking-[-0.03em] text-slate-900 studio-tabular">
               4 / 8
             </div>
@@ -186,7 +156,7 @@ export const prerender = false;
               Work items on Free / Pro
             </div>
           </div>
-          <div class="p-5 sm:p-6">
+          <div class="border-r border-slate-200 p-5 sm:p-6">
             <div class="mk-display text-[26px] font-extrabold tracking-[-0.03em] text-slate-900 studio-tabular">
               SVG &amp; PNG
             </div>
@@ -345,7 +315,7 @@ export const prerender = false;
             <div class="lg:col-span-6 lg:pl-4">
               <div class="rounded-2xl bg-white/[0.04] p-5 ring-1 ring-white/10 backdrop-blur-sm sm:p-6">
                 <p class="mb-3 text-[13px] font-semibold text-slate-200">
-                  Check handle availability instantly
+                  Check your page address
                 </p>
                 <HeroHandleClaim client:load inputId="cta-handle-input" tone="dark" />
               </div>
@@ -362,7 +332,7 @@ export const prerender = false;
       <div class="flex flex-col justify-between gap-6 border-b border-slate-100 pb-8 sm:flex-row sm:items-center">
         <div class="flex flex-wrap items-center gap-3 text-[14px]">
           <a href="/" class="mk-display flex items-center gap-2 text-[16px] font-extrabold tracking-[-0.02em] text-slate-900">
-            <span class="flex h-6 w-6 items-center justify-center rounded-md bg-blue-600 text-[11px] font-extrabold text-white">
+            <span class="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--mk-accent)] text-[11px] font-extrabold text-white">
               M
             </span>
             <span>Monogram</span>

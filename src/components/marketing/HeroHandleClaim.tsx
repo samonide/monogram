@@ -1,4 +1,4 @@
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { DEFAULT_APP_HOST } from "../../lib/routing/host";
 import { buildDefaultPreviewProfile, THEME_LIST } from "../../themes/registry";
 import { buildSignUpHref, checkHandleAvailability } from "./marketing-data";
@@ -12,10 +12,40 @@ interface HeroHandleClaimProps {
 export function HeroHandleClaim({ inputId = "hero-handle-input", tone = "light" }: HeroHandleClaimProps) {
   const [rawHandle, setRawHandle] = useState("");
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [serverCheck, setServerCheck] = useState<HandleCheckResponse | null>(null);
 
   const check = useMemo(() => checkHandleAvailability(rawHandle), [rawHandle]);
   const dark = tone === "dark";
   const statusId = `${inputId}-status`;
+
+  useEffect(() => {
+    setServerCheck(null);
+    if (!rawHandle.trim() || check.status !== "available") {
+      setChecking(false);
+      return;
+    }
+    const controller = new AbortController();
+    setChecking(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(
+          `/api/slugs/check?slug=${encodeURIComponent(check.normalized)}`,
+          { signal: controller.signal, headers: { accept: "application/json" } },
+        );
+        const data = (await response.json()) as HandleCheckResponse;
+        if (response.ok || response.status === 400) setServerCheck(data);
+      } catch (error) {
+        if ((error as Error).name !== "AbortError") setServerCheck(null);
+      } finally {
+        if (!controller.signal.aborted) setChecking(false);
+      }
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [rawHandle, check.normalized, check.status]);
 
   const handleSubmit = (e: Event) => {
     e.preventDefault();
@@ -28,12 +58,22 @@ export function HeroHandleClaim({ inputId = "hero-handle-input", tone = "light" 
       setErrorText(check.message);
       return;
     }
+    if (checking) {
+      setErrorText("Still checking that address — give it a moment.");
+      return;
+    }
+    if (serverCheck && !serverCheck.available) {
+      setErrorText(serverCheck.error ?? "That address is already taken — try another.");
+      return;
+    }
     setErrorText(null);
     window.location.href = buildSignUpHref({ handle: check.normalized });
   };
 
   const hasInput = rawHandle.trim().length > 0;
-  const available = check.status === "available";
+  const locallyValid = check.status === "available";
+  const taken = locallyValid && serverCheck !== null && !serverCheck.available;
+  const available = locallyValid && !checking && !taken;
 
   return (
     <div class={`w-full max-w-[520px] ${dark ? "mk-claim--dark" : ""}`}>
@@ -86,6 +126,18 @@ export function HeroHandleClaim({ inputId = "hero-handle-input", tone = "light" 
             <span class="mk-status-dot bg-red-500" aria-hidden="true" />
             <span class={dark ? "text-red-300" : "text-red-600"}>{errorText}</span>
           </>
+        ) : checking ? (
+          <>
+            <span class="mk-status-dot bg-amber-500" aria-hidden="true" />
+            <span class={dark ? "text-slate-400" : "text-slate-500"}>Checking that address…</span>
+          </>
+        ) : taken ? (
+          <>
+            <span class="mk-status-dot bg-red-500" aria-hidden="true" />
+            <span class={dark ? "text-red-300" : "text-red-600"}>
+              {serverCheck?.error ?? "That address is already taken — try another."}
+            </span>
+          </>
         ) : hasInput ? (
           <>
             <span class={`mk-status-dot ${available ? "bg-emerald-500" : "bg-amber-500"}`} aria-hidden="true" />
@@ -124,6 +176,15 @@ function CheckGlyph() {
       <path d="M3.5 8.5 6.5 11.5 12.5 4.75" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
   );
+}
+
+interface HandleCheckResponse {
+  slug: string;
+  valid: boolean;
+  available: boolean;
+  reserved: boolean;
+  checkedInDb: boolean;
+  error: string | null;
 }
 
 export function HeroProductPreview() {
