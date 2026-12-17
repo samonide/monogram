@@ -286,6 +286,7 @@ button.chip{border:0;cursor:pointer}
 .empty__serif{font-size:26px;margin:0 0 6px}
 .card h1{font-family:var(--serif);font-weight:400;font-size:30px;line-height:1.2;margin:0 0 6px}
 .card h1.empty__serif{font-family:var(--serif)}
+.card h2.empty__serif{font-family:var(--serif);font-size:26px;font-weight:400}
 .section-enabled{gap:6px;flex:0 0 auto}
 .work-editor,.service-row{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface-2);margin-top:12px}
 .service-row .btn--link{margin-left:0}

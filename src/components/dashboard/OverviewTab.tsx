@@ -11,7 +11,7 @@ import {
 } from "../../lib/dashboard/state";
 import type { InquiryRow } from "./DashboardInquiries";
 
-function PendingThemeNotice({
+export function PendingThemeNotice({
   themeId,
   onReviewTheme,
   onDismissPending,

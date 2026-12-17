@@ -36,7 +36,7 @@ import {
   validatePortfolioDraft,
   type DraftValidationError,
 } from "../console/portfolio-draft";
-import { OverviewTab } from "./OverviewTab";
+import { OverviewTab, PendingThemeNotice } from "./OverviewTab";
 import { DashboardEditor } from "./DashboardEditor";
 import { DashboardInquiries, type InquiryRow } from "./DashboardInquiries";
 import { ShareTab } from "./ShareTab";
@@ -309,6 +309,7 @@ export function DashboardApp({
     const onOffline = () => setOffline(true);
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
+    setPendingTheme(readPendingTheme());
     void load();
     return () => {
       window.removeEventListener("online", onOnline);
@@ -317,6 +318,10 @@ export function DashboardApp({
     // Load once on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (editorFocus && (tab !== "editor" || !portfolio || !profile)) setEditorFocus(null);
+  }, [editorFocus, tab, portfolio, profile]);
 
   useEffect(() => {
     if (!savedFlash || typeof window === "undefined") return;
@@ -867,6 +872,15 @@ export function DashboardApp({
           ))}
         </nav>
 
+        {pendingTheme && tab !== "overview" && (
+          <div style="margin-bottom:16px">
+            <PendingThemeNotice
+              themeId={pendingTheme}
+              onReviewTheme={() => changeTab("editor", "identity")}
+              onDismissPending={dismissPending}
+            />
+          </div>
+        )}
         {notice && (
           <div class="notice notice--info" role="status" style="margin-bottom:16px">
             <div class="spread" style="width:100%">
@@ -994,7 +1008,11 @@ export function DashboardApp({
     section: EditorSection = "identity",
     focus: "theme" | "publish" | null = null,
   ) => {
-    setEditorFocus(focus);
+    if (tab !== "editor" && dirty) {
+      changeTab("editor", section);
+      return;
+    }
+    setEditorFocus(tab === "editor" || profileReady ? focus : null);
     changeTab("editor", section);
   };
 

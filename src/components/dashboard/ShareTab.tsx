@@ -36,7 +36,7 @@ export function ShareTab({
   const [qrFailed, setQrFailed] = useState(false);
   const [qrAttempt, setQrAttempt] = useState(0);
   const pageUrl = liveUrl || `https://${appHost}${buildPortfolioPath(slug)}`;
-  const displayUrl = `${appHost}${buildPortfolioPath(slug)}`;
+  const displayUrl = pageUrl;
   const stem = (slug || "monogram").replace(/[^a-z0-9-_]+/gi, "-").toLowerCase() || "monogram";
 
   const svg = useMemo(() => {

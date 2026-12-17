@@ -203,7 +203,9 @@ describe("Dashboard tabs and design system", () => {
     expect(editor).toContain("data-publish-btn");
     expect(read("../src/components/dashboard/DashboardPreview.tsx")).toContain("data-theme-option");
     const app = read("../src/components/dashboard/DashboardApp.tsx");
-    expect(app).toContain("setEditorFocus(focus)");
+    expect(app).toContain('setEditorFocus(tab === "editor" || profileReady ? focus : null)');
+    expect(app).toContain('if (tab !== "editor" && dirty) {');
+    expect(app).toContain("if (editorFocus && (tab !== \"editor\" || !portfolio || !profile)) setEditorFocus(null);");
     expect(app).toContain("initialFocus={editorFocus}");
   });
 
@@ -455,6 +457,25 @@ describe("Overview states", () => {
     expect(html).toContain("https://drjane.com/");
     expect(html).not.toContain("monogram-cv.pages.dev/p/jane-doe");
   });
+
+  it("reads pending Pro theme on mount and renders its notice in the shell outside Overview", () => {
+    const app = read("../src/components/dashboard/DashboardApp.tsx");
+    expect(app).toContain("setPendingTheme(readPendingTheme());");
+    expect(app).toContain('{pendingTheme && tab !== "overview" && (');
+    expect(app).toContain("<PendingThemeNotice");
+    expect(app).toContain('onReviewTheme={() => changeTab("editor", "identity")}');
+    expect(app).toContain("onDismissPending={dismissPending}");
+    expect(read("../src/components/dashboard/OverviewTab.tsx")).toContain(
+      "export function PendingThemeNotice(",
+    );
+  });
+
+  it("keeps editorial serif sizing for empty and error headlines inside cards", () => {
+    const css = read("../src/styles/dashboard.css");
+    expect(css).toContain(
+      ".card h2.empty__serif{font-family:var(--serif);font-size:26px;font-weight:400}",
+    );
+  });
 });
 
 describe("Editor and preview", () => {
@@ -698,6 +719,27 @@ describe("Inquiries, Share, Domains, Billing, Account", () => {
     expect(live).toContain("Open in new tab");
     expect(live).toContain('href="https://monogram-cv.pages.dev/p/jane-doe"');
     expect(live).toContain("Download SVG");
+  });
+
+  it("share uses one resolved custom-domain URL for display, copy, QR and open link", () => {
+    const html = render(
+      <ShareTab
+        appHost="monogram-cv.pages.dev"
+        slug="jane-doe"
+        isPublished={true}
+        liveUrl="https://drjane.com/"
+        onOpenEditor={noop}
+      />,
+    );
+    expect(html).toContain("<code>https://drjane.com/</code>");
+    expect(html).toContain('aria-label="QR code for https://drjane.com/"');
+    expect(html).toContain('href="https://drjane.com/"');
+    expect(html).not.toContain("monogram-cv.pages.dev/p/jane-doe");
+
+    const source = read("../src/components/dashboard/ShareTab.tsx");
+    expect(source).toContain("const displayUrl = pageUrl;");
+    expect(source).toContain("writeText(pageUrl)");
+    expect(source).toContain("generateDashboardQrSvg(pageUrl)");
   });
 
   it("domains coming-soon, Pro lock and existing-domain states are separate and honest", () => {
