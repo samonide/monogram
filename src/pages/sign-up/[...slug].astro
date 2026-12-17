@@ -7,31 +7,44 @@ import OAuthButtons from "../../components/auth/OAuthButtons";
 import SignUpExtras from "../../components/auth/SignUpExtras";
 import AuthUnavailable from "../../components/auth/AuthUnavailable";
 import { ALL_THEME_IDS, type ThemeId } from "../../lib/schema/portfolio";
-import { safeRedirectPath, mapOAuthError } from "../../lib/auth-flow";
+import { mapOAuthError } from "../../lib/auth-flow";
+import {
+  isClerkConfigured,
+  resolvePostAuthRedirect,
+  sanitizeAuthRedirectUrl,
+  type ClerkRuntimeLike,
+} from "../../lib/auth/auth-flow";
 import { DEFAULT_APP_HOST } from "../../lib/routing/host";
 export const prerender = false;
 
-const runtimeEnv = (Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }).runtime?.env;
-const publishableKey = runtimeEnv?.PUBLIC_CLERK_PUBLISHABLE_KEY ?? import.meta.env.PUBLIC_CLERK_PUBLISHABLE_KEY;
-const hasClerk = Boolean(publishableKey);
-if (hasClerk) {
-  const auth = (Astro.locals as App.Locals & { auth?: { userId?: string | null } }).auth;
-  if (auth?.userId) return Astro.redirect("/dashboard");
+const origin = Astro.url.origin;
+const rawRedirectUrl = Astro.url.searchParams.get("redirect_url");
+if (rawRedirectUrl && !sanitizeAuthRedirectUrl(rawRedirectUrl, origin)) {
+  const cleanUrl = new URL(Astro.url);
+  cleanUrl.searchParams.delete("redirect_url");
+  return Astro.redirect(`${cleanUrl.pathname}${cleanUrl.search}`, 302);
 }
-const themeRaw = Astro.url.searchParams.get("theme");
-const themeId = themeRaw && (ALL_THEME_IDS as readonly string[]).includes(themeRaw) ? (themeRaw as ThemeId) : null;
-const handleRaw = (Astro.url.searchParams.get("handle") ?? "").trim().toLowerCase();
+const hasClerk = isClerkConfigured(Astro.locals as unknown as ClerkRuntimeLike);
+if (hasClerk) {
+  const localAuth = (Astro.locals as unknown as {
+    auth?: (() => { userId?: string | null } | undefined) | { userId?: string | null };
+  }).auth;
+  const userId = typeof localAuth === "function" ? localAuth()?.userId : localAuth?.userId;
+  if (userId) return Astro.redirect("/dashboard");
+}
 const themeRawParam = Astro.url.searchParams.get("theme");
+const themeId = themeRawParam && (ALL_THEME_IDS as readonly string[]).includes(themeRawParam) ? (themeRawParam as ThemeId) : null;
+const handleRaw = (Astro.url.searchParams.get("handle") ?? "").trim().toLowerCase();
 const unknownTheme = Boolean(themeRawParam && !themeId);
 const planRaw = (Astro.url.searchParams.get("plan") ?? "").trim().toLowerCase();
 const plan = planRaw === "pro" || planRaw === "free" ? planRaw : "";
 const cycleRaw = (Astro.url.searchParams.get("cycle") ?? "").trim().toLowerCase();
 const cycle = cycleRaw === "monthly" || cycleRaw === "annual" ? cycleRaw : "";
-const redirectTo = safeRedirectPath(Astro.url.searchParams.get("redirect_url"), "/dashboard");
+const nextUrl = resolvePostAuthRedirect(Astro.url.searchParams, origin);
 const oauthError = mapOAuthError(Astro.url.searchParams.get("error"));
 const freeThemeId: ThemeId = "field-notes";
 const signInQuery = new URLSearchParams();
-if (redirectTo !== "/dashboard") signInQuery.set("redirect_url", redirectTo);
+if (nextUrl !== "/dashboard") signInQuery.set("redirect_url", nextUrl);
 if (themeId) signInQuery.set("theme", themeId);
 if (handleRaw) signInQuery.set("handle", handleRaw);
 if (plan) signInQuery.set("plan", plan);
@@ -60,17 +73,14 @@ const signInHref = "/sign-in" + (signInQuery.size > 0 ? "?" + signInQuery.toStri
           {oauthError && <p role="alert" class="field-error" style="margin-bottom:12px">{oauthError}</p>}
           {hasClerk ? (
             <div>
-              <OAuthButtons client:load redirectUrl={redirectTo} />
+              <OAuthButtons client:load redirectUrl={nextUrl} />
               <SignUpExtras client:load initialHandle={handleRaw} themeId={themeId} plan={plan} cycle={cycle} freeThemeId={freeThemeId} freeThemeName="Field Notes" appHost={DEFAULT_APP_HOST} />
               <div class="clerk-embed" style="margin-top:16px">
-                <SignUp path="/sign-up" signInUrl={signInHref} fallbackRedirectUrl={redirectTo} />
+                <SignUp path="/sign-up" signInUrl={signInHref} fallbackRedirectUrl={nextUrl} />
               </div>
             </div>
           ) : (
-            <div>
-              <SignUpExtras client:load initialHandle={handleRaw} themeId={themeId} plan={plan} cycle={cycle} freeThemeId={freeThemeId} freeThemeName="Field Notes" appHost={DEFAULT_APP_HOST} />
-              <div style="margin-top:16px"><AuthUnavailable retryHref={Astro.url.pathname + Astro.url.search} /></div>
-            </div>
+            <AuthUnavailable retryHref={Astro.url.pathname + Astro.url.search} />
           )}
         </div>
       </div>

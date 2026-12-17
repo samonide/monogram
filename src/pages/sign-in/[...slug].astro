@@ -5,27 +5,36 @@ import "../../styles/redesign-pages.css";
 import { SignIn } from "@clerk/astro/components";
 import OAuthButtons from "../../components/auth/OAuthButtons";
 import AuthUnavailable from "../../components/auth/AuthUnavailable";
-import { safeRedirectPath, mapOAuthError } from "../../lib/auth-flow";
+import { mapOAuthError } from "../../lib/auth-flow";
+import {
+  isClerkConfigured,
+  resolvePostAuthRedirect,
+  sanitizeAuthRedirectUrl,
+  type ClerkRuntimeLike,
+} from "../../lib/auth/auth-flow";
+
 export const prerender = false;
 
 const slug = Astro.params.slug ?? "";
 const isCallback = slug === "sso-callback";
-const runtimeEnv = (Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }).runtime?.env;
-const publishableKey = runtimeEnv?.PUBLIC_CLERK_PUBLISHABLE_KEY ?? import.meta.env.PUBLIC_CLERK_PUBLISHABLE_KEY;
-const hasClerk = Boolean(publishableKey);
-if (hasClerk && !isCallback) {
-  const auth = (Astro.locals as App.Locals & { auth?: { userId?: string | null } }).auth;
-  if (auth?.userId) return Astro.redirect("/dashboard");
+const origin = Astro.url.origin;
+const rawRedirectUrl = Astro.url.searchParams.get("redirect_url");
+if (rawRedirectUrl && !sanitizeAuthRedirectUrl(rawRedirectUrl, origin)) {
+  const cleanUrl = new URL(Astro.url);
+  cleanUrl.searchParams.delete("redirect_url");
+  return Astro.redirect(`${cleanUrl.pathname}${cleanUrl.search}`, 302);
 }
-const redirectTo = safeRedirectPath(Astro.url.searchParams.get("redirect_url"), "/dashboard");
+const hasClerk = isClerkConfigured(Astro.locals as unknown as ClerkRuntimeLike);
+if (hasClerk && !isCallback && Astro.locals.auth?.()?.userId) return Astro.redirect("/dashboard");
+const nextUrl = resolvePostAuthRedirect(Astro.url.searchParams, origin);
 const oauthError = mapOAuthError(Astro.url.searchParams.get("error"));
-const signUpQuery = new URLSearchParams();
-if (redirectTo !== "/dashboard") signUpQuery.set("redirect_url", redirectTo);
+const linkQuery = new URLSearchParams();
+if (nextUrl !== "/dashboard") linkQuery.set("redirect_url", nextUrl);
 for (const key of ["theme", "handle", "plan", "cycle"]) {
   const value = Astro.url.searchParams.get(key);
-  if (value) signUpQuery.set(key, value);
+  if (value) linkQuery.set(key, value);
 }
-const signUpHref = "/sign-up" + (signUpQuery.size > 0 ? "?" + signUpQuery.toString() : "");
+const authQuery = linkQuery.size > 0 ? "?" + linkQuery.toString() : "";
 ---
 {isCallback ? (
   <BaseLayout title="Signing in - Monogram" bodyClass="redesign">
@@ -45,33 +54,33 @@ const signUpHref = "/sign-up" + (signUpQuery.size > 0 ? "?" + signUpQuery.toStri
       <a class="brand" href="/"><span class="brand__mark">M</span>Monogram</a>
       <h1 class="display">Sign in to your console</h1>
       <p>Pick up your portfolio, preview, and publishing controls.</p>
-      {redirectTo !== "/dashboard" && <div class="return"><span>Returning to</span><b>{redirectTo}</b><span>after sign-in</span></div>}
+      {nextUrl !== "/dashboard" && <div class="return"><span>Returning to</span><b>{nextUrl}</b><span>after sign-in</span></div>}
       {oauthError && <p role="alert" class="field-error" style="margin-bottom:12px">{oauthError}</p>}
       {hasClerk ? (
         <div>
-          <OAuthButtons client:load redirectUrl={redirectTo} />
+          <OAuthButtons client:load redirectUrl={nextUrl} />
           <div class="clerk-embed">
-            <SignIn path="/sign-in" signUpUrl={signUpHref} fallbackRedirectUrl={redirectTo} />
+            <SignIn path="/sign-in" signUpUrl={`/sign-up${authQuery}`} fallbackRedirectUrl={nextUrl} />
           </div>
         </div>
       ) : (
         <AuthUnavailable retryHref={Astro.url.pathname + Astro.url.search} />
       )}
-      <p class="signin__foot">No account yet? <a href={signUpHref}>Create one</a> · <a href="/">Back to homepage</a></p>
+      <p class="signin__foot">No account yet? <a href={`/sign-up${authQuery}`}>Create one</a> · <a href="/">Back to homepage</a></p>
     </div>
+    <style is:inline>
+      .signin { min-height:100vh; display:grid; place-items:center; padding:34px 16px; background:var(--wash); }
+      .signin__card { width:min(430px,100%); background:#fff; border:1px solid var(--line); border-radius:18px; padding:30px; box-shadow:0 24px 50px -40px rgb(20 24 31 / .45); }
+      .signin__card h1 { font-size:28px; margin:18px 0 6px; }
+      .signin__card > p { margin:0 0 18px; color:var(--body); font-size:14px; }
+      .return { display:flex; align-items:center; gap:8px; background:var(--primary-wash); border:1px solid var(--primary-soft); border-radius:9px; padding:8px 10px; margin-bottom:14px; font-size:11.5px; color:var(--body); }
+      .return b { font-family:var(--mono); font-size:10.5px; color:var(--primary); }
+      .divider { display:flex; align-items:center; gap:10px; margin:18px 0; color:var(--muted); font-size:11px; }
+      .divider::before, .divider::after { content:''; height:1px; background:var(--line); flex:1; }
+      .signin__foot { margin-top:16px; font-size:12.5px; color:var(--muted); text-align:center; }
+      .clerk-embed .cl-socialButtonsRoot, .clerk-embed .cl-socialButtons, .clerk-embed .cl-dividerRow { display:none; }
+      .clerk-embed .cl-card { box-shadow:none; border:0; padding:0; margin:0; background:transparent; }
+    </style>
   </main>
-  <style is:inline>
-    .signin { min-height:100vh; display:grid; place-items:center; padding:34px 16px; background:var(--wash); }
-    .signin__card { width:min(430px,100%); background:#fff; border:1px solid var(--line); border-radius:18px; padding:30px; box-shadow:0 24px 50px -40px rgb(20 24 31 / .45); }
-    .signin__card h1 { font-size:28px; margin:18px 0 6px; }
-    .signin__card > p { margin:0 0 18px; color:var(--body); font-size:14px; }
-    .return { display:flex; align-items:center; gap:8px; background:var(--primary-wash); border:1px solid var(--primary-soft); border-radius:9px; padding:8px 10px; margin-bottom:14px; font-size:11.5px; color:var(--body); }
-    .return b { font-family:var(--mono); font-size:10.5px; color:var(--primary); }
-    .divider { display:flex; align-items:center; gap:10px; margin:18px 0; color:var(--muted); font-size:11px; }
-    .divider::before, .divider::after { content:''; height:1px; background:var(--line); flex:1; }
-    .signin__foot { margin-top:16px; font-size:12.5px; color:var(--muted); text-align:center; }
-    .clerk-embed .cl-socialButtonsRoot, .clerk-embed .cl-socialButtons, .clerk-embed .cl-dividerRow { display:none; }
-    .clerk-embed .cl-card { box-shadow:none; border:0; padding:0; margin:0; background:transparent; }
-  </style>
 </BaseLayout>
 )}

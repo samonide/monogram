@@ -82,6 +82,21 @@ function openClerkProfile(): void {
   clerk?.openUserProfile?.();
 }
 
+function signOut(): void {
+  const clerk = (
+    window as unknown as {
+      Clerk?: { signOut?: (opts?: { redirectUrl?: string }) => Promise<void> | void };
+    }
+  ).Clerk;
+  if (clerk?.signOut) {
+    void Promise.resolve(clerk.signOut({ redirectUrl: "/" })).catch(() => {
+      window.location.href = "/";
+    });
+    return;
+  }
+  window.location.href = "/";
+}
+
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900";
 const secondaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
@@ -973,13 +988,22 @@ const [pendingNotice, setPendingNotice] = useState<string | null>(null);
         </div>
       </dl>
       {hasClerk && (
-        <button
-          type="button"
-          onClick={openClerkProfile}
-          class={`mt-5 ${primaryBtn}`}
-        >
-          Manage account
-        </button>
+        <div class="mt-5 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={openClerkProfile}
+            class={primaryBtn}
+          >
+            Manage account
+          </button>
+          <button
+            type="button"
+            onClick={signOut}
+            class={secondaryBtn}
+          >
+            Sign out
+          </button>
+        </div>
       )}
     </section>
   );

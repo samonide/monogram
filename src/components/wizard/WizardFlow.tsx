@@ -170,6 +170,7 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
     const urlPresetRaw = params?.get("preset") ?? null;
     const urlPreset = isPresetId(urlPresetRaw) ? urlPresetRaw : presetProp;
     const urlStep = clampStep(params?.get("step")) ?? stepProp;
+    const urlHandleRaw = params?.get("handle") ?? null;
 
     let storageOk = true;
     try {
@@ -206,6 +207,11 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
     }
     if (urlPreset) {
       base = applyPresetSelection(base, urlPreset);
+    }
+    const urlHandle = urlHandleRaw ? validateSlug(urlHandleRaw) : null;
+    if (urlHandle?.ok) {
+      base = { ...base, slug: urlHandle.slug };
+      slugTouchedRef.current = true;
     }
     setForm(base);
     setCurrentStep(urlStep ?? (urlPreset ? 2 : draft?.currentStep ? clampStep(draft.currentStep) ?? 1 : 1));
