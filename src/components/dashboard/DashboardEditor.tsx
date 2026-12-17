@@ -103,6 +103,7 @@ export function DashboardEditor({
   const [announcement, setAnnouncement] = useState("");
   const [proNotice, setProNotice] = useState<string | null>(null);
   const [previewProfile, setPreviewProfile] = useState(profile);
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [confirmUnpublish, setConfirmUnpublish] = useState(false);
   const unpublishDialogRef = useModalA11y(confirmUnpublish, () => setConfirmUnpublish(false));
@@ -128,6 +129,16 @@ export function DashboardEditor({
     dirty || saving || publishing ? "chip--warn" : saved ? "chip--live" : "chip--draft";
   const rows = studioSections(profile, plan);
   const selectedRow = detail ? rows.find((row) => row.id === detail) ?? null : null;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem("__monogram_probe", "1");
+      window.localStorage.removeItem("__monogram_probe");
+    } catch {
+      setStorageUnavailable(true);
+    }
+  }, []);
 
   // Text edits reach the preview after 150ms; design controls apply immediately.
   useEffect(() => {
@@ -362,6 +373,27 @@ export function DashboardEditor({
         </div>
       )}
 
+      <div class="studio-topmenu">
+        <details class="menu">
+          <summary class="btn btn--ghost btn--sm">More</summary>
+          <div class="menu__panel">
+            {isPublished && liveUrl && (
+              <a href={liveUrl} target="_blank" rel="noopener" class="menu__link">View site ↗</a>
+            )}
+            {onOpenQr && <button type="button" onClick={onOpenQr}>QR code</button>}
+            {isPublished && (
+              <button type="button" onClick={() => setConfirmUnpublish(true)} disabled={busy}>Unpublish page</button>
+            )}
+          </div>
+        </details>
+      </div>
+
+      {storageUnavailable && (
+        <div class="notice notice--warn" role="status" style="margin-bottom:12px">
+          Browser storage is unavailable. Your draft stays active in this tab until you close it.
+        </div>
+      )}
+
       <div class="studio">
         <section class="studio__rail" aria-label="Studio">
           <div class="seg" role="tablist" aria-label="Studio mode">
@@ -442,7 +474,14 @@ export function DashboardEditor({
             )}
 
             {mode === "content" && detail && selectedRow && (
-              <div>
+              <div
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    closeSection();
+                  }
+                }}
+              >
                 <div class="studio-detail__head">
                   <button type="button" class="btn btn--ghost btn--sm rail-back" onClick={closeSection}>
                     ← All sections

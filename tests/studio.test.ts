@@ -23,6 +23,11 @@ describe("studio section rail", () => {
     const disabled = makeValidProfile({ about: { enabled: false, bio: "" } });
     expect(sectionStatus(disabled, "about", "free")).toBe("Off");
     expect(sectionStatus(disabled, "identity", "free")).toBe("Filled");
+    const sparse = makeValidProfile({ sectionOrder: [], about: { enabled: true, bio: "" } });
+    const sparseRows = studioSections(sparse, "free");
+    expect(sparseRows).toHaveLength(7);
+    expect(sparseRows.map((row) => row.id)).toContain("contact");
+    expect(sectionStatus(sparse, "about", "free")).toBe("Empty");
   });
 
   it("counts work against the plan limit", () => {
@@ -48,7 +53,7 @@ describe("design-mode Pro locks", () => {
     expect(themeIsLocked("gallery-room", "free")).toBe(true);
     expect(themeIsLocked("gallery-room", "pro")).toBe(false);
     expect(themeIsLocked("field-notes", "free")).toBe(false);
-    expect(themeLockNotice("gallery-room", false)).toContain("Pro upgrades are coming soon");
+    expect(themeLockNotice("gallery-room", false)).toContain("Pro upgrades are coming soon \u2014");
     expect(themeLockNotice("gallery-room", true)).toContain("Upgrade to use it");
     expect(themeLockNotice("gallery-room", false)).toContain("Free includes Precision Index and Field Notes");
     expect(FOOTER_BADGE_LOCK_NOTICE).toContain("Hiding the footer badge is a Pro feature.");

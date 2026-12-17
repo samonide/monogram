@@ -5,7 +5,7 @@ import {
   type PortfolioSchemaV1 as Profile,
 } from "./schema/portfolio";
 import { THEME_REGISTRY } from "../themes/registry";
-import type { EditorSection } from "./dashboard/state";
+import { EDITOR_SECTIONS, type EditorSection } from "./dashboard/state";
 
 export interface StudioSection {
   id: EditorSection;
@@ -38,12 +38,8 @@ function sectionHasContent(profile: Profile, section: EditorSection): boolean {
   switch (section) {
     case "identity":
       return filled(profile.identity.fullName, profile.identity.headline, profile.identity.location);
-    case "about": {
-      const about = profile.about as unknown as Record<string, unknown>;
-      return Object.values(about).some((value) =>
-        Array.isArray(value) ? value.length > 0 : filled(value as string | undefined),
-      );
-    }
+    case "about":
+      return filled(profile.about.bio);
     case "highlights":
       return (profile.highlights.items?.length ?? 0) > 0;
     case "work":
@@ -80,6 +76,10 @@ export function sectionStatus(profile: Profile, section: EditorSection, plan: Pl
 /** Content-mode rows in profile.sectionOrder order, Identity pinned first. */
 export function studioSections(profile: Profile, plan: Plan): StudioSection[] {
   const order = ["identity", ...profile.sectionOrder] as EditorSection[];
+  // sectionOrder may omit sections (schema allows 0-6); every section still shows.
+  for (const section of EDITOR_SECTIONS) {
+    if (!order.includes(section.id)) order.push(section.id);
+  }
   const seen = new Set<EditorSection>();
   const rows: StudioSection[] = [];
   for (const id of order) {
@@ -123,8 +123,8 @@ export function themeLockNotice(
 ): string {
   const name = THEME_REGISTRY[themeId].name;
   return billingAvailable
-    ? `${name} is a Pro theme. Upgrade to use it - Free includes Precision Index and Field Notes.`
-    : `${name} is a Pro theme. Pro upgrades are coming soon - Free includes Precision Index and Field Notes.`;
+    ? `${name} is a Pro theme. Upgrade to use it \u2014 Free includes Precision Index and Field Notes.`
+    : `${name} is a Pro theme. Pro upgrades are coming soon \u2014 Free includes Precision Index and Field Notes.`;
 }
 
 export const FOOTER_BADGE_LOCK_NOTICE = "Hiding the footer badge is a Pro feature. Pro upgrades are coming soon.";

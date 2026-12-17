@@ -145,13 +145,21 @@ describe("Dashboard tabs and design system", () => {
     expect(mobile).not.toMatch(/\.actionbar__actions\s+\.menu\s*\{\s*display:none/);
   });
 
-  it("loads the Editorial Ink type trio for the dashboard layout", () => {
+  it("loads the self-hosted Editorial Ink type trio for the dashboard layout", () => {
     const page = read("../src/pages/dashboard/index.astro");
     expect(page).toContain('import BaseLayout from "../../layouts/BaseLayout.astro"');
-    for (const family of ["Instrument+Sans", "Fraunces", "IBM+Plex+Mono"]) {
-      expect(page).toContain(family);
-    }
+    expect(page).toContain("marketingFonts={false}");
+    expect(page).not.toContain("fonts.googleapis.com");
     const ink = read("../src/styles/editorial-ink.css");
+    for (const file of [
+      "/fonts/instrument-sans-latin-var.woff2",
+      "/fonts/fraunces-latin-500.woff2",
+      "/fonts/ibm-plex-mono-latin-400-normal.woff2",
+      "/fonts/ibm-plex-mono-latin-500-normal.woff2",
+      "/fonts/ibm-plex-mono-latin-600.woff2",
+    ]) {
+      expect(ink).toContain(file);
+    }
     expect(ink).toContain('"Instrument Sans"');
     expect(ink).toContain('"Fraunces"');
     expect(ink).toContain('"IBM Plex Mono"');
@@ -480,7 +488,7 @@ describe("Overview states", () => {
   it("keeps editorial serif sizing for empty and error headlines inside cards", () => {
     const css = read("../src/styles/dashboard.css");
     expect(css).toContain(
-      ".card h2.empty__serif{font-family:var(--serif);font-size:26px;font-weight:400}",
+      ".card h2.empty__serif{font-family:var(--font-display);font-size:26px;font-weight:500}",
     );
   });
 });
