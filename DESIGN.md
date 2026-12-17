@@ -13,6 +13,81 @@ Profile B — international / general. Audience is price-sensitive: keep claims 
 - **No Supabase.** Cloudflare D1 is already the managed SQL database in this project (SQLite via Drizzle) and remains the source of truth. Cloudflare does not offer a native managed Postgres; using Postgres would mean Hyperdrive plus an external provider. That adds cost and operational surface without a current need.
 - **Clerk is removed.** Accounts are our own email/password flow: PBKDF2-SHA256 password hashes, opaque sessions stored in D1 (`sessions.token_hash` = SHA-256 of the cookie token), and an HttpOnly, SameSite=Lax `monogram_session` cookie. Middleware resolves the session only on protected app routes.
 
+## Design Tokens & Visual System (2026-12)
+
+**Direction:** warm editorial, quiet authority. Warm paper neutrals carry the layout, one oxblood red accent marks action and state, Newsreader carries display type, Plus Jakarta Sans handles UI/body copy, and mono is reserved for addresses, labels, and numbers.
+
+**Brand accent rule:** the primary accent is oxblood red `#9F1D2C`. Do not use green, purple/violet/indigo, or orange as a brand accent (orange was explicitly rejected). Semantic success/warning/danger colors are allowed only for state, never decoration. Do not add decorative grid overlays, glow gradients, glassy chrome, or additional accent hues.
+
+**Source of truth:** `src/styles/marketing.css` (`.mk-page` token block), `src/styles/global.css` (`@theme` font stacks), and `src/themes/registry.ts` (portfolio theme accents). Reuse the tokens below; do not re-declare the same hex values on new surfaces.
+
+### Color tokens
+
+| Token | Value | Use |
+| :--- | :--- | :--- |
+| `--mk-paper` | `#FBFAF7` | Default page surface for marketing and auth |
+| `--mk-surface-dark` | `#171310` | Final CTA band, featured plan card, auth aside |
+| `--mk-ink` | `#1A1714` | Headings and primary text |
+| `--mk-body` | `#57534E` | Body copy on light surfaces |
+| `--mk-muted` | `#6F665D` | Meta, captions, secondary labels |
+| `--mk-line` | `#E7E1D8` | Hairlines, dividers, card rings |
+| `--mk-wash` | `#F6F2EC` | Quiet alternating section wash |
+| `--mk-accent` | `#9F1D2C` | Primary CTA, active nav, links, focus, brand mark |
+| `--mk-accent-strong` | `#7F1522` | Accent text, hover/pressed CTA, selected labels |
+| `--mk-accent-soft` | `#FBF1F2` | Selected/soft accent surfaces, chips, callouts |
+| On-accent | `#FFFFFF` | Text on accent and dark surfaces |
+
+**Warm slate ramp.** `.mk-page` remaps Tailwind's slate variables so existing `text-slate-*` / `border-slate-*` utilities warm up on marketing surfaces:
+
+| Step | 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Hex | `#FAF8F5` | `#F3EFE9` | `#E7E1D8` | `#D6CEC2` | `#A8A095` | `#6F665D` | `#57534E` | `#3F3933` | `#2A2420` | `#1A1714` | `#110F0D` |
+
+**Accent ramp (legacy blue alias).** `.mk-page` also remaps Tailwind's `blue-*` variables to the oxblood ramp so older marketing markup resolves to the current accent. New work should prefer the semantic `--mk-accent*` tokens.
+
+| Step | 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Hex | `#FBF1F2` | `#F8E1E4` | `#F0C2C8` | `#E09AA4` | `#CB6473` | `#B33A4A` | `#9F1D2C` | `#7F1522` | `#65101B` | `#4E0C15` | `#2F060B` |
+
+Semantic state colors stay outside the brand accent: success `#10B981` dot / `#047857` text, warning `#F59E0B` / `#B45309`, danger `#EF4444` / `#DC2626`. Keep them to validation, availability, and destructive actions.
+
+### Typography
+
+| Role | Family / token | Current usage |
+| :--- | :--- | :--- |
+| Display | `Newsreader` (self-hosted; 400/600/italic) via `.mk-display` | Hero 42/54/60px, tracking `-0.038em`; section H2 34/44px, tracking `-0.03em`; card H3 21–28px; `font-weight: 600`, `font-synthesis: none` |
+| Body / UI | `Plus Jakarta Sans` (self-hosted 400/600/700/800) | Body 15–17px, line-height 1.5–1.65; labels 13px; meta 12–13.5px |
+| Mono | `JetBrains Mono` → `IBM Plex Mono` fallback (`font-mono`) | Addresses, badges, step numbers, tabular figures at 11–12.5px |
+
+Use at most two families per screen (display + sans; mono only for technical labels). Body copy is at least 16px on marketing surfaces, long prose line-height 1.65, and measure capped near 65ch. Prefer 45–75 characters per prose line.
+
+### Spacing, layout, radius, depth
+
+- **Spacing scale:** 4px base — `4 / 8 / 12 / 16 / 24 / 32 / 48 / 64`. Keep to at most six values per screen; section padding is currently 72px mobile / 96px desktop (`py-18` / `py-24`), page gutters 16px / 24px, content max width 1200px.
+- **Radii tokens:** `--mk-radius-sm: 8px` (marks/chips), `--mk-radius-md: 12px` (inputs/controls), `--mk-radius-lg: 16px` (panels), `--mk-radius-card: 22px` (cards), `--mk-radius-band: 28px` (CTA band), `--mk-radius-pill: 999px` (buttons, badges). Do not introduce a new radius set.
+- **Depth:** flat by default. Ring `0 0 0 1px rgb(26 23 20 / 0.08)` plus `0 1px 2px rgb(26 23 20 / 0.04)` for cards; `0 24px 48px -28px rgb(26 23 20 / 0.3)` for lifted cards; `0 28px 60px -36px rgb(26 23 20 / 0.6)` for dark panels. No colored glow shadows.
+- **Focus:** 2px solid `--mk-accent` with 3px offset on links/buttons/inputs (inputs also get an accent focus ring). Every interactive element must show a visible keyboard focus state.
+- **Layout/breakpoints:** Tailwind defaults (`sm 640`, `md 768`, `lg 1024`, `xl 1280`); design mobile-first at 320/360px and verify no horizontal scroll.
+
+### Motion
+
+`--mk-ease: cubic-bezier(0.22, 1, 0.36, 1)` for entrances and lifts; `--mk-ease-out: cubic-bezier(0.16, 1, 0.3, 1)` for reveals. Micro-interactions 150–200ms, transitions up to 300ms, hero entrance 760ms, scroll reveals up to 900ms. Hover lift ≤3px; active press scales to 0.97. Never loop decorative motion; honor `prefers-reduced-motion` everywhere.
+
+### Surface rules and primitives
+
+- Put `.mk-page` on the `<body>` of marketing/auth surfaces to receive the token scope and Tailwind color remaps. Dashboard/wizard surfaces that adopt these tokens should do the same (or promote the tokens to `:root`) instead of copying hex values.
+- One primary filled accent action above the fold per screen; secondary actions are quieter (secondary/ghost). Header auth actions stay secondary so the hero claim input owns the primary action.
+- Cards group by proximity; removing a border must not break grouping. No gray text on accent-soft backgrounds. No placeholder-only labels.
+- Reuse `.mk-btn` (primary/secondary/ghost/light/outline-light; sm/md/lg), `.mk-card`, `.mk-input`, `.mk-seg`, `.mk-badge`, and `.mk-eyebrow` rather than drawing new primitives.
+- **Portfolio theme accents are separate from the app accent.** Keep `profile.theme.accentColor` and the registry defaults below; do not overwrite a user's theme accent with the brand accent:
+
+| Theme ID | Name | Tier | Default accent |
+| :--- | :--- | :--- | :--- |
+| `precision-index` | Precision Index | Free | `#0F172A` |
+| `field-notes` | Field Notes | Free | `#6B4F3A` |
+| `gallery-room` | Gallery Room | Pro | `#B45309` |
+| `editorial-profile` | Editorial Profile | Pro | `#7C2D12` |
+
 ---
 
 ## 1. Product Positioning & V1 Boundaries
@@ -37,7 +112,7 @@ Non-technical professionals (doctors, researchers, consultants, freelancers, edu
 | :--- | :--- | :--- |
 | Portfolio Count | 1 portfolio | 1 portfolio (V1) |
 | Hosting & HTTPS | `username.monogram.cv` | `username.monogram.cv` + 1 Custom Domain (`CNAME`) |
-| Portfolio Themes | 2 starter themes (`Clean Swiss`, `Compact Showcase`) | All 4 themes (`+ Editorial Serif`, `Warm Minimal`) |
+| Portfolio Themes | 2 starter themes (`Precision Index`, `Field Notes`) | All 4 themes (`+ Gallery Room`, `Editorial Profile`) |
 | Media Uploads (R2) | Avatar + up to 4 project thumbnails | Avatar + up to 8 project thumbnails |
 | QR Code Download | Included (SVG + PNG) | Included (SVG + PNG) |
 | Footer Attribution | `"Built with monogram.cv"` shown | Option to hide footer attribution |
@@ -156,10 +231,10 @@ export type ProfessionPreset =
   | "general";
 
 export type ThemeId =
-  | "clean-swiss"      // Free
-  | "compact-showcase" // Free
-  | "editorial-serif"  // Pro
-  | "warm-minimal";    // Pro
+  | "precision-index"   // Free
+  | "field-notes"       // Free
+  | "gallery-room"      // Pro
+  | "editorial-profile"; // Pro
 
 export type SectionKey =
   | "about"
@@ -267,10 +342,10 @@ export interface PortfolioSchemaV1 {
 
 ### Curated V1 Theme System
 All 4 themes are pure Preact components sharing semantic layout primitives (`Container`, `MonogramAvatar`, `SectionHeader`, `SafeLink`), differing via CSS tokens, typography pairings (system/self-hosted `@fontsource` WOFF2 bundled as static assets), and grid arrangement:
-1. **`clean-swiss` (Free):** Crisp sans-serif (`Inter` / `Plus Jakarta Sans`), structured grid, high-contrast neutral surfaces—great default for consultants & freelancers.
-2. **`compact-showcase` (Free):** Dense, scannable two-column desktop / card-first mobile layout—ideal for clinicians and independent specialists.
-3. **`editorial-serif` (Pro):** Classic editorial serif headings (`Instrument Serif` / `Newsreader`) paired with clean sans body, generous whitespace—tailored for academics, authors, and doctors.
-4. **`warm-minimal` (Pro):** Warm off-white paper canvas (`#FAF8F5`), muted terracotta/sage accents, quiet luxury pacing—tailored for coaches, therapists, and creatives.
+1. **`precision-index` (Free, accent `#0F172A`):** Evidence-first rail, measured work matrix, dated credentials; crisp sans-serif on an off-white paper field.
+2. **`field-notes` (Free, accent `#6B4F3A`):** Single-column notes, timeline, dated case notes and FAQ; warm brown accent with quiet paper texture.
+3. **`gallery-room` (Pro, accent `#B45309`):** Image-led cover, asymmetric gallery mosaic and project chapters; dark cover treatment with amber accent.
+4. **`editorial-profile` (Pro, accent `#7C2D12`):** Long-form magazine spread, essays and annotated bibliography; serif headings, rust-brown accent, generous measure.
 
 ---
 

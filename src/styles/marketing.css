@@ -9,9 +9,17 @@
   --mk-muted: #6f665d;
   --mk-line: #e7e1d8;
   --mk-wash: #f6f2ec;
+  --mk-paper: #fbfaf7;
+  --mk-surface-dark: #171310;
   --mk-accent: #9f1d2c;
   --mk-accent-strong: #7f1522;
   --mk-accent-soft: #fbf1f2;
+  --mk-radius-sm: 8px;
+  --mk-radius-md: 12px;
+  --mk-radius-lg: 16px;
+  --mk-radius-card: 22px;
+  --mk-radius-band: 28px;
+  --mk-radius-pill: 999px;
   --mk-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --mk-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -534,7 +542,7 @@
 }
 
 .mk-plan--featured {
-  background: #171310;
+  background: var(--mk-surface-dark);
   color: #ece7e1;
   box-shadow:
     0 0 0 1px rgb(255 255 255 / 0.08),
@@ -568,7 +576,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 28px;
-  background: #171310;
+  background: var(--mk-surface-dark);
 }
 
 /* Scroll reveal variants (base contract lives in global.css). */
@@ -581,7 +589,7 @@ html[data-motion="ready"] .mk-page [data-reveal="scale"]:not(.is-visible) { tran
 .mk-auth-aside {
   position: relative;
   overflow: hidden;
-  background: #171310;
+  background: var(--mk-surface-dark);
 }
 
 .mk-input {
