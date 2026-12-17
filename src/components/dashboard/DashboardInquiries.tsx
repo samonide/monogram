@@ -107,7 +107,7 @@ ${row.message}`;
   if (status === "error") {
     return (
       <section class="card card--pad" role="alert">
-        <h1>We could not load your inquiries.</h1>
+        <h2>We could not load your inquiries.</h2>
         <p>{error ?? "The connection was interrupted. Your messages are not lost."}</p>
         <button type="button" class="btn btn--primary" style="margin-top:12px" onClick={onReload}>
           Try again

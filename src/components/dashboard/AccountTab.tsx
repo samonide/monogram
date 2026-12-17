@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import type { Plan } from "../../lib/schema/portfolio";
+import { useModalA11y } from "./useModalA11y";
 
 export interface AccountTabProps {
   email: string | null;
@@ -24,8 +25,11 @@ export function AccountTab({
   onSignOut,
 }: AccountTabProps) {
   const [clerkUnavailable, setClerkUnavailable] = useState(!hasClerk);
-  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const signOutDialogRef = useModalA11y(confirmSignOut, () => {
+    if (!busy) setConfirmSignOut(false);
+  });
   const [error, setError] = useState<string | null>(null);
   const initial = (email?.trim()?.[0] ?? "A").toUpperCase();
 
@@ -140,7 +144,7 @@ export function AccountTab({
 
       {confirmSignOut && (
         <div class="modal-backdrop">
-          <div role="dialog" aria-modal="true" aria-labelledby="signout-h" class="modal">
+          <div ref={signOutDialogRef} role="dialog" aria-modal="true" aria-labelledby="signout-h" class="modal">
             <h2 id="signout-h">Sign out of Monogram?</h2>
             <p>You will return to the sign-in page. Your saved portfolio stays on your account.</p>
             <div class="row" style="justify-content:flex-end;margin-top:16px">

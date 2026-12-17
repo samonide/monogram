@@ -43,6 +43,7 @@ import { ShareTab } from "./ShareTab";
 import { DomainsTab } from "./DomainsTab";
 import { BillingTab } from "./BillingTab";
 import { AccountTab } from "./AccountTab";
+import { useModalA11y } from "./useModalA11y";
 
 export { DASHBOARD_TABS, parseDashboardTab };
 export type { DashboardTab };
@@ -133,6 +134,11 @@ export function DashboardApp({
   const [inquiriesError, setInquiriesError] = useState<string | null>(null);
   const [dirtyGuard, setDirtyGuard] = useState<{ nextTab: DashboardTab; section?: EditorSection } | null>(null);
   const [headerSignOutOpen, setHeaderSignOutOpen] = useState(false);
+  const [editorFocus, setEditorFocus] = useState<"theme" | "publish" | null>(null);
+  const dirtyDialogRef = useModalA11y(Boolean(dirtyGuard), () => setDirtyGuard(null));
+  const headerSignOutDialogRef = useModalA11y(headerSignOutOpen, () => {
+    setHeaderSignOutOpen(false);
+  });
   const [signingOut, setSigningOut] = useState(false);
   const tabRef = useRef(tab);
   tabRef.current = tab;
@@ -265,8 +271,6 @@ export function DashboardApp({
         : parseSignUpContext("");
 
       if (serverPortfolio) {
-        clearWizardDraft();
-        setLocalDraft(null);
         applyPortfolio(serverPortfolio, nextUser, serverDomain, { syncDraft: true });
         void loadInquiries(true);
         return;
@@ -493,10 +497,26 @@ export function DashboardApp({
     setPublishing(true);
     setActionError(null);
     try {
-      const saved = await persistDraft(cleaned);
+      let saved: PortfolioRecord;
+      try {
+        saved = await persistDraft(cleaned);
+      } catch (err) {
+        const detail = err instanceof Error && err.message ? ` ${err.message}` : "";
+        setActionError({
+          message: `We could not save your draft before publishing.${detail}`,
+          retry: () => void publish(),
+        });
+        return;
+      }
       const { status: code, body } = await fetchJson("/api/portfolio/publish", { method: "POST" });
       if (code !== 200) {
-        throw new Error(typeof body.error === "string" ? body.error : "Could not publish.");
+        const detail =
+          typeof body.error === "string" && body.error ? body.error : "Could not publish.";
+        setActionError({
+          message: `We could not publish: ${detail} Your draft is saved.`,
+          retry: () => void publish(),
+        });
+        return;
       }
       const published = (body.portfolio as PortfolioRecord) ?? saved;
       applyPortfolio(published, undefined, undefined, { syncDraft: true });
@@ -505,9 +525,10 @@ export function DashboardApp({
         : buildPortfolioUrl(published.slug, appHost);
       setPublishedUrl(live);
       setSavedFlash(false);
-    } catch {
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? ` ${err.message}` : "";
       setActionError({
-        message: "We could not publish. Your draft is saved.",
+        message: `We could not publish. Your draft is saved.${detail}`,
         retry: () => void publish(),
       });
     } finally {
@@ -610,7 +631,7 @@ export function DashboardApp({
     setConflictBusy(true);
     setActionError(null);
     try {
-      await finishClaim(localDraft, localDraft.slug);
+      await finishClaim(localDraft, carriedHandle ?? localDraft.slug);
     } catch (err) {
       setActionError({
         message: err instanceof Error ? err.message : "Could not claim your page.",
@@ -706,11 +727,10 @@ export function DashboardApp({
         Clerk?: { signOut?: (opts?: { redirectUrl?: string }) => Promise<void> | void };
       }
     ).Clerk;
-    if (clerk?.signOut) {
-      await clerk.signOut({ redirectUrl: "/" });
-    } else {
-      window.location.href = "/";
+    if (!clerk?.signOut) {
+      throw new Error("We could not sign you out. Please try again.");
     }
+    await clerk.signOut({ redirectUrl: "/sign-in" });
   };
 
   const plan = planFromUser(user);
@@ -876,7 +896,7 @@ export function DashboardApp({
 
       {dirtyNext && (
         <div class="modal-backdrop">
-          <div role="dialog" aria-modal="true" aria-labelledby="dirty-h" class="modal">
+          <div ref={dirtyDialogRef} role="dialog" aria-modal="true" aria-labelledby="dirty-h" class="modal">
             <h2 id="dirty-h">Discard unsaved changes?</h2>
             <p>Your latest edits will be lost.</p>
             <div class="row" style="justify-content:flex-end;margin-top:16px">
@@ -906,7 +926,7 @@ export function DashboardApp({
 
       {headerSignOutOpen && (
         <div class="modal-backdrop">
-          <div role="dialog" aria-modal="true" aria-labelledby="header-signout-h" class="modal">
+          <div ref={headerSignOutDialogRef} role="dialog" aria-modal="true" aria-labelledby="header-signout-h" class="modal">
             <h2 id="header-signout-h">Sign out of Monogram?</h2>
             <p>You will return to the sign-in page. Your saved portfolio stays on your account.</p>
             <div class="row" style="justify-content:flex-end;margin-top:16px">
@@ -961,7 +981,7 @@ export function DashboardApp({
   if (status === "error") {
     return shell(
       <section class="card card--pad" role="alert">
-        <h1 class="empty__serif" style="text-align:left">We could not load your dashboard.</h1>
+        <h2 class="empty__serif" style="text-align:left">We could not load your dashboard.</h2>
         <p>{loadError ?? "The connection was interrupted. Your page is still safe."}</p>
         <button type="button" class="btn btn--primary" style="margin-top:12px" onClick={() => void load()}>
           Try again
@@ -970,7 +990,11 @@ export function DashboardApp({
     );
   }
 
-  const goEditor = (section: EditorSection = "identity") => {
+  const goEditor = (
+    section: EditorSection = "identity",
+    focus: "theme" | "publish" | null = null,
+  ) => {
+    setEditorFocus(focus);
     changeTab("editor", section);
   };
 
@@ -986,6 +1010,7 @@ export function DashboardApp({
       return (
         <OverviewTab
           appHost={appHost}
+          liveUrl={liveUrl}
           plan={plan}
           planLabel={planLabel}
           portfolio={portfolio}
@@ -1032,7 +1057,7 @@ export function DashboardApp({
       if (!profileReady || !profile || !portfolio) {
         return (
           <section class="card card--pad">
-            <h1 class="empty__serif" style="text-align:left">No page yet.</h1>
+            <h2 class="empty__serif" style="text-align:left">No page yet.</h2>
             <p>Start with your details, choose a theme and publish. Your page will appear here.</p>
             <button type="button" class="btn btn--primary" style="margin-top:12px" onClick={() => goWizard(carriedHandle ?? undefined)}>
               Build your page
@@ -1066,6 +1091,8 @@ export function DashboardApp({
           onUnpublish={unpublish}
           onOpenQr={() => changeTab("share")}
           onSeePro={() => changeTab("billing")}
+          initialFocus={editorFocus}
+          onInitialFocusHandled={() => setEditorFocus(null)}
         />
       );
     }
@@ -1088,7 +1115,7 @@ export function DashboardApp({
       if (!profileReady || !portfolio) {
         return (
           <section class="card card--pad">
-            <h1 class="empty__serif" style="text-align:left">No page yet.</h1>
+            <h2 class="empty__serif" style="text-align:left">No page yet.</h2>
             <p>Build your page first, then copy the link or download its QR code.</p>
             <button type="button" class="btn btn--primary" style="margin-top:12px" onClick={() => goWizard(carriedHandle ?? undefined)}>
               Build your page

@@ -23,6 +23,7 @@ import {
   resolveThemeForPlan,
   readPendingTheme,
   readSelectedTheme,
+  signUpThemeChoiceHref,
   writePendingTheme,
   writeSelectedTheme,
 } from "../src/lib/dashboard/state";
@@ -129,6 +130,83 @@ describe("Dashboard tabs and design system", () => {
     expect(css).toContain("min-height:44px");
   });
 
+  it("dashboard CSS keeps text at 11px or larger, defines the focus token and keeps compact buttons 40px", () => {
+    const css = read("../src/styles/dashboard.css");
+    const sizes = Array.from(css.matchAll(/font-size:([\d.]+)px/g)).map((match) => Number(match[1]));
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(11);
+    expect(css).toMatch(/--focus:#[0-9A-Fa-f]{6}/);
+    const compact = css.match(/\.btn--sm\{[^}]*min-height:(\d+)px/);
+    expect(compact).not.toBeNull();
+    expect(Number(compact![1])).toBeGreaterThanOrEqual(40);
+    expect(css).not.toContain(".actionbar__actions .menu{display:none}");
+    const mobile = css.slice(css.indexOf("@media (max-width:767px)"));
+    expect(mobile).not.toMatch(/\.actionbar__actions\s+\.menu\s*\{\s*display:none/);
+  });
+
+  it("loads the display font used by the dashboard layout", () => {
+    const layout = read("../src/layouts/BaseLayout.astro");
+    expect(layout).toContain("Bricolage+Grotesque");
+    expect(read("../src/pages/dashboard/index.astro")).toContain('import BaseLayout from "../../layouts/BaseLayout.astro"');
+    expect(read("../src/styles/dashboard.css")).toContain('--display:"Bricolage Grotesque"');
+  });
+
+  it("shared modal hook wires focus move, trap, Escape and restore for all plain-div dialogs", () => {
+    const hook = read("../src/components/dashboard/useModalA11y.ts");
+    for (const piece of [
+      "firstFocusable.focus()",
+      'event.key === "Escape"',
+      'event.key !== "Tab"',
+      "event.shiftKey",
+      "previous.focus()",
+      'document.addEventListener("keydown", onKeyDown)',
+    ]) {
+      expect(hook).toContain(piece);
+    }
+    const expectations: Array<[string, string[]]> = [
+      ["../src/components/dashboard/DashboardApp.tsx", ['ref={dirtyDialogRef} role="dialog"', 'ref={headerSignOutDialogRef} role="dialog"']],
+      ["../src/components/dashboard/DashboardEditor.tsx", ['ref={unpublishDialogRef} role="dialog"']],
+      ["../src/components/dashboard/DomainsTab.tsx", ['ref={removeDialogRef} role="dialog"']],
+      ["../src/components/dashboard/AccountTab.tsx", ['ref={signOutDialogRef} role="dialog"']],
+    ];
+    for (const [rel, needles] of expectations) {
+      const source = read(rel);
+      expect(source, rel).toContain("import { useModalA11y }");
+      for (const needle of needles) expect(source, rel).toContain(needle);
+    }
+  });
+
+  it("dashboard app preserves wizard drafts, claims carried handles, signs out safely and reports publish failures honestly", () => {
+    const source = read("../src/components/dashboard/DashboardApp.tsx");
+    const serverBlock = source.slice(
+      source.indexOf("if (serverPortfolio) {"),
+      source.indexOf("const storedDraft"),
+    );
+    expect(serverBlock).not.toContain("clearWizardDraft");
+    expect(serverBlock).not.toContain("setLocalDraft(null)");
+    expect(source).toContain("await finishClaim(localDraft, carriedHandle ?? localDraft.slug)");
+    expect(source).toContain("We could not sign you out. Please try again.");
+    expect(source).toContain('redirectUrl: "/sign-in"');
+    expect(source).not.toContain('window.location.href = "/"');
+    expect(source).toContain("We could not save your draft before publishing.");
+    expect(source).toContain("We could not publish: ${detail} Your draft is saved.");
+    expect(source).toContain("const detail =");
+  });
+
+  it("first-run checklist routes theme and publish steps to their controls", () => {
+    const overview = read("../src/components/dashboard/OverviewTab.tsx");
+    expect(overview).toContain('onGoEditor("identity", "theme")');
+    expect(overview).toContain('onGoEditor("identity", "publish")');
+    const editor = read("../src/components/dashboard/DashboardEditor.tsx");
+    expect(editor).toContain('initialFocus === "theme" ? "[data-theme-option]" : "[data-publish-btn]"');
+    expect(editor).toContain("pendingDialogFocusRef");
+    expect(editor).toContain("data-publish-btn");
+    expect(read("../src/components/dashboard/DashboardPreview.tsx")).toContain("data-theme-option");
+    const app = read("../src/components/dashboard/DashboardApp.tsx");
+    expect(app).toContain("setEditorFocus(focus)");
+    expect(app).toContain("initialFocus={editorFocus}");
+  });
+
   it("no banned placeholder strings or old slate utilities remain in dashboard customer source", () => {
     const files = [
       "../src/components/dashboard/DashboardApp.tsx",
@@ -162,6 +240,7 @@ describe("sign-up carried state", () => {
     expect(context).toEqual({
       handle: "dr-maya-chen",
       theme: "gallery-room",
+      unknownTheme: null,
       plan: "pro",
       cycle: "annual",
       redirectUrl: "/dashboard?onboarding=claim",
@@ -187,7 +266,14 @@ describe("sign-up carried state", () => {
     );
     expect(
       buildSignUpDestination(
-        { handle: "dr-maya-chen", theme: "field-notes", plan: "free", cycle: null, redirectUrl: null },
+        {
+          handle: "dr-maya-chen",
+          theme: "field-notes",
+          unknownTheme: null,
+          plan: "free",
+          cycle: null,
+          redirectUrl: null,
+        },
         "/dashboard?tab=overview",
       ),
     ).toBe("/dashboard?tab=overview&handle=dr-maya-chen&theme=field-notes&plan=free");
@@ -208,6 +294,43 @@ describe("sign-up carried state", () => {
     expect(signUpSource).toContain("buildSignUpDestination");
     expect(signUpSource).toContain("initialValues");
     expect(signUpSource).toContain("Pro theme");
+  });
+
+  it("flags unknown themes and offers explicit Free-theme choices on the sign-up page", () => {
+    const context = parseSignUpContext("?theme=mystery-theme&handle=jane", "https://monogram-cv.pages.dev");
+    expect(context.theme).toBeNull();
+    expect(context.unknownTheme).toBe("mystery-theme");
+    expect(context.handle).toBe("jane");
+    expect(buildSignUpDestination(context, "/dashboard")).toBe("/dashboard?tab=overview&handle=jane");
+
+    const fieldNotes = new URL(
+      signUpThemeChoiceHref("?theme=gallery-room&handle=jane&plan=pro&cycle=annual&redirect_url=%2Fdashboard", "field-notes"),
+      "https://monogram-cv.pages.dev",
+    );
+    expect(fieldNotes.pathname).toBe("/sign-up");
+    expect(fieldNotes.searchParams.get("theme")).toBe("field-notes");
+    expect(fieldNotes.searchParams.get("plan")).toBe("free");
+    expect(fieldNotes.searchParams.has("cycle")).toBe(false);
+    expect(fieldNotes.searchParams.get("handle")).toBe("jane");
+    expect(fieldNotes.searchParams.get("redirect_url")).toBe("/dashboard");
+
+    const keep = new URL(
+      signUpThemeChoiceHref("?theme=gallery-room&handle=jane&plan=pro&cycle=annual", "keep"),
+      "https://monogram-cv.pages.dev",
+    );
+    expect(keep.searchParams.has("theme")).toBe(false);
+    expect(keep.searchParams.get("plan")).toBe("free");
+    expect(keep.searchParams.has("cycle")).toBe(false);
+
+    const signUpSource = read("../src/pages/sign-up/[...slug].astro");
+    expect(signUpSource).toContain("That theme is not available. You can choose one after signing up.");
+    expect(signUpSource).toContain("Continue with Field Notes");
+    expect(signUpSource).toContain("Keep my choice");
+    expect(signUpSource).toContain('data-theme-choice="field-notes"');
+    expect(signUpSource).toContain('data-theme-choice="keep"');
+    expect(signUpSource).toContain("data-pending-theme");
+    expect(signUpSource).toContain("writePendingTheme(theme)");
+    expect(signUpSource).toContain("clearPendingTheme()");
   });
 });
 
@@ -298,6 +421,40 @@ describe("Overview states", () => {
     expect(primaryButtonCount(html)).toBe(1);
     expect(html).not.toContain("Your page is not built yet.");
   });
+
+  it("existing portfolio shows the pending Pro theme notice with review and dismiss", () => {
+    const portfolio = makePortfolio({ themeId: "field-notes" });
+    const html = render(
+      <OverviewTab
+        {...baseProps}
+        portfolio={portfolio}
+        profile={portfolio.draftJson}
+        slug="jane-doe"
+        isPublished={true}
+        pendingThemeId="gallery-room"
+      />,
+    );
+    expect(html).toContain("Gallery Room is saved for when Pro launches. Your page will start on Field Notes.");
+    expect(html).toContain("Review your theme");
+    expect(html).toContain("Dismiss");
+    expect(html).toContain("Pending Pro theme");
+  });
+
+  it("displays the custom-domain live URL instead of the internal app path when active", () => {
+    const portfolio = makePortfolio();
+    const html = render(
+      <OverviewTab
+        {...baseProps}
+        portfolio={portfolio}
+        profile={portfolio.draftJson}
+        slug="jane-doe"
+        isPublished={true}
+        liveUrl="https://drjane.com/"
+      />,
+    );
+    expect(html).toContain("https://drjane.com/");
+    expect(html).not.toContain("monogram-cv.pages.dev/p/jane-doe");
+  });
 });
 
 describe("Editor and preview", () => {
@@ -335,6 +492,8 @@ describe("Editor and preview", () => {
     expect(html).toContain('role="tabpanel"');
     expect(html).toContain('id="editor-tab-work"');
     expect(html).toContain('aria-controls="editor-panel-work"');
+    expect((html.match(/aria-controls=/g) ?? []).length).toBe(1);
+    expect(html).not.toContain('aria-controls="editor-panel-identity"');
     expect(html).toContain('aria-selected="true"');
     expect(html).toContain("Unsaved changes");
     expect(html).toContain("Publish updates");
@@ -352,6 +511,86 @@ describe("Editor and preview", () => {
     expect(identityHtml).toContain("Upload image");
     expect(identityHtml).toContain("Profile image");
     expect(identityHtml).toContain("Initials from your name. You can upload an image on any plan.");
+  });
+
+  it("editor exposes work media and URL fields plus gallery, metrics, testimonials, publications and FAQ editors", () => {
+    const base = makeValidProfile();
+    const profile = makeValidProfile({
+      work: {
+        enabled: true,
+        items: [
+          {
+            ...base.work.items[0],
+            thumbnailUrl: "https://example.test/thumb.webp",
+            body: "Body copy",
+            role: "Lead",
+            period: "2024",
+            documentUrl: "https://example.test/doc.pdf",
+            metrics: [{ label: "Recovery time", value: "-33%" }],
+            gallery: [{ url: "https://example.test/plate.jpg", alt: "Plate", caption: "Figure 1" }],
+          },
+        ],
+      },
+      testimonials: [{ quote: "Great work done here", author: "Client", role: "Director" }],
+      publications: [{ title: "Paper", venue: "Journal", year: "2025", doi: "10.1000/xyz", url: "https://example.test/paper" }],
+      faq: [{ question: "How do I book?", answer: "Use the form." }],
+    });
+    const workHtml = renderEditor({ profile, activeSection: "work" });
+    for (const label of [
+      "Thumbnail URL",
+      "Body (optional)",
+      "Role (optional)",
+      "Period (optional)",
+      "Document URL (optional)",
+      "Metrics (up to 6)",
+      "Gallery (up to 8)",
+      "+ Add metric",
+      "+ Add gallery image",
+    ]) {
+      expect(workHtml, label).toContain(label);
+    }
+    expect(workHtml).toContain("https://example.test/thumb.webp");
+    expect(workHtml).toContain("Recovery time");
+    expect(workHtml).toContain("Plate");
+
+    const highlightsHtml = renderEditor({ profile, activeSection: "highlights" });
+    expect(highlightsHtml).toContain("Testimonials (up to 4)");
+    expect(highlightsHtml).toContain("Great work done here");
+    expect(highlightsHtml).toContain("+ Add testimonial");
+
+    const credentialsHtml = renderEditor({ profile, activeSection: "credentials" });
+    expect(credentialsHtml).toContain("Publications (up to 12)");
+    expect(credentialsHtml).toContain("Paper");
+    expect(credentialsHtml).toContain("+ Add publication");
+    expect(credentialsHtml).toContain("FAQ (up to 8)");
+    expect(credentialsHtml).toContain("How do I book?");
+    expect(credentialsHtml).toContain("+ Add FAQ");
+  });
+
+  it("associates work validation errors with title, description and URL through aria-describedby", () => {
+    const html = renderEditor({
+      fieldErrors: {
+        "field-work-items-0-title": "Title is required.",
+        "field-work-items-0-description": "Description is required.",
+        "field-work-items-0-url": "Enter a full URL.",
+      },
+    });
+    expect(html).toContain('id="field-work-items-0-title-error"');
+    expect(html).toContain('aria-describedby="field-work-items-0-title-error"');
+    expect(html).toContain('id="field-work-items-0-description-error"');
+    expect(html).toContain('aria-describedby="field-work-items-0-description-error"');
+    expect(html).toContain('id="field-work-items-0-url-error"');
+    expect(html).toContain('aria-describedby="field-work-items-0-url-error"');
+    expect(html).toMatch(/aria-invalid="true"[^>]*aria-describedby="field-work-items-0-title-error"/);
+  });
+
+  it("editor action bar and unpublish dialog display the custom-domain live URL", () => {
+    const html = renderEditor({ liveUrl: "https://drjane.com/" });
+    expect(html).toContain('<span class="actionbar__url">https://drjane.com/</span>');
+    expect(html).not.toContain("monogram-cv.pages.dev/p/jane-doe");
+    const source = read("../src/components/dashboard/DashboardEditor.tsx");
+    expect(source).toContain("const displayUrl = liveUrl || pagePath;");
+    expect(source).toContain('<span class="mono">{displayUrl}</span>');
   });
 
   it("preview dialog source has native dialog semantics, escape close, focus return and drawer hook", () => {
@@ -379,6 +618,20 @@ describe("Editor and preview", () => {
     const source = read("../src/components/dashboard/DashboardPreview.tsx");
     expect(source).toContain("is a Pro theme. Upgrade to Pro to use it.");
     expect(source).toContain("See Pro themes");
+
+    const previewHtml = render(
+      <DashboardPreview profile={makeValidProfile()} plan="free" onChange={noop} />,
+    );
+    expect(previewHtml).not.toContain("<h1");
+    expect(previewHtml).toContain("<h2");
+    for (const name of ["EditorialProfile", "FieldNotes", "GalleryRoom", "PrecisionIndex"]) {
+      const themeSource = read(`../src/themes/${name}.tsx`);
+      expect(themeSource, name).toContain('headingAs ?? "h1"');
+      expect(themeSource, name).toContain("<Heading");
+    }
+    const appSource = read("../src/components/dashboard/DashboardApp.tsx");
+    expect(appSource).not.toContain('<h1 class="empty__serif"');
+    expect(appSource).toContain('<h2 class="empty__serif"');
   });
 });
 
@@ -415,6 +668,8 @@ describe("Inquiries, Share, Domains, Billing, Account", () => {
       <DashboardInquiries inquiries={[]} status="error" error="Offline" enabled={true} onReload={noop} onUpdateStatus={async () => undefined} />,
     );
     expect(errorHtml).toContain("We could not load your inquiries.");
+    expect(errorHtml).not.toContain("<h1");
+    expect(errorHtml).toContain("<h2>We could not load your inquiries.</h2>");
     expect(errorHtml).toContain("Try again");
   });
 

@@ -17,12 +17,14 @@ import {
 export function FieldNotes({
   profile,
   showBadge,
+  headingAs,
   previewAvatarDataUrl,
   appHost,
   portfolioId,
   portfolioSlug,
   inquiryFormState,
 }: ThemeProps) {
+  const Heading = headingAs ?? "h1";
   const accent = accentOf(profile);
   const identity = profile.identity;
   const availability = availabilityLabel(profile);
@@ -61,9 +63,9 @@ export function FieldNotes({
           <p class="field-eyebrow">Field Notes</p>
           <div class="mt-5 grid gap-6 sm:grid-cols-[minmax(0,1fr)_9.5rem] sm:items-start">
             <div>
-              <h1 class="font-serif text-4xl leading-[1.05] font-semibold tracking-[-0.02em]">
+              <Heading class="font-serif text-4xl leading-[1.05] font-semibold tracking-[-0.02em]">
                 {identity.fullName}
-              </h1>
+              </Heading>
               <p class="mt-2 text-lg font-semibold">{identity.headline}</p>
               {(identity.location || profile.languages?.length) && (
                 <p class="mt-2 text-sm opacity-70">

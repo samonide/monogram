@@ -65,6 +65,7 @@ export function DashboardPreview({
               <button
                 key={theme.id}
                 type="button"
+                data-theme-option
                 class={`chip ${selected ? "chip--soft" : "chip--draft"} preview__theme`}
                 aria-pressed={selected}
                 onClick={() => selectTheme(theme.id)}
@@ -122,7 +123,7 @@ export function DashboardPreview({
           }`}
         >
           <div ref={containerRef}>
-            <ThemeComponent profile={profile} showBadge={showBadge} />
+            <ThemeComponent profile={profile} showBadge={showBadge} headingAs="h2" />
           </div>
         </div>
       </div>

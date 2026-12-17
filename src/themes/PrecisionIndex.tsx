@@ -17,12 +17,14 @@ import {
 export function PrecisionIndex({
   profile,
   showBadge,
+  headingAs,
   previewAvatarDataUrl,
   appHost,
   portfolioId,
   portfolioSlug,
   inquiryFormState,
 }: ThemeProps) {
+  const Heading = headingAs ?? "h1";
   const accent = accentOf(profile);
   const identity = profile.identity;
   const availability = availabilityLabel(profile);
@@ -67,9 +69,9 @@ export function PrecisionIndex({
               eager
             />
           </div>
-          <h1 class="mt-5 text-3xl leading-[1.05] font-extrabold tracking-[-0.03em]">
+          <Heading class="mt-5 text-3xl leading-[1.05] font-extrabold tracking-[-0.03em]">
             {identity.fullName}
-          </h1>
+          </Heading>
           <p class="mt-2 text-base leading-snug font-semibold">{identity.headline}</p>
           {identity.location && (
             <p class="mt-2 flex items-center gap-1.5 text-sm opacity-70">

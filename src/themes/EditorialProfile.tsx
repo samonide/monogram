@@ -17,12 +17,14 @@ import {
 export function EditorialProfile({
   profile,
   showBadge,
+  headingAs,
   previewAvatarDataUrl,
   appHost,
   portfolioId,
   portfolioSlug,
   inquiryFormState,
 }: ThemeProps) {
+  const Heading = headingAs ?? "h1";
   const accent = accentOf(profile);
   const identity = profile.identity;
   const availability = availabilityLabel(profile);
@@ -64,14 +66,14 @@ export function EditorialProfile({
         <div class="grid gap-8 md:grid-cols-[minmax(0,3fr)_minmax(220px,1fr)] md:items-end">
           <div>
             <p class="editorial-eyebrow" data-reveal="opening-line">Editorial Profile</p>
-            <h1 class="editorial-title mt-4">
+            <Heading class="editorial-title mt-4">
               <span class="block" data-reveal="opening-line" style={{ "--reveal-delay": "0ms" } as CSSProperties}>
                 {identity.fullName}
               </span>
               <span class="editorial-title-sub block" data-reveal="opening-line" style={{ "--reveal-delay": "70ms" } as CSSProperties}>
                 {identity.headline}
               </span>
-            </h1>
+            </Heading>
             {bio[0] && (
               <p class="editorial-deck mt-5 max-w-[52ch]" data-reveal="opening-line" style={{ "--reveal-delay": "140ms" } as CSSProperties}>
                 {bio[0]}

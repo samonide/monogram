@@ -145,6 +145,7 @@ export function clearPendingTheme(storage?: StorageLike | null): void {
 export interface SignUpContext {
   handle: string | null;
   theme: ThemeId | null;
+  unknownTheme: string | null;
   plan: Plan | null;
   cycle: "monthly" | "annual" | null;
   redirectUrl: string | null;
@@ -164,10 +165,32 @@ export function parseSignUpContext(
   return {
     handle: handle?.ok ? handle.slug : null,
     theme: isNewThemeId(themeRaw) ? themeRaw : null,
+    unknownTheme: themeRaw && !isNewThemeId(themeRaw) ? themeRaw : null,
     plan: planRaw === "pro" || planRaw === "free" ? planRaw : null,
     cycle: cycleRaw === "monthly" || cycleRaw === "annual" ? cycleRaw : null,
     redirectUrl: sanitizeAuthRedirectUrl(params.get("redirect_url"), origin),
   };
+}
+
+/**
+ * Build the sign-up URL after an explicit theme choice on the Free path.
+ * "field-notes" keeps the account moving on the free theme; "keep" removes
+ * the Pro theme from the URL (the pending choice is stored separately).
+ */
+export function signUpThemeChoiceHref(
+  search: URLSearchParams | string,
+  choice: "field-notes" | "keep",
+): string {
+  const params = new URLSearchParams(typeof search === "string" ? search : search.toString());
+  params.delete("cycle");
+  params.set("plan", "free");
+  if (choice === "field-notes") {
+    params.set("theme", "field-notes");
+  } else {
+    params.delete("theme");
+  }
+  const query = params.toString();
+  return `/sign-up${query ? `?${query}` : ""}`;
 }
 
 export function themeName(themeId: ThemeId): string {

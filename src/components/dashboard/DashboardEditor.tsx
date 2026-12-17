@@ -10,6 +10,7 @@ import {
 } from "../../lib/dashboard/state";
 import { DashboardPreview } from "./DashboardPreview";
 import { EditorForm } from "./EditorForm";
+import { useModalA11y } from "./useModalA11y";
 
 export interface DashboardEditorProps {
   profile: PortfolioProfile;
@@ -36,6 +37,8 @@ export interface DashboardEditorProps {
   onUnpublish: () => void | Promise<void>;
   onOpenQr?: () => void;
   onSeePro?: () => void;
+  initialFocus?: "theme" | "publish" | null;
+  onInitialFocusHandled?: () => void;
 }
 
 export function DashboardEditor({
@@ -63,15 +66,20 @@ export function DashboardEditor({
   onUnpublish,
   onOpenQr,
   onSeePro,
+  initialFocus,
+  onInitialFocusHandled,
 }: DashboardEditorProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [confirmUnpublish, setConfirmUnpublish] = useState(false);
+  const unpublishDialogRef = useModalA11y(confirmUnpublish, () => setConfirmUnpublish(false));
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const pendingDialogFocusRef = useRef<"theme" | null>(null);
   const previewTriggerRef = useRef<HTMLButtonElement>(null);
   const previewCloseRef = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const busy = saving || publishing;
   const pagePath = `${appHost}${buildPortfolioPath(slug)}`;
+  const displayUrl = liveUrl || pagePath;
   const statusLabel = isPublished ? "Live" : "Draft";
   const saveStatus = saving
     ? "Saving..."
@@ -84,6 +92,22 @@ export function DashboardEditor({
           : "No changes yet";
   const saveStatusClass =
     dirty || saving || publishing ? "chip--warn" : saved ? "chip--live" : "chip--draft";
+
+  useEffect(() => {
+    if (!initialFocus) return;
+    const selector =
+      initialFocus === "theme" ? "[data-theme-option]" : "[data-publish-btn]";
+    const target = document.querySelector<HTMLElement>(selector);
+    const visible = Boolean(target && target.getClientRects().length > 0);
+    if (visible && target) {
+      target.focus();
+    } else if (initialFocus === "theme") {
+      // The inline preview (and its theme picker) is hidden on narrow screens.
+      pendingDialogFocusRef.current = "theme";
+      setPreviewOpen(true);
+    }
+    onInitialFocusHandled?.();
+  }, [initialFocus]);
 
   const closePreview = () => {
     const dialog = dialogRef.current;
@@ -103,7 +127,14 @@ export function DashboardEditor({
     } else {
       dialog.setAttribute("open", "");
     }
-    previewCloseRef.current?.focus();
+    if (pendingDialogFocusRef.current === "theme") {
+      pendingDialogFocusRef.current = null;
+      const themeOption = dialog.querySelector<HTMLElement>("[data-theme-option]");
+      if (themeOption) themeOption.focus();
+      else previewCloseRef.current?.focus();
+    } else {
+      previewCloseRef.current?.focus();
+    }
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -134,7 +165,7 @@ export function DashboardEditor({
       <div class="actionbar" aria-label="Editor actions">
         <div class="actionbar__status">
           <span class={`chip ${isPublished ? "chip--live" : "chip--draft"}`}>{statusLabel}</span>
-          <span class="actionbar__url">{pagePath}</span>
+          <span class="actionbar__url">{displayUrl}</span>
           <span class={`chip ${saveStatusClass}`} role="status">
             {saveStatus}
           </span>
@@ -180,6 +211,7 @@ export function DashboardEditor({
           <button
             type="button"
             class="btn btn--primary btn--sm"
+            data-publish-btn
             disabled={busy || offline}
             onClick={() => void onPublish()}
           >
@@ -237,7 +269,7 @@ export function DashboardEditor({
               type="button"
               role="tab"
               aria-selected={active}
-              aria-controls={`editor-panel-${section.id}`}
+              aria-controls={active ? `editor-panel-${section.id}` : undefined}
               tabindex={active ? 0 : -1}
               onClick={() => onSectionChange(section.id)}
               onKeyDown={(event) => moveTabFocus(index, event.key)}
@@ -316,10 +348,10 @@ export function DashboardEditor({
 
       {confirmUnpublish && (
         <div class="modal-backdrop">
-          <div role="dialog" aria-modal="true" aria-labelledby="unpublish-h" class="modal">
+          <div ref={unpublishDialogRef} role="dialog" aria-modal="true" aria-labelledby="unpublish-h" class="modal">
             <h2 id="unpublish-h">Unpublish your page?</h2>
             <p>
-              Your content stays saved, but <span class="mono">{pagePath}</span> will stop working.
+              Your content stays saved, but <span class="mono">{displayUrl}</span> will stop working.
             </p>
             <div class="row" style="justify-content:flex-end;margin-top:16px">
               <button

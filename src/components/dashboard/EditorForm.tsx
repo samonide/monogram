@@ -6,7 +6,7 @@ import {
   type PortfolioSchemaV1 as PortfolioProfile,
 } from "../../lib/schema/portfolio";
 import { CURATED_ACCENT_COLORS } from "../../lib/presets/roles";
-import { compressAvatarToWebp } from "../../lib/media/client-webp";
+import { compressAvatarToWebp, compressThumbnailToWebp } from "../../lib/media/client-webp";
 import { uploadWebpBlob } from "../../lib/media/upload-webp";
 import type { EditorSection } from "../../lib/dashboard/state";
 
@@ -40,6 +40,25 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 
 function describedBy(id: string, message?: string): string | undefined {
   return message ? `${id}-error` : undefined;
+}
+
+const SAFE_UPLOAD_SEGMENT_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
+function safeUploadItemId(itemId: string): string | undefined {
+  return SAFE_UPLOAD_SEGMENT_RE.test(itemId) ? itemId : undefined;
+}
+
+function randomAlnum(length: number): string {
+  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let out = "";
+  for (let i = 0; i < length; i += 1) {
+    out += alphabet[Math.floor(Math.random() * alphabet.length)] ?? "0";
+  }
+  return out;
+}
+
+function newGalleryImageId(): string {
+  return `g${Date.now().toString(36)}${randomAlnum(6)}`.slice(0, 64);
 }
 
 const CONTACT_PLATFORMS = [
@@ -96,6 +115,10 @@ export function EditorForm({
 }: EditorFormProps) {
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [thumbBusyId, setThumbBusyId] = useState<string | null>(null);
+  const [thumbError, setThumbError] = useState<string | null>(null);
+  const [galleryBusyKey, setGalleryBusyKey] = useState<string | null>(null);
+  const [galleryError, setGalleryError] = useState<{ key: string; message: string } | null>(null);
   const [workIndex, setWorkIndex] = useState(0);
   const [announcement, setAnnouncement] = useState("");
   const workLimit = plan === "pro" ? PRO_WORK_ITEM_LIMIT : FREE_WORK_ITEM_LIMIT;
@@ -149,6 +172,119 @@ export function EditorForm({
   const updateWorkItem = (index: number, patch: Partial<PortfolioProfile["work"]["items"][number]>) => {
     const items = profile.work.items.map((item, i) => (i === index ? { ...item, ...patch } : item));
     set({ work: { ...profile.work, items } });
+  };
+
+  const updateWorkById = (
+    id: string,
+    patch: Partial<PortfolioProfile["work"]["items"][number]>,
+  ) => {
+    const items = profile.work.items.map((item) =>
+      item.id === id ? { ...item, ...patch } : item,
+    );
+    set({ work: { ...profile.work, items } });
+  };
+
+  const onThumbnailFile = async (itemId: string, file: File | undefined) => {
+    if (!file) return;
+    setThumbBusyId(itemId);
+    setThumbError(null);
+    try {
+      const compressed = await compressThumbnailToWebp(file, { maxDimension: 800, quality: 0.85 });
+      const publicUrl = await uploadWebpBlob(compressed.blob, "project", itemId);
+      updateWorkById(itemId, { thumbnailUrl: publicUrl });
+    } catch (error) {
+      setThumbError(error instanceof Error ? error.message : "Could not upload that thumbnail.");
+    } finally {
+      setThumbBusyId(null);
+    }
+  };
+
+  const updateWorkMetric = (
+    index: number,
+    metricIndex: number,
+    patch: Partial<{ label: string; value: string }>,
+  ) => {
+    const item = profile.work.items[index];
+    if (!item) return;
+    const metrics = (item.metrics ?? []).map((row, idx) =>
+      idx === metricIndex ? { ...row, ...patch } : row,
+    );
+    updateWorkItem(index, { metrics });
+  };
+
+  const updateWorkGallery = (
+    index: number,
+    galleryIndex: number,
+    patch: Partial<{ url: string; alt: string; caption: string }>,
+  ) => {
+    const item = profile.work.items[index];
+    if (!item) return;
+    const gallery = (item.gallery ?? []).map((row, idx) =>
+      idx === galleryIndex ? { ...row, ...patch } : row,
+    );
+    updateWorkItem(index, { gallery });
+  };
+
+  const onGalleryFile = async (
+    index: number,
+    galleryIndex: number,
+    itemId: string,
+    file: File | undefined,
+  ) => {
+    if (!file) return;
+    const rowKey = `${itemId}:${galleryIndex}`;
+    setGalleryBusyKey(rowKey);
+    setGalleryError(null);
+    try {
+      const compressed = await compressThumbnailToWebp(file, {
+        maxDimension: 1600,
+        quality: 0.85,
+      });
+      const publicUrl = await uploadWebpBlob(
+        compressed.blob,
+        "gallery",
+        safeUploadItemId(itemId),
+        newGalleryImageId(),
+      );
+      updateWorkGallery(index, galleryIndex, { url: publicUrl });
+    } catch (error) {
+      setGalleryError({
+        key: rowKey,
+        message: error instanceof Error ? error.message : "Could not upload that image.",
+      });
+    } finally {
+      setGalleryBusyKey(null);
+    }
+  };
+
+  const updatePublication = (
+    index: number,
+    patch: Partial<NonNullable<PortfolioProfile["publications"]>[number]>,
+  ) => {
+    const publications = (profile.publications ?? []).map((row, idx) =>
+      idx === index ? { ...row, ...patch } : row,
+    );
+    set({ publications });
+  };
+
+  const updateTestimonial = (
+    index: number,
+    patch: Partial<NonNullable<PortfolioProfile["testimonials"]>[number]>,
+  ) => {
+    const testimonials = (profile.testimonials ?? []).map((row, idx) =>
+      idx === index ? { ...row, ...patch } : row,
+    );
+    set({ testimonials });
+  };
+
+  const updateFaq = (
+    index: number,
+    patch: Partial<NonNullable<PortfolioProfile["faq"]>[number]>,
+  ) => {
+    const faq = (profile.faq ?? []).map((row, idx) =>
+      idx === index ? { ...row, ...patch } : row,
+    );
+    set({ faq });
   };
 
   const updatePrimaryAction = (
@@ -361,6 +497,7 @@ export function EditorForm({
                 value={profile.identity.avatar.initials}
                 maxLength={3}
                 aria-invalid={err("field-identity-avatar-initials") ? "true" : undefined}
+                aria-describedby={describedBy("field-identity-avatar-initials", err("field-identity-avatar-initials"))}
                 onInput={(e) =>
                   set({
                     identity: {
@@ -395,6 +532,7 @@ export function EditorForm({
                 rows={7}
                 value={profile.about.bio}
                 aria-invalid={err("field-about-bio") ? "true" : undefined}
+                aria-describedby={describedBy("field-about-bio", err("field-about-bio"))}
                 onInput={(e) => set({ about: { ...profile.about, bio: (e.currentTarget as HTMLTextAreaElement).value } })}
               />
               <FieldError id="field-about-bio" message={err("field-about-bio")} />
@@ -406,6 +544,8 @@ export function EditorForm({
                   id="field-cvUrl"
                   value={profile.cvUrl ?? ""}
                   placeholder="https://"
+                  aria-invalid={err("field-cvUrl") ? "true" : undefined}
+                  aria-describedby={describedBy("field-cvUrl", err("field-cvUrl"))}
                   onInput={(e) => set({ cvUrl: (e.currentTarget as HTMLInputElement).value })}
                 />
                 <FieldError id="field-cvUrl" message={err("field-cvUrl")} />
@@ -544,6 +684,87 @@ export function EditorForm({
             >
               + Add highlight
             </button>
+            <hr class="divider" />
+            <p class="eyebrow">Testimonials (up to 4)</p>
+            <div class="stack" style="margin-top:10px">
+              {(profile.testimonials ?? []).map((row, i) => {
+                const quoteId = `field-testimonials-${i}-quote`;
+                const authorId = `field-testimonials-${i}-author`;
+                const roleId = `field-testimonials-${i}-role`;
+                return (
+                  <div class="work-editor" key={i}>
+                    <div class="field">
+                      <label for={quoteId}>Quote</label>
+                      <textarea
+                        id={quoteId}
+                        rows={3}
+                        maxLength={600}
+                        placeholder="What they said"
+                        value={row.quote}
+                        aria-invalid={err(quoteId) ? "true" : undefined}
+                        aria-describedby={describedBy(quoteId, err(quoteId))}
+                        onInput={(e) => updateTestimonial(i, { quote: (e.currentTarget as HTMLTextAreaElement).value })}
+                      />
+                      <FieldError id={quoteId} message={err(quoteId)} />
+                    </div>
+                    <div class="grid grid--2" style="margin-top:10px">
+                      <div class="field">
+                        <label for={authorId}>Author</label>
+                        <input
+                          id={authorId}
+                          maxLength={80}
+                          value={row.author}
+                          aria-invalid={err(authorId) ? "true" : undefined}
+                          aria-describedby={describedBy(authorId, err(authorId))}
+                          onInput={(e) => updateTestimonial(i, { author: (e.currentTarget as HTMLInputElement).value })}
+                        />
+                        <FieldError id={authorId} message={err(authorId)} />
+                      </div>
+                      <div class="field">
+                        <label for={roleId}>Role (optional)</label>
+                        <input
+                          id={roleId}
+                          maxLength={80}
+                          placeholder="e.g. Programme Director"
+                          value={row.role ?? ""}
+                          aria-invalid={err(roleId) ? "true" : undefined}
+                          aria-describedby={describedBy(roleId, err(roleId))}
+                          onInput={(e) => updateTestimonial(i, { role: (e.currentTarget as HTMLInputElement).value })}
+                        />
+                        <FieldError id={roleId} message={err(roleId)} />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn--link"
+                      style="margin-top:8px"
+                      aria-label={`Remove testimonial ${i + 1}`}
+                      onClick={() =>
+                        set({ testimonials: (profile.testimonials ?? []).filter((_, idx) => idx !== i) })
+                      }
+                    >
+                      Remove testimonial
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              style="margin-top:10px"
+              disabled={(profile.testimonials ?? []).length >= 4}
+              onClick={() =>
+                set({
+                  testimonials: [
+                    ...(profile.testimonials ?? []),
+                    { quote: "", author: "", role: "" },
+                  ],
+                })
+              }
+            >
+              + Add testimonial
+            </button>
           </>
         )}
 
@@ -652,6 +873,7 @@ export function EditorForm({
                       id={`field-work-items-${workIndex}-title`}
                       value={activeWork.title}
                       aria-invalid={err(`field-work-items-${workIndex}-title`) ? "true" : undefined}
+                      aria-describedby={describedBy(`field-work-items-${workIndex}-title`, err(`field-work-items-${workIndex}-title`))}
                       onInput={(e) => updateWorkItem(workIndex, { title: (e.currentTarget as HTMLInputElement).value })}
                     />
                     <FieldError id={`field-work-items-${workIndex}-title`} message={err(`field-work-items-${workIndex}-title`)} />
@@ -660,9 +882,12 @@ export function EditorForm({
                     <label for={`field-work-items-${workIndex}-subtitle`}>Subtitle (optional)</label>
                     <input
                       id={`field-work-items-${workIndex}-subtitle`}
+                      aria-invalid={err(`field-work-items-${workIndex}-subtitle`) ? "true" : undefined}
+                      aria-describedby={describedBy(`field-work-items-${workIndex}-subtitle`, err(`field-work-items-${workIndex}-subtitle`))}
                       value={activeWork.subtitle ?? ""}
                       onInput={(e) => updateWorkItem(workIndex, { subtitle: (e.currentTarget as HTMLInputElement).value })}
                     />
+                      <FieldError id={`field-work-items-${workIndex}-subtitle`} message={err(`field-work-items-${workIndex}-subtitle`)} />
                   </div>
                   <div class="field">
                     <label for={`field-work-items-${workIndex}-description`}>Description</label>
@@ -671,6 +896,7 @@ export function EditorForm({
                       rows={3}
                       value={activeWork.description}
                       aria-invalid={err(`field-work-items-${workIndex}-description`) ? "true" : undefined}
+                      aria-describedby={describedBy(`field-work-items-${workIndex}-description`, err(`field-work-items-${workIndex}-description`))}
                       onInput={(e) => updateWorkItem(workIndex, { description: (e.currentTarget as HTMLTextAreaElement).value })}
                     />
                     <FieldError id={`field-work-items-${workIndex}-description`} message={err(`field-work-items-${workIndex}-description`)} />
@@ -679,9 +905,12 @@ export function EditorForm({
                     <label for={`field-work-items-${workIndex}-tag`}>Tag (optional)</label>
                     <input
                       id={`field-work-items-${workIndex}-tag`}
+                      aria-invalid={err(`field-work-items-${workIndex}-tag`) ? "true" : undefined}
+                      aria-describedby={describedBy(`field-work-items-${workIndex}-tag`, err(`field-work-items-${workIndex}-tag`))}
                       value={activeWork.tag ?? ""}
                       onInput={(e) => updateWorkItem(workIndex, { tag: (e.currentTarget as HTMLInputElement).value })}
                     />
+                      <FieldError id={`field-work-items-${workIndex}-tag`} message={err(`field-work-items-${workIndex}-tag`)} />
                   </div>
                   <div class="field">
                     <label for={`field-work-items-${workIndex}-url`}>Link (optional)</label>
@@ -690,6 +919,7 @@ export function EditorForm({
                       value={activeWork.url ?? ""}
                       placeholder="https://"
                       aria-invalid={err(`field-work-items-${workIndex}-url`) ? "true" : undefined}
+                      aria-describedby={describedBy(`field-work-items-${workIndex}-url`, err(`field-work-items-${workIndex}-url`))}
                       onInput={(e) => updateWorkItem(workIndex, { url: (e.currentTarget as HTMLInputElement).value })}
                     />
                     <FieldError id={`field-work-items-${workIndex}-url`} message={err(`field-work-items-${workIndex}-url`)} />
@@ -698,26 +928,35 @@ export function EditorForm({
                     <label for={`field-work-items-${workIndex}-role`}>Role (optional)</label>
                     <input
                       id={`field-work-items-${workIndex}-role`}
+                      aria-invalid={err(`field-work-items-${workIndex}-role`) ? "true" : undefined}
+                      aria-describedby={describedBy(`field-work-items-${workIndex}-role`, err(`field-work-items-${workIndex}-role`))}
                       value={activeWork.role ?? ""}
                       onInput={(e) => updateWorkItem(workIndex, { role: (e.currentTarget as HTMLInputElement).value })}
                     />
+                      <FieldError id={`field-work-items-${workIndex}-role`} message={err(`field-work-items-${workIndex}-role`)} />
                   </div>
                   <div class="field">
                     <label for={`field-work-items-${workIndex}-period`}>Period (optional)</label>
                     <input
                       id={`field-work-items-${workIndex}-period`}
+                      aria-invalid={err(`field-work-items-${workIndex}-period`) ? "true" : undefined}
+                      aria-describedby={describedBy(`field-work-items-${workIndex}-period`, err(`field-work-items-${workIndex}-period`))}
                       value={activeWork.period ?? ""}
                       onInput={(e) => updateWorkItem(workIndex, { period: (e.currentTarget as HTMLInputElement).value })}
                     />
+                      <FieldError id={`field-work-items-${workIndex}-period`} message={err(`field-work-items-${workIndex}-period`)} />
                   </div>
                   <div class="field">
                     <label for={`field-work-items-${workIndex}-documentUrl`}>Document URL (optional)</label>
                     <input
                       id={`field-work-items-${workIndex}-documentUrl`}
+                      aria-invalid={err(`field-work-items-${workIndex}-documentUrl`) ? "true" : undefined}
+                      aria-describedby={describedBy(`field-work-items-${workIndex}-documentUrl`, err(`field-work-items-${workIndex}-documentUrl`))}
                       value={activeWork.documentUrl ?? ""}
                       placeholder="https://"
                       onInput={(e) => updateWorkItem(workIndex, { documentUrl: (e.currentTarget as HTMLInputElement).value })}
                     />
+                      <FieldError id={`field-work-items-${workIndex}-documentUrl`} message={err(`field-work-items-${workIndex}-documentUrl`)} />
                   </div>
                 </div>
                 <div class="field" style="margin-top:12px">
@@ -726,10 +965,232 @@ export function EditorForm({
                     id={`field-work-items-${workIndex}-body`}
                     rows={4}
                     value={activeWork.body ?? ""}
+                    aria-invalid={err(`field-work-items-${workIndex}-body`) ? "true" : undefined}
+                    aria-describedby={describedBy(`field-work-items-${workIndex}-body`, err(`field-work-items-${workIndex}-body`))}
                     onInput={(e) => updateWorkItem(workIndex, { body: (e.currentTarget as HTMLTextAreaElement).value })}
                   />
+                  <FieldError id={`field-work-items-${workIndex}-body`} message={err(`field-work-items-${workIndex}-body`)} />
+                </div>
+                <div class="field" style="margin-top:12px">
+                  <label>Thumbnail</label>
+                  <div class="row">
+                    {activeWork.thumbnailUrl && (
+                      <img
+                        src={activeWork.thumbnailUrl}
+                        alt={`Thumbnail preview for work ${workIndex + 1}`}
+                        class="thumb-preview"
+                      />
+                    )}
+                    <label class="btn btn--secondary btn--sm" for={`field-work-items-${workIndex}-thumbnail`}>
+                      {thumbBusyId === activeWork.id
+                        ? "Uploading…"
+                        : activeWork.thumbnailUrl
+                          ? "Replace thumbnail"
+                          : "Upload thumbnail"}
+                    </label>
+                    <input
+                      id={`field-work-items-${workIndex}-thumbnail`}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      class="sr-only"
+                      disabled={thumbBusyId === activeWork.id}
+                      onChange={(event) => {
+                        const input = event.currentTarget as HTMLInputElement;
+                        void onThumbnailFile(activeWork.id, input.files?.[0]);
+                        input.value = "";
+                      }}
+                    />
+                    {activeWork.thumbnailUrl && (
+                      <button
+                        type="button"
+                        class="btn btn--ghost btn--sm"
+                        onClick={() => updateWorkById(activeWork.id, { thumbnailUrl: undefined })}
+                      >
+                        Remove thumbnail
+                      </button>
+                    )}
+                  </div>
+                  {activeWork.thumbnailUrl && (
+                    <div class="field" style="margin-top:8px">
+                      <label for={`field-work-items-${workIndex}-thumbnailUrl`}>Thumbnail URL</label>
+                      <input
+                        id={`field-work-items-${workIndex}-thumbnailUrl`}
+                        value={activeWork.thumbnailUrl}
+                        placeholder="https://"
+                        aria-invalid={err(`field-work-items-${workIndex}-thumbnailUrl`) ? "true" : undefined}
+                        aria-describedby={describedBy(`field-work-items-${workIndex}-thumbnailUrl`, err(`field-work-items-${workIndex}-thumbnailUrl`))}
+                        onInput={(e) => updateWorkItem(workIndex, { thumbnailUrl: (e.currentTarget as HTMLInputElement).value })}
+                      />
+                      <FieldError id={`field-work-items-${workIndex}-thumbnailUrl`} message={err(`field-work-items-${workIndex}-thumbnailUrl`)} />
+                    </div>
+                  )}
+                </div>
+                <div class="work-editor" style="margin-top:12px">
+                  <p class="eyebrow">Metrics (up to 6)</p>
+                  {(activeWork.metrics ?? []).map((metric, m) => {
+                    const labelId = `field-work-items-${workIndex}-metrics-${m}-label`;
+                    const valueId = `field-work-items-${workIndex}-metrics-${m}-value`;
+                    return (
+                      <div class="grid grid--2" key={m} style="margin-top:10px">
+                        <div class="field">
+                          <label for={labelId}>Label</label>
+                          <input
+                            id={labelId}
+                            value={metric.label}
+                            maxLength={80}
+                            aria-invalid={err(labelId) ? "true" : undefined}
+                            aria-describedby={describedBy(labelId, err(labelId))}
+                            onInput={(e) => updateWorkMetric(workIndex, m, { label: (e.currentTarget as HTMLInputElement).value })}
+                          />
+                          <FieldError id={labelId} message={err(labelId)} />
+                        </div>
+                        <div class="field">
+                          <label for={valueId}>Value</label>
+                          <div class="row">
+                            <input
+                              id={valueId}
+                              value={metric.value}
+                              maxLength={40}
+                              aria-invalid={err(valueId) ? "true" : undefined}
+                              aria-describedby={describedBy(valueId, err(valueId))}
+                              onInput={(e) => updateWorkMetric(workIndex, m, { value: (e.currentTarget as HTMLInputElement).value })}
+                            />
+                            <button
+                              type="button"
+                              class="btn--link"
+                              aria-label={`Remove metric ${m + 1} from work ${workIndex + 1}`}
+                              onClick={() =>
+                                updateWorkItem(workIndex, {
+                                  metrics: (activeWork.metrics ?? []).filter((_, idx) => idx !== m),
+                                })
+                              }
+                            >
+                              Remove
+                            </button>
+                          </div>
+                          <FieldError id={valueId} message={err(valueId)} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    class="btn btn--secondary btn--sm"
+                    style="margin-top:10px"
+                    disabled={(activeWork.metrics ?? []).length >= 6}
+                    onClick={() =>
+                      updateWorkItem(workIndex, {
+                        metrics: [...(activeWork.metrics ?? []), { label: "", value: "" }],
+                      })
+                    }
+                  >
+                    + Add metric
+                  </button>
+                </div>
+                <div class="work-editor" style="margin-top:12px">
+                  <p class="eyebrow">Gallery (up to 8)</p>
+                  {(activeWork.gallery ?? []).map((image, g) => {
+                    const urlId = `field-work-items-${workIndex}-gallery-${g}-url`;
+                    const altId = `field-work-items-${workIndex}-gallery-${g}-alt`;
+                    const captionId = `field-work-items-${workIndex}-gallery-${g}-caption`;
+                    const rowKey = `${activeWork.id}:${g}`;
+                    const galleryBusy = galleryBusyKey === rowKey;
+                    const galleryRowError = galleryError?.key === rowKey ? galleryError.message : null;
+                    return (
+                      <div class="work-editor" key={g} style="margin-top:10px">
+                        <div class="row">
+                          <label class="btn btn--secondary btn--sm" for={`field-work-items-${workIndex}-gallery-${g}-file`}>
+                            {galleryBusy ? "Uploading…" : image.url ? "Replace image" : "Upload image"}
+                          </label>
+                          <input
+                            id={`field-work-items-${workIndex}-gallery-${g}-file`}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            class="sr-only"
+                            disabled={galleryBusy}
+                            onChange={(event) => {
+                              const input = event.currentTarget as HTMLInputElement;
+                              void onGalleryFile(workIndex, g, activeWork.id, input.files?.[0]);
+                              input.value = "";
+                            }}
+                          />
+                          {image.url && <img src={image.url} alt="" class="thumb-preview" />}
+                        </div>
+                        {galleryRowError && (
+                          <p role="alert" class="err" style="margin-top:6px">{galleryRowError}</p>
+                        )}
+                        <div class="field" style="margin-top:8px">
+                          <label for={urlId}>Image URL</label>
+                          <input
+                            id={urlId}
+                            value={image.url}
+                            placeholder="https://"
+                            aria-invalid={err(urlId) ? "true" : undefined}
+                            aria-describedby={describedBy(urlId, err(urlId))}
+                            onInput={(e) => updateWorkGallery(workIndex, g, { url: (e.currentTarget as HTMLInputElement).value })}
+                          />
+                          <FieldError id={urlId} message={err(urlId)} />
+                        </div>
+                        <div class="grid grid--2" style="margin-top:8px">
+                          <div class="field">
+                            <label for={altId}>Alt text (optional)</label>
+                            <input
+                              id={altId}
+                              value={image.alt ?? ""}
+                              maxLength={160}
+                              aria-invalid={err(altId) ? "true" : undefined}
+                              aria-describedby={describedBy(altId, err(altId))}
+                              onInput={(e) => updateWorkGallery(workIndex, g, { alt: (e.currentTarget as HTMLInputElement).value })}
+                            />
+                            <FieldError id={altId} message={err(altId)} />
+                          </div>
+                          <div class="field">
+                            <label for={captionId}>Caption (optional)</label>
+                            <input
+                              id={captionId}
+                              value={image.caption ?? ""}
+                              maxLength={200}
+                              aria-invalid={err(captionId) ? "true" : undefined}
+                              aria-describedby={describedBy(captionId, err(captionId))}
+                              onInput={(e) => updateWorkGallery(workIndex, g, { caption: (e.currentTarget as HTMLInputElement).value })}
+                            />
+                            <FieldError id={captionId} message={err(captionId)} />
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          class="btn--link"
+                          style="margin-top:8px"
+                          aria-label={`Remove gallery image ${g + 1} from work ${workIndex + 1}`}
+                          onClick={() =>
+                            updateWorkItem(workIndex, {
+                              gallery: (activeWork.gallery ?? []).filter((_, idx) => idx !== g),
+                            })
+                          }
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    class="btn btn--secondary btn--sm"
+                    style="margin-top:10px"
+                    disabled={(activeWork.gallery ?? []).length >= 8}
+                    onClick={() =>
+                      updateWorkItem(workIndex, {
+                        gallery: [...(activeWork.gallery ?? []), { url: "", alt: "", caption: "" }],
+                      })
+                    }
+                  >
+                    + Add gallery image
+                  </button>
                 </div>
               </div>
+            )}
+            {thumbError && (
+              <p role="alert" class="err" style="margin-top:10px">{thumbError}</p>
             )}
           </>
         )}
@@ -919,6 +1380,169 @@ export function EditorForm({
             >
               + Add credential
             </button>
+            <hr class="divider" />
+            <p class="eyebrow">Publications (up to 12)</p>
+            <div class="stack" style="margin-top:10px">
+              {(profile.publications ?? []).map((row, i) => {
+                const titleId = `field-publications-${i}-title`;
+                const venueId = `field-publications-${i}-venue`;
+                const yearId = `field-publications-${i}-year`;
+                const doiId = `field-publications-${i}-doi`;
+                const urlId = `field-publications-${i}-url`;
+                return (
+                  <div class="work-editor" key={i}>
+                    <div class="field">
+                      <label for={titleId}>Title</label>
+                      <input
+                        id={titleId}
+                        maxLength={200}
+                        placeholder="Publication title"
+                        value={row.title}
+                        aria-invalid={err(titleId) ? "true" : undefined}
+                        aria-describedby={describedBy(titleId, err(titleId))}
+                        onInput={(e) => updatePublication(i, { title: (e.currentTarget as HTMLInputElement).value })}
+                      />
+                      <FieldError id={titleId} message={err(titleId)} />
+                    </div>
+                    <div class="grid grid--3" style="margin-top:10px">
+                      <div class="field">
+                        <label for={venueId}>Venue (optional)</label>
+                        <input
+                          id={venueId}
+                          maxLength={120}
+                          value={row.venue ?? ""}
+                          aria-invalid={err(venueId) ? "true" : undefined}
+                          aria-describedby={describedBy(venueId, err(venueId))}
+                          onInput={(e) => updatePublication(i, { venue: (e.currentTarget as HTMLInputElement).value })}
+                        />
+                        <FieldError id={venueId} message={err(venueId)} />
+                      </div>
+                      <div class="field">
+                        <label for={yearId}>Year (optional)</label>
+                        <input
+                          id={yearId}
+                          maxLength={20}
+                          placeholder="e.g. 2025"
+                          value={row.year ?? ""}
+                          aria-invalid={err(yearId) ? "true" : undefined}
+                          aria-describedby={describedBy(yearId, err(yearId))}
+                          onInput={(e) => updatePublication(i, { year: (e.currentTarget as HTMLInputElement).value })}
+                        />
+                        <FieldError id={yearId} message={err(yearId)} />
+                      </div>
+                      <div class="field">
+                        <label for={doiId}>DOI (optional)</label>
+                        <input
+                          id={doiId}
+                          maxLength={120}
+                          placeholder="e.g. 10.1000/xyz"
+                          value={row.doi ?? ""}
+                          aria-invalid={err(doiId) ? "true" : undefined}
+                          aria-describedby={describedBy(doiId, err(doiId))}
+                          onInput={(e) => updatePublication(i, { doi: (e.currentTarget as HTMLInputElement).value })}
+                        />
+                        <FieldError id={doiId} message={err(doiId)} />
+                      </div>
+                    </div>
+                    <div class="field" style="margin-top:10px">
+                      <label for={urlId}>URL (optional)</label>
+                      <input
+                        id={urlId}
+                        placeholder="https://"
+                        value={row.url ?? ""}
+                        aria-invalid={err(urlId) ? "true" : undefined}
+                        aria-describedby={describedBy(urlId, err(urlId))}
+                        onInput={(e) => updatePublication(i, { url: (e.currentTarget as HTMLInputElement).value })}
+                      />
+                      <FieldError id={urlId} message={err(urlId)} />
+                    </div>
+                    <button
+                      type="button"
+                      class="btn--link"
+                      style="margin-top:8px"
+                      aria-label={`Remove publication ${i + 1}`}
+                      onClick={() =>
+                        set({ publications: (profile.publications ?? []).filter((_, idx) => idx !== i) })
+                      }
+                    >
+                      Remove publication
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              style="margin-top:10px"
+              disabled={(profile.publications ?? []).length >= 12}
+              onClick={() =>
+                set({
+                  publications: [
+                    ...(profile.publications ?? []),
+                    { title: "", venue: "", year: "", doi: "", url: "" },
+                  ],
+                })
+              }
+            >
+              + Add publication
+            </button>
+            <hr class="divider" />
+            <p class="eyebrow">FAQ (up to 8)</p>
+            <div class="stack" style="margin-top:10px">
+              {(profile.faq ?? []).map((row, i) => {
+                const questionId = `field-faq-${i}-question`;
+                const answerId = `field-faq-${i}-answer`;
+                return (
+                  <div class="work-editor" key={i}>
+                    <div class="field">
+                      <label for={questionId}>Question</label>
+                      <input
+                        id={questionId}
+                        maxLength={200}
+                        placeholder="e.g. How do I book a consultation?"
+                        value={row.question}
+                        aria-invalid={err(questionId) ? "true" : undefined}
+                        aria-describedby={describedBy(questionId, err(questionId))}
+                        onInput={(e) => updateFaq(i, { question: (e.currentTarget as HTMLInputElement).value })}
+                      />
+                      <FieldError id={questionId} message={err(questionId)} />
+                    </div>
+                    <div class="field" style="margin-top:10px">
+                      <label for={answerId}>Answer</label>
+                      <textarea
+                        id={answerId}
+                        rows={2}
+                        maxLength={800}
+                        value={row.answer}
+                        aria-invalid={err(answerId) ? "true" : undefined}
+                        aria-describedby={describedBy(answerId, err(answerId))}
+                        onInput={(e) => updateFaq(i, { answer: (e.currentTarget as HTMLTextAreaElement).value })}
+                      />
+                      <FieldError id={answerId} message={err(answerId)} />
+                    </div>
+                    <button
+                      type="button"
+                      class="btn--link"
+                      style="margin-top:8px"
+                      aria-label={`Remove FAQ ${i + 1}`}
+                      onClick={() => set({ faq: (profile.faq ?? []).filter((_, idx) => idx !== i) })}
+                    >
+                      Remove FAQ
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              style="margin-top:10px"
+              disabled={(profile.faq ?? []).length >= 8}
+              onClick={() => set({ faq: [...(profile.faq ?? []), { question: "", answer: "" }] })}
+            >
+              + Add FAQ
+            </button>
           </>
         )}
 
@@ -957,6 +1581,7 @@ export function EditorForm({
                   id="field-contact-primaryAction-label"
                   value={profile.contact.primaryAction.label}
                   aria-invalid={err("field-contact-primaryAction-label") ? "true" : undefined}
+                  aria-describedby={describedBy("field-contact-primaryAction-label", err("field-contact-primaryAction-label"))}
                   onInput={(e) => updatePrimaryAction({ label: (e.currentTarget as HTMLInputElement).value })}
                 />
               </div>
@@ -1017,6 +1642,7 @@ export function EditorForm({
                         value={link.url}
                         placeholder="https://"
                         aria-invalid={err(`field-contact-links-${index}-url`) ? "true" : undefined}
+                        aria-describedby={describedBy(`field-contact-links-${index}-url`, err(`field-contact-links-${index}-url`))}
                         onInput={(e) => {
                           const links = profile.contact.links.map((row, i) =>
                             i === index ? { ...row, url: (e.currentTarget as HTMLInputElement).value } : row,

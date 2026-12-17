@@ -12,6 +12,7 @@ import {
   buildSignUpDestination,
   parseSignUpContext,
   resolveThemeForPlan,
+  signUpThemeChoiceHref,
   themeName,
 } from "../../lib/dashboard/state";
 
@@ -38,6 +39,12 @@ const lockedProTheme =
   signUpContext.theme && effectivePlan === "free" && resolvedTheme?.pendingProTheme
     ? signUpContext.theme
     : null;
+const fieldNotesHref = lockedProTheme
+  ? signUpThemeChoiceHref(Astro.url.searchParams, "field-notes")
+  : null;
+const keepChoiceHref = lockedProTheme
+  ? signUpThemeChoiceHref(Astro.url.searchParams, "keep")
+  : null;
 ---
 <BaseLayout
   title="Create your account — Monogram"
@@ -185,12 +192,37 @@ const lockedProTheme =
             Your page address: <span class="font-mono">monogram-cv.pages.dev/p/{signUpContext.handle}</span>
           </p>
         )}
+        {signUpContext.unknownTheme && (
+          <p
+            class="w-full max-w-md rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-[13px] text-slate-700"
+            role="status"
+          >
+            That theme is not available. You can choose one after signing up.
+          </p>
+        )}
         {lockedProTheme && (
           <div class="w-full max-w-md rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
             <p class="font-semibold">{themeName(lockedProTheme)} is a Pro theme.</p>
             <p class="mt-1">
               It is saved for when Pro launches. On the Free plan your page will start on Field Notes.
             </p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <a
+                href={fieldNotesHref ?? undefined}
+                data-theme-choice="field-notes"
+                class="mk-btn mk-btn--primary mk-btn--sm"
+              >
+                Continue with Field Notes
+              </a>
+              <a
+                href={keepChoiceHref ?? undefined}
+                data-theme-choice="keep"
+                data-pending-theme={lockedProTheme}
+                class="mk-btn mk-btn--secondary mk-btn--sm"
+              >
+                Keep my choice
+              </a>
+            </div>
           </div>
         )}
         {
@@ -219,4 +251,20 @@ const lockedProTheme =
       </main>
     </div>
   </div>
+
+  <script>
+    import { clearPendingTheme, writePendingTheme } from "../../lib/dashboard/state";
+    import { isNewThemeId } from "../../lib/schema/theme-migration";
+
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-theme-choice]")) {
+      link.addEventListener("click", () => {
+        if (link.dataset.themeChoice === "keep") {
+          const theme = link.dataset.pendingTheme;
+          if (isNewThemeId(theme)) writePendingTheme(theme);
+        } else {
+          clearPendingTheme();
+        }
+      });
+    }
+  </script>
 </BaseLayout>

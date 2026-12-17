@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { DEFAULT_APP_HOST, buildPortfolioPath } from "../../lib/routing/host";
 import type { Plan } from "../../lib/schema/portfolio";
+import { useModalA11y } from "./useModalA11y";
 
 export interface DashboardDomain {
   hostname: string;
@@ -58,6 +59,7 @@ export function DomainsTab({
   const [error, setError] = useState<string | null>(null);
   const [cnameTarget, setCnameTarget] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const removeDialogRef = useModalA11y(confirmRemove, () => setConfirmRemove(false));
   const [copied, setCopied] = useState(false);
   const pageAddress = `${appHost}${buildPortfolioPath(slug)}`;
   const isPro = plan === "pro";
@@ -298,7 +300,7 @@ export function DomainsTab({
 
       {confirmRemove && domain && (
         <div class="modal-backdrop">
-          <div role="dialog" aria-modal="true" aria-labelledby="remove-domain-h" class="modal">
+          <div ref={removeDialogRef} role="dialog" aria-modal="true" aria-labelledby="remove-domain-h" class="modal">
             <h2 id="remove-domain-h">Remove {domain.hostname}?</h2>
             <p>This address will stop serving your portfolio. Your Monogram page stays live.</p>
             <div class="row" style="justify-content:flex-end;margin-top:16px">

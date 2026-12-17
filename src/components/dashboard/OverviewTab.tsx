@@ -11,8 +11,44 @@ import {
 } from "../../lib/dashboard/state";
 import type { InquiryRow } from "./DashboardInquiries";
 
+function PendingThemeNotice({
+  themeId,
+  onReviewTheme,
+  onDismissPending,
+}: {
+  themeId: string;
+  onReviewTheme?: () => void;
+  onDismissPending?: () => void;
+}) {
+  return (
+    <section class="card card--pad" aria-labelledby="pending-h">
+      <p class="eyebrow">Theme</p>
+      <h2 id="pending-h" class="sr-only">Pending Pro theme</h2>
+      <div class="notice notice--pro">
+        <div>
+          <b>{pendingProNotice(themeId as never)}</b>
+          <p>Nothing has been changed without telling you.</p>
+          <div class="actions">
+            {onReviewTheme && (
+              <button type="button" class="btn btn--secondary btn--sm" onClick={onReviewTheme}>
+                Review your theme
+              </button>
+            )}
+            {onDismissPending && (
+              <button type="button" class="btn btn--ghost btn--sm" onClick={onDismissPending}>
+                Dismiss
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export interface OverviewTabProps {
   appHost: string;
+  liveUrl?: string;
   plan: Plan;
   planLabel: string;
   portfolio: PortfolioRecord | null;
@@ -24,7 +60,7 @@ export interface OverviewTabProps {
   copied: boolean;
   onCopy: () => void;
   onGoTab: (tab: DashboardTab) => void;
-  onGoEditor: (section?: EditorSection) => void;
+  onGoEditor: (section?: EditorSection, focus?: "theme" | "publish" | null) => void;
   onGoWizard: (handle?: string) => void;
   draftDate?: string | null;
   draftSlug?: string | null;
@@ -44,6 +80,7 @@ export interface OverviewTabProps {
 
 export function OverviewTab({
   appHost,
+  liveUrl,
   plan,
   planLabel,
   portfolio,
@@ -74,6 +111,7 @@ export function OverviewTab({
 }: OverviewTabProps) {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const pagePath = `${appHost}${buildPortfolioPath(slug || "your-name")}`;
+  const displayUrl = liveUrl || pagePath;
   const unread = inquiries.filter((row) => row.status === "unread").length;
 
   if (conflict) {
@@ -109,6 +147,7 @@ export function OverviewTab({
         </div>
         <PlanRail
           appHost={appHost}
+          liveUrl={liveUrl}
           planLabel={planLabel}
           slug={slug}
           domain={domain}
@@ -179,28 +218,11 @@ export function OverviewTab({
           )}
 
           {variant === "pending" && pendingThemeId && (
-            <section class="card card--pad" aria-labelledby="pending-h">
-              <p class="eyebrow">Theme</p>
-              <h2 id="pending-h" class="sr-only">Pending Pro theme</h2>
-              <div class="notice notice--pro">
-                <div>
-                  <b>{pendingProNotice(pendingThemeId as never)}</b>
-                  <p>Nothing has been changed without telling you.</p>
-                  <div class="actions">
-                    {onReviewTheme && (
-                      <button type="button" class="btn btn--secondary btn--sm" onClick={onReviewTheme}>
-                        Review your theme
-                      </button>
-                    )}
-                    {onDismissPending && (
-                      <button type="button" class="btn btn--ghost btn--sm" onClick={onDismissPending}>
-                        Dismiss
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </section>
+            <PendingThemeNotice
+              themeId={pendingThemeId}
+              onReviewTheme={onReviewTheme}
+              onDismissPending={onDismissPending}
+            />
           )}
 
           {variant === "handle" && carriedHandle && (
@@ -241,14 +263,22 @@ export function OverviewTab({
                 <li>
                   <span class="tick">2</span>
                   <span>Choose a theme</span>
-                  <button type="button" class="btn--link" onClick={() => onGoEditor("identity")}>
+                  <button
+                    type="button"
+                    class="btn--link"
+                    onClick={() => onGoEditor("identity", "theme")}
+                  >
                     Choose
                   </button>
                 </li>
                 <li>
                   <span class="tick">3</span>
                   <span>Publish your page</span>
-                  <button type="button" class="btn--link" onClick={() => onGoEditor("identity")}>
+                  <button
+                    type="button"
+                    class="btn--link"
+                    onClick={() => onGoEditor("identity", "publish")}
+                  >
                     Publish
                   </button>
                 </li>
@@ -266,6 +296,7 @@ export function OverviewTab({
         </div>
         <PlanRail
           appHost={appHost}
+          liveUrl={liveUrl}
           planLabel={planLabel}
           slug={slug}
           domain={domain}
@@ -294,6 +325,13 @@ export function OverviewTab({
   return (
     <div class="grid grid--main">
       <div class="stack">
+        {pendingThemeId && (
+          <PendingThemeNotice
+            themeId={pendingThemeId}
+            onReviewTheme={onReviewTheme}
+            onDismissPending={onDismissPending}
+          />
+        )}
         <section class="card card--pad" aria-labelledby="status-h">
           <div class="card__head">
             <div>
@@ -305,7 +343,7 @@ export function OverviewTab({
             </span>
           </div>
           <div class="copyrow">
-            <code>{pagePath}</code>
+            <code>{displayUrl}</code>
             <button
               type="button"
               class="btn btn--secondary btn--sm"
@@ -413,7 +451,7 @@ export function OverviewTab({
           </p>
           <hr class="divider" />
           <p class="eyebrow">Your page</p>
-          <p class="small mono" style="margin:4px 0 0">{pagePath}</p>
+          <p class="small mono" style="margin:4px 0 0">{displayUrl}</p>
           <p class="eyebrow" style="margin-top:12px">Custom domain</p>
           <p class="small" style="margin:4px 0 0">{domainLabel}</p>
           <button
@@ -466,6 +504,7 @@ export function OverviewTab({
 
 function PlanRail({
   appHost,
+  liveUrl,
   planLabel,
   slug,
   domain,
@@ -473,13 +512,14 @@ function PlanRail({
   firstRun = false,
 }: {
   appHost: string;
+  liveUrl?: string;
   planLabel: string;
   slug: string;
   domain: DomainRecord | null;
   onGoTab: (tab: DashboardTab) => void;
   firstRun?: boolean;
 }) {
-  const pagePath = `${appHost}/p/${slug || "your-name"}`;
+  const pagePath = liveUrl || `${appHost}/p/${slug || "your-name"}`;
   return (
     <aside class="stack" aria-label="Account summary">
       <section class="card">
