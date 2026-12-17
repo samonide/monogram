@@ -632,7 +632,9 @@ describe("PreSignupPreview (SSR)", () => {
     expect(html).toContain("monogram-cv.pages.dev/p/dr-jane-doe");
     expect(html).toContain("Publish &amp; Claim monogram-cv.pages.dev/p/dr-jane-doe");
     expect(html).not.toContain("dr-jane-doe.monogram-cv.pages.dev");
-    expect(html).toContain('href="/sign-up?redirect_url=%2Fdashboard%3Fonboarding%3Dclaim"');
+    expect(html).toContain(
+      'href="/sign-up?theme=aurelia&amp;handle=dr-jane-doe&amp;redirect_url=%2Fdashboard%3Fonboarding%3Dclaim"',
+    );
     expect(html).toContain('href="/wizard?step=2"');
     expect(html).toContain("Edit Answers");
     for (const theme of Object.values(THEME_REGISTRY)) {
