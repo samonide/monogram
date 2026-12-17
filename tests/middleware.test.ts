@@ -456,7 +456,7 @@ describe("host-first session auth isolation (Phase 4)", () => {
 
   it("stripTenantScriptTags removes executable script tags from HTML while preserving JSON-LD", async () => {
     const html = new Response(
-      `<html><head><script type="application/ld+json">{"@type":"Person"}</script><script type="module">import "./clerk.js"</script><link rel="preload" as="script" href="/x.js"></head><body>Jane<script data-tenant-interactive>window.__tenantInteractive=1</script><script data-tenant-interactive src="/evil.js"></script><script src="/y.js"></script></body></html>`,
+      `<html><head><script type="application/ld+json">{"@type":"Person"}</script><script type="module">import "./app.js"</script><link rel="preload" as="script" href="/x.js"></head><body>Jane<script data-tenant-interactive>window.__tenantInteractive=1</script><script data-tenant-interactive src="/evil.js"></script><script src="/y.js"></script></body></html>`,
       { headers: { "Content-Type": "text/html; charset=utf-8" } },
     );
     const cleaned = await stripTenantScriptTags(html);

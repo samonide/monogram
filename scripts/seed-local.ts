@@ -3,7 +3,7 @@
  *
  * Run with plain Node >= 22.6 (strip-types, no dependencies to install):
  *   node scripts/seed-local.ts
- *   pnpm db:seed:local -- --clerk-user-id=user_... [--claim-email=you@example.com]
+ *   pnpm db:seed:local -- --user-id=user_... [--claim-email=you@example.com]
  *   pnpm db:seed:local -- --claim-email=you@example.com [--slug=prof-nadia|--pro]
  *
  * Seeds two published demo portfolios into the LOCAL D1 database
@@ -12,7 +12,7 @@
  *   - prof-nadia  (pro,  demo_user_pro,  editorial-serif, badge hidden)
  *
  * With claim flags, the chosen demo portfolio is additionally attached to
- * your local Clerk user so /dashboard opens the pre-filled demo directly.
+ * your local user so /dashboard opens the pre-filled demo directly.
  * Safe to re-run: every write is an upsert / targeted update.
  */
 
@@ -366,7 +366,7 @@ const DEMOS: DemoSpec[] = [
 // ---------------------------------------------------------------------------
 
 interface Flags {
-  clerkUserId: string;
+  userId: string;
   claimEmail: string;
   slug: string;
   pro: boolean;
@@ -374,7 +374,7 @@ interface Flags {
 
 const USAGE = [
   "Usage: node scripts/seed-local.ts [options]",
-  "  --clerk-user-id=<user_...>   Attach the chosen demo to this Clerk user id",
+  "  --user-id=<user_...>         Attach the chosen demo to this user id",
   "  --claim-email=<email>        Attach to the local user with this email",
   "                               (sign in at /dashboard once first if unknown)",
   "  --slug=dr-rahman|prof-nadia  Demo to claim (default: dr-rahman)",
@@ -386,7 +386,7 @@ function parseFlags(argv: string[]): Flags {
   for (let i = argv.length - 1; i >= 0; i--) {
     if (argv[i] === "--") argv.splice(i, 1);
   }
-  const flags: Flags = { clerkUserId: "", claimEmail: "", slug: "", pro: false };
+  const flags: Flags = { userId: "", claimEmail: "", slug: "", pro: false };
   const takesValue = (name: string): string => {
     const i = argv.indexOf(name);
     const value = argv[i + 1];
@@ -409,7 +409,11 @@ function parseFlags(argv: string[]): Flags {
     console.log(USAGE);
     process.exit(0);
   }
-  flags.clerkUserId = takeEq("--clerk-user-id=") || (argv.includes("--clerk-user-id") ? takesValue("--clerk-user-id") : "");
+  flags.userId =
+    takeEq("--user-id=") ||
+    (argv.includes("--user-id") ? takesValue("--user-id") : "") ||
+    takeEq("--clerk-user-id=") ||
+    (argv.includes("--clerk-user-id") ? takesValue("--clerk-user-id") : "");
   flags.claimEmail = takeEq("--claim-email=") || (argv.includes("--claim-email") ? takesValue("--claim-email") : "");
   flags.slug = takeEq("--slug=") || (argv.includes("--slug") ? takesValue("--slug") : "");
   const unknown = argv.find((a) => a.startsWith("--"));
@@ -553,8 +557,8 @@ function main(): void {
   if (flags.pro && flags.slug && flags.slug !== "prof-nadia") {
     throw new Error(`--pro conflicts with --slug=${flags.slug}.\n${USAGE}`);
   }
-  if (flags.clerkUserId && !/^[A-Za-z0-9_-]+$/.test(flags.clerkUserId)) {
-    throw new Error("--clerk-user-id must be a Clerk user id like user_2abc...\n" + USAGE);
+  if (flags.userId && !/^[A-Za-z0-9_-]+$/.test(flags.userId)) {
+    throw new Error("--user-id must look like user_2abc...\n" + USAGE);
   }
   if (flags.claimEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(flags.claimEmail)) {
     throw new Error(`--claim-email is not a valid email: ${flags.claimEmail}\n${USAGE}`);
@@ -589,23 +593,23 @@ function main(): void {
   console.log("[seed-local] Seeded demo users demo_user_free (free) and demo_user_pro (pro).");
   console.log("[seed-local] Seeded portfolios dr-rahman (compact-showcase) and prof-nadia (editorial-serif), both published.");
 
-  // Claim: attach chosen demo to a Clerk user / existing local user.
-  if (flags.clerkUserId) {
-    const email = flags.claimEmail || `${flags.clerkUserId}@example.com`;
+  // Claim: attach chosen demo to a user id or an existing local user.
+  if (flags.userId) {
+    const email = flags.claimEmail || `${flags.userId}@example.com`;
     executeSqlFile([
       userUpsertSql({
-        id: flags.clerkUserId,
+        id: flags.userId,
         email,
         plan: target.plan,
         billingProvider: target.billingProvider,
         externalCustomerId: target.externalCustomerId,
         subscriptionStatus: target.subscriptionStatus,
         currentPeriodEnd: periodEnd(target, now),
-      }, now, flags.claimEmail),
-      ...claimSql(target, flags.clerkUserId, now),
+        }, now, flags.claimEmail),
+      ...claimSql(target, flags.userId, now),
     ]);
     console.log(
-      `[seed-local] Attached ${target.slug} to Clerk user ${flags.clerkUserId} (plan ${target.plan}). Sign in and open /dashboard to see it.`,
+      `[seed-local] Attached ${target.slug} to user ${flags.userId} (plan ${target.plan}). Sign in and open /dashboard to see it.`,
     );
   } else if (flags.claimEmail) {
     const rows = executeSqlJson(
@@ -617,8 +621,8 @@ function main(): void {
         `[seed-local] No local user with email ${flags.claimEmail} exists yet.\n` +
           "Sign in once at /dashboard (this creates the local user row), then re-run:\n" +
           `  pnpm db:seed:local -- --claim-email=${flags.claimEmail} --slug=${target.slug}\n` +
-          "Or pass your Clerk user id directly:\n" +
-          `  pnpm db:seed:local -- --clerk-user-id=user_... --claim-email=${flags.claimEmail} --slug=${target.slug}`,
+          "Or pass your user id directly:\n" +
+          `  pnpm db:seed:local -- --user-id=user_... --claim-email=${flags.claimEmail} --slug=${target.slug}`,
       );
       process.exitCode = 1;
       return;

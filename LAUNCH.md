@@ -1,14 +1,15 @@
 # Monogram — Production Launch Runbook
 
 End-to-end provisioning for `monogram.cv`: Cloudflare (D1, KV, R2,
-Cloudflare for SaaS), Clerk, and Polar billing. Run top to bottom;
+Cloudflare for SaaS), our D1-backed auth, and Polar billing. Run top to bottom;
 replace every placeholder ID in `wrangler.jsonc` before deploying.
 
 ## 0. Prerequisites
 
 - Cloudflare account owning the `monogram.cv` zone, with Wrangler
   authenticated (`pnpm wrangler login` or `CLOUDFLARE_API_TOKEN`).
-- Clerk production instance for `monogram.cv`.
+- No external auth or database provider is required. Accounts, sessions, and
+  portfolios live in Cloudflare D1; do not provision Supabase or Clerk.
 - Polar.sh organisation with a payout-connected account and a Pro
   product.
 - Local checks green: `pnpm check && pnpm test`.
@@ -73,18 +74,26 @@ pnpm wrangler r2 bucket create monogram-assets
    with automatic DCV + DV TLS; DNS instructions shown to the user
    point their CNAME at `fallback.monogram.cv`.
 
-## 5. Clerk (production)
+## 5. Auth and secrets
 
-1. Clerk dashboard → production instance for `monogram.cv`: copy the
-   **publishable key** (`PUBLIC_CLERK_PUBLISHABLE_KEY`) and
-   **secret key** (`CLERK_SECRET_KEY`).
-2. Configure sign-in / sign-up redirect URLs to return users to
-   `https://monogram.cv/dashboard` (the console preserves
-   `?redirect_url=` through sign-in). Add `https://monogram.cv` to
-   allowed origins / redirect allowlist.
-3. The app plane only runs Clerk middleware on protected routes
-   (`/dashboard`, `/api/portfolio`, `/api/media`, `/api/domains`,
-   `/api/billing`); tenant hosts never touch Clerk.
+1. No Clerk or Supabase setup is needed. Migration `0002_auth.sql` (applied in
+   step 1) creates `sessions` and adds `name` / `password_hash` to `users`.
+2. Generate a long random `MEDIA_SIGNING_SECRET` and store it as a Worker
+   secret. It signs the short-lived KV media upload tokens (previously this
+   reused the Clerk secret):
+
+   ```bash
+   pnpm wrangler secret put MEDIA_SIGNING_SECRET
+   ```
+
+3. Passwords are hashed with PBKDF2-SHA256 in Web Crypto. Sessions are opaque
+   tokens stored in D1 and sent as an HttpOnly, SameSite=Lax cookie.
+   Protected routes (`/dashboard`, `/api/portfolio`, `/api/media`,
+   `/api/domains`, `/api/billing`) resolve that session in middleware;
+   tenant hosts never load auth code.
+4. Existing Clerk users have empty `password_hash` rows and cannot sign in
+   until a password-reset/re-onboarding flow is added. Clear old Clerk vars
+   and secrets from the Cloudflare project.
 
 ## 6. Polar billing
 
@@ -100,7 +109,7 @@ pnpm wrangler r2 bucket create monogram-assets
    `subscription.revoked`, `subscription.updated`,
    `subscription.uncanceled`. Copy the signing secret
    (`whsec_...`, `POLAR_WEBHOOK_SECRET`). The endpoint is *not*
-   behind Clerk — authenticity is Standard Webhooks HMAC-SHA256
+   behind session auth — authenticity is Standard Webhooks HMAC-SHA256
    verification in `src/lib/repos/polar-billing-gateway.ts`.
 4. Store secrets as Worker secrets (never commit them):
 
@@ -108,7 +117,7 @@ pnpm wrangler r2 bucket create monogram-assets
    pnpm wrangler secret put POLAR_ACCESS_TOKEN
    pnpm wrangler secret put POLAR_PRO_PRODUCT_ID
    pnpm wrangler secret put POLAR_WEBHOOK_SECRET
-   pnpm wrangler secret put CLERK_SECRET_KEY
+   pnpm wrangler secret put MEDIA_SIGNING_SECRET
    pnpm wrangler secret put CF_API_TOKEN
    pnpm wrangler secret put CF_ZONE_ID
    pnpm wrangler secret put R2_ACCOUNT_ID
@@ -116,10 +125,9 @@ pnpm wrangler r2 bucket create monogram-assets
    pnpm wrangler secret put R2_SECRET_ACCESS_KEY
    ```
 
-   Non-secret vars live in `wrangler.jsonc` (and `PUBLIC_CLERK_PUBLISHABLE_KEY`
-   must also be set for `astro build` / Worker `vars`):
+   Non-secret vars live in `wrangler.jsonc`:
    `APP_HOST`, `ASSETS_BASE_URL`, `BILLING_PROVIDER=polar`,
-   `PUBLIC_CLERK_PUBLISHABLE_KEY`, and optional `POLAR_API_BASE_URL`
+   and optional `POLAR_API_BASE_URL`
    override (defaults to `https://api.polar.sh/v1`).
 
 ## 7. `wrangler.jsonc` IDs checklist
@@ -129,8 +137,7 @@ pnpm wrangler r2 bucket create monogram-assets
 - `kv_namespaces[0].id` — from step 2 (no more `0000...` placeholder).
 - `r2_buckets[0].bucket_name` — `monogram-assets`.
 - `vars.APP_HOST` — `monogram.cv`; `vars.ASSETS_BASE_URL` —
-  `https://assets.monogram.cv`; `vars.BILLING_PROVIDER` — `polar`;
-  `vars.PUBLIC_CLERK_PUBLISHABLE_KEY` — Clerk production publishable key.
+  `https://assets.monogram.cv`; `vars.BILLING_PROVIDER` — `polar`.
 
 ## 8. Bundle check + deploy
 

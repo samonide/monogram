@@ -300,10 +300,10 @@ describe("ensureAuthenticatedUser", () => {
 
   it("calls the lazy fetcher exactly once on first login", async () => {
     const { userRepo } = makeDeps();
-    const fetcher = vi.fn(async () => "clerk@example.com");
-    const user = await ensureAuthenticatedUser(userRepo, { userId: "user_clerk", email: fetcher });
+    const fetcher = vi.fn(async () => "person@example.com");
+    const user = await ensureAuthenticatedUser(userRepo, { userId: "user_1", email: fetcher });
     expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(user.email).toBe("clerk@example.com");
+    expect(user.email).toBe("person@example.com");
   });
 });
 
