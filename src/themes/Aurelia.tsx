@@ -61,7 +61,9 @@ export function Aurelia({
   const recordsHeading =
     credentials.length > 0
       ? profile.credentials.titleOverride?.trim() || "Credentials"
-      : "Publications";
+      : publications.length > 0
+        ? "Publications"
+        : "Curriculum vitae";
 
   let sectionSeq = 0;
   const nextSection = () => ++sectionSeq;
