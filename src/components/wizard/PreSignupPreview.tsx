@@ -8,6 +8,8 @@ import {
 } from "../../lib/wizard/draft-storage";
 import { THEME_LIST, THEME_REGISTRY } from "../../themes/registry";
 import { initPortfolioInteractive } from "../../themes/tenant-interactive";
+import { buildSignUpHref } from "../../lib/auth-flow";
+import { clearWizardDraft } from "../../lib/wizard/draft-storage";
 
 export interface PreSignupPreviewProps {
   /**
@@ -33,6 +35,7 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
     draftProp?.profile?.theme.id ?? fallbackThemeId,
   );
   const [viewport, setViewport] = useState<Viewport>("desktop");
+  const [confirmStartOver, setConfirmStartOver] = useState(false);
   const themeTouchedRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -73,6 +76,36 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
           <p class="mt-4 text-sm text-slate-400">
             Picked up a draft already? It lives in this browser — finish the wizard to see it here.
           </p>
+          {confirmStartOver ? (
+            <div role="alertdialog" aria-label="Start over" class="mt-4 rounded-2xl border border-slate-300 bg-slate-50 p-4 text-sm">
+              <p class="m-0 font-semibold text-slate-900">This deletes your saved preview.</p>
+              <p class="mt-1 text-slate-600">The draft is removed from this browser.</p>
+              <div class="mt-3 flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  class="rounded-lg bg-red-700 px-4 py-2 font-semibold text-white"
+                  onClick={() => { clearWizardDraft(); window.location.href = "/wizard"; }}
+                >
+                  Delete preview
+                </button>
+                <button
+                  type="button"
+                  class="rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-700"
+                  onClick={() => setConfirmStartOver(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              class="mt-4 text-sm font-semibold text-slate-600 underline"
+              onClick={() => setConfirmStartOver(true)}
+            >
+              Start over
+            </button>
+          )}
         </div>
       </div>
     );
@@ -80,7 +113,9 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
 
   const profile = draft.profile;
   const slug = draft.slug?.trim().toLowerCase() || "your-name";
-  const ThemeComponent = THEME_REGISTRY[themeId].Component;
+  const safeThemeId = THEME_REGISTRY[themeId] ? themeId : fallbackThemeId;
+  const ThemeComponent = (THEME_REGISTRY[safeThemeId] ?? THEME_REGISTRY[fallbackThemeId]).Component;
+  const signUpHref = buildSignUpHref({ theme: safeThemeId, handle: slug, redirect: "/dashboard?onboarding=claim" });
   const displayProfile = {
     ...profile,
     theme: { ...profile.theme, id: themeId },
@@ -157,7 +192,7 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
             Edit Answers
           </a>
           <a
-            href="/sign-up?redirect_url=%2Fdashboard%3Fonboarding%3Dclaim"
+            href={signUpHref}
             onClick={persistThemeAndGo}
             class="inline-flex items-center rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
           >
@@ -181,8 +216,8 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
       </div>
 
       <p class="mt-4 text-center text-sm text-slate-400">
-        Preview only — create your free account to publish at {DEFAULT_APP_HOST}/p/{slug}. Pro themes are
-        highlighted; you can switch before publishing. Paid plans and custom domains are coming soon.
+        Preview only — create your free account to publish at {DEFAULT_APP_HOST}/p/{slug}. Free includes Precision
+        Index and Field Notes; Pro adds Gallery Room and Editorial Profile. Paid plans and custom domains are coming soon.
       </p>
     </div>
   );

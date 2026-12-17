@@ -7,6 +7,7 @@ import {
 } from "../../lib/presets/roles";
 import { DEFAULT_APP_HOST } from "../../lib/routing/host";
 import {
+  ALL_THEME_IDS,
   validateSlug,
   type PortfolioSchemaV1 as Profile,
   type ProfessionPreset,
@@ -23,8 +24,10 @@ import {
   type WizardFormState,
 } from "../../lib/wizard/wizard-state";
 import {
+  clearWizardDraft,
   loadWizardDraft,
   saveWizardDraft,
+  WIZARD_DRAFT_STORAGE_KEY,
 } from "../../lib/wizard/draft-storage";
 import {
   compressAvatarToWebp,
@@ -143,6 +146,12 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [showReveal, setShowReveal] = useState(false);
   const [slugCheck, setSlugCheck] = useState<SlugCheckState>({ status: "idle", message: null });
+  const [saveStatus, setSaveStatus] = useState<string>("");
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
+  const [draftBanner, setDraftBanner] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<string>("");
+  const [themeNotice, setThemeNotice] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const slugTouchedRef = useRef(false);
   const firstPersistRef = useRef(true);
 
@@ -163,13 +172,58 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
     const urlStep = clampStep(params?.get("step")) ?? stepProp;
     const urlHandleRaw = params?.get("handle") ?? null;
 
-    const draft = loadWizardDraft();
+    let storageOk = true;
+    let invalidStoredTheme = false;
+    try {
+      window.localStorage.setItem("__monogram_probe", "1");
+      window.localStorage.removeItem("__monogram_probe");
+    } catch { storageOk = false; }
+    if (!storageOk) {
+      setStorageUnavailable(true);
+      setSaveStatus("Your preview will not be saved if you close this tab.");
+    } else {
+      try {
+        const raw = window.localStorage.getItem(WIZARD_DRAFT_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { form?: { themeId?: string }; profile?: { theme?: { id?: string } } };
+          const storedThemes = [parsed?.form?.themeId, parsed?.profile?.theme?.id];
+          if (storedThemes.some((t) => t && !(ALL_THEME_IDS as readonly string[]).includes(t))) {
+            // Keep the draft: only the theme is reset, once, with an explicit notice.
+            invalidStoredTheme = true;
+            setThemeNotice(true);
+          }
+        }
+      } catch { /* corrupt draft handled by loadWizardDraft */ }
+    }
+    const draft = storageOk
+      ? loadWizardDraft(undefined, { keepInvalidProfile: invalidStoredTheme })
+      : null;
     let base: WizardFormState;
     if (draft) {
+      setDraftBanner(true);
+      setDraftSavedAt(draft.updatedAt);
       base = mergeDraftForm(draft.form);
+      if (invalidStoredTheme) base = { ...base, themeId: "precision-index" };
       if (draft.slug) slugTouchedRef.current = true;
       if (draft.pendingAvatarDataUrl) setPendingAvatarDataUrl(draft.pendingAvatarDataUrl);
-      if (draft.profile) setProfile(draft.profile);
+      const nextProfile = draft.profile
+        ? invalidStoredTheme
+          ? { ...draft.profile, theme: { ...draft.profile.theme, id: "precision-index" as const } }
+          : draft.profile
+        : undefined;
+      if (nextProfile) setProfile(nextProfile);
+      if (invalidStoredTheme) {
+        // Persist the repaired draft immediately so the notice appears once.
+        saveWizardDraft({
+          version: 1,
+          slug: draft.slug,
+          currentStep: draft.currentStep,
+          form: base,
+          ...(nextProfile ? { profile: nextProfile } : {}),
+          ...(draft.pendingAvatarDataUrl ? { pendingAvatarDataUrl: draft.pendingAvatarDataUrl } : {}),
+          updatedAt: draft.updatedAt,
+        });
+      }
     } else {
       base = createInitialWizardForm(urlPreset ?? "general");
     }
@@ -206,6 +260,8 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
     if (result.strippedAvatar && pendingAvatarDataUrl) {
       setPendingAvatarDataUrl(undefined);
     }
+    if (storageUnavailable || result.ok === false) setSaveStatus("Your preview will not be saved if you close this tab.");
+    else setSaveStatus("Saved in this browser");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form, currentStep, pendingAvatarDataUrl, profile]);
 
@@ -344,6 +400,28 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
 
   const stepHeading = useMemo(() => WIZARD_STEP_LABELS[currentStep - 1] ?? "", [currentStep]);
 
+  function resetDraft() {
+    clearWizardDraft();
+    firstPersistRef.current = true;
+    slugTouchedRef.current = false;
+    setErrors({});
+    setSlugCheck({ status: "idle", message: null });
+    setPendingAvatarDataUrl(undefined);
+    setProfile(null);
+    setForm(createInitialWizardForm(presetProp ?? "general"));
+    setCurrentStep(stepProp ?? 1);
+    setSaveStatus(storageUnavailable ? "Your preview will not be saved if you close this tab." : "Saved in this browser");
+    setDraftBanner(false);
+    setConfirmReset(false);
+    window.history.replaceState(null, "", "/wizard");
+  }
+
+  function savedLabel() {
+    const d = new Date(draftSavedAt);
+    if (Number.isNaN(d.getTime())) return "this device";
+    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  }
+
   if (showReveal) {
     return (
       <StepperReveal
@@ -356,6 +434,40 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
 
   return (
     <div class="mx-auto w-full max-w-3xl px-6 py-10 sm:py-14">
+      <div class="mb-4 flex items-center justify-between gap-3">
+        <p class="text-xs text-slate-500" role="status" aria-live="polite">{saveStatus}</p>
+        <button
+          type="button"
+          class="text-sm font-semibold text-slate-600 underline"
+          onClick={() => setConfirmReset(true)}
+        >
+          Start over
+        </button>
+      </div>
+      {draftBanner && (
+        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+          <span>You have a saved preview from {savedLabel()}.</span>
+          <span className="flex flex-wrap gap-3">
+            <button type="button" className="font-semibold text-emerald-800 underline" onClick={() => setDraftBanner(false)}>Continue</button>
+            <button type="button" className="font-semibold text-slate-600 underline" onClick={() => setConfirmReset(true)}>Start over</button>
+          </span>
+        </div>
+      )}
+      {themeNotice && (
+        <p role="status" className="mb-4 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700">
+          Your saved theme is no longer available. We switched to Precision Index.
+        </p>
+      )}
+      {confirmReset && (
+        <div role="dialog" aria-modal="true" aria-label="Reset preview" className="mb-4 rounded-xl border border-slate-300 bg-white p-4 text-sm">
+          <p className="m-0 font-semibold">This deletes your saved preview.</p>
+          <p className="mt-1 text-slate-600">This removes your draft from this browser.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="rounded-lg bg-red-700 px-4 py-2 font-semibold text-white" onClick={resetDraft}>Delete preview</button>
+            <button type="button" className="rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-700" onClick={() => setConfirmReset(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
       <ol class="flex flex-wrap gap-2" aria-label="Wizard progress">
         {WIZARD_STEP_LABELS.map((label, i) => {
           const step = i + 1;

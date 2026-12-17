@@ -1,13 +1,20 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import "../../styles/marketing.css";
+import "../../styles/redesign.css";
+import "../../styles/redesign-pages.css";
 import { SignUp } from "@clerk/astro/components";
+import OAuthButtons from "../../components/auth/OAuthButtons";
+import SignUpExtras from "../../components/auth/SignUpExtras";
+import AuthUnavailable from "../../components/auth/AuthUnavailable";
+import type { ThemeId } from "../../lib/schema/portfolio";
+import { mapOAuthError } from "../../lib/auth-flow";
 import {
   isClerkConfigured,
   resolvePostAuthRedirect,
   sanitizeAuthRedirectUrl,
   type ClerkRuntimeLike,
 } from "../../lib/auth/auth-flow";
+import { DEFAULT_APP_HOST } from "../../lib/routing/host";
 import {
   buildSignUpDestination,
   parseSignUpContext,
@@ -26,6 +33,13 @@ if (rawRedirectUrl && !sanitizeAuthRedirectUrl(rawRedirectUrl, origin)) {
   return Astro.redirect(`${cleanUrl.pathname}${cleanUrl.search}`, 302);
 }
 const hasClerk = isClerkConfigured(Astro.locals as unknown as ClerkRuntimeLike);
+if (hasClerk) {
+  const localAuth = (Astro.locals as unknown as {
+    auth?: (() => { userId?: string | null } | undefined) | { userId?: string | null };
+  }).auth;
+  const userId = typeof localAuth === "function" ? localAuth()?.userId : localAuth?.userId;
+  if (userId) return Astro.redirect("/dashboard");
+}
 const signUpContext = parseSignUpContext(Astro.url.searchParams, origin);
 const nextUrl = signUpContext.redirectUrl || signUpContext.handle || signUpContext.theme
   ? buildSignUpDestination(signUpContext, resolvePostAuthRedirect(Astro.url.searchParams, origin))
@@ -45,213 +59,88 @@ const fieldNotesHref = lockedProTheme
 const keepChoiceHref = lockedProTheme
   ? signUpThemeChoiceHref(Astro.url.searchParams, "keep")
   : null;
+const handleRaw = signUpContext.handle ?? "";
+const themeId: ThemeId | null = resolvedTheme?.theme ?? signUpContext.theme;
+const plan = signUpContext.plan ?? "";
+const cycle = signUpContext.cycle ?? "";
+const oauthError = mapOAuthError(Astro.url.searchParams.get("error"));
+const freeThemeId: ThemeId = "field-notes";
+// Clerk supports username/email prefill; `handle` rides along for the page-address intent.
+const initialValues = handleRaw
+  ? ({ username: handleRaw, handle: handleRaw } as unknown as Record<string, string>)
+  : undefined;
+const unsafeMetadata = {
+  ...(handleRaw ? { handle: handleRaw } : {}),
+  ...(signUpContext.theme ? { theme: signUpContext.theme } : {}),
+  ...(plan ? { plan } : {}),
+  ...(cycle ? { cycle } : {}),
+};
 ---
-<BaseLayout
-  title="Create your account — Monogram"
-  description="Create a free Monogram account to claim your page address, choose from four editorial themes, and publish your portfolio."
-  bodyClass="mk-page bg-slate-50 font-sans text-slate-900 antialiased overflow-x-clip"
->
-  <link
-    slot="head"
-    href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&display=swap"
-    rel="stylesheet"
-  />
-
-  <div class="grid min-h-screen grid-cols-1 lg:grid-cols-12">
-    {/* Left Editorial Branded Aside (Desktop) */}
-    <aside class="mk-auth-aside hidden flex-col justify-between p-10 text-white lg:col-span-5 lg:flex xl:p-14">
-      <div class="relative z-10">
-        <a
-          href="/"
-          class="mk-display inline-flex items-center gap-2.5 text-[18px] font-extrabold tracking-[-0.03em] text-white"
-        >
-          <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-b from-blue-400 to-blue-600 text-[13.5px] font-extrabold text-white shadow-xs">
-            M
-          </span>
-          <span>Monogram</span>
-        </a>
-
-        <div class="mt-14 max-w-[38ch]">
-          <p class="text-[12.5px] font-semibold uppercase tracking-[0.09em] text-blue-300">
-            Zero-AI portfolio platform
-          </p>
-          <h1 class="mk-display mt-3 text-[36px] font-extrabold leading-[1.06] tracking-[-0.035em] text-white [text-wrap:balance] xl:text-[42px]">
-            Your credentials, set in type and ready to publish.
-          </h1>
-          <p class="mt-4 text-[15px] leading-[1.65] text-slate-300">
-            Claim your permanent address, choose from four editorial themes, and download your QR code as SVG or PNG — with zero layout wrestling.
-          </p>
-        </div>
-
-        {/* Sample Portfolio Specimen */}
-        <div class="mt-10 rounded-2xl bg-white/[0.05] p-5 ring-1 ring-white/10 backdrop-blur-sm">
-          <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3.5">
-            <div class="flex items-center gap-3 min-w-0">
-              <span
-                aria-hidden="true"
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 font-mono text-[12px] font-semibold text-white ring-1 ring-white/20"
-              >
-                SP
-              </span>
-              <div class="min-w-0">
-                <div class="mk-display truncate text-[15px] font-bold text-white">
-                  Sample portfolio
-                </div>
-                <div class="truncate text-[12px] text-slate-400">
-                  Sample profile · Precision Index theme
-                </div>
+<BaseLayout title="Create your account - Monogram" description="Create a free Monogram account, carry your chosen theme, and claim your page address." bodyClass="redesign">
+  <div class="auth">
+    <aside class="auth__aside">
+      <a class="brand" href="/"><span class="brand__mark">M</span>Monogram</a>
+      <div>
+        <p class="mono" style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#A9C9B7;margin:0">Zero-AI portfolio platform</p>
+        <h1 class="display">Your credentials, set in type and ready to publish.</h1>
+        <p>Claim your permanent address, choose from four editorial themes, and download your QR code as SVG or PNG. Free includes Precision Index and Field Notes; Pro adds Gallery Room and Editorial Profile.</p>
+        <div class="chips"><span class="chip">4 themes</span><span class="chip">SVG &amp; PNG QR</span><span class="chip">No credit card</span></div>
+      </div>
+      <p style="font-size:12px;color:#98A2AB;margin:0">Sample page: {DEFAULT_APP_HOST}/p/aisha-rahman</p>
+    </aside>
+    <main class="auth__main">
+      <div class="auth__col">
+        <div class="auth__top"><a href="/">← Back to homepage</a><span>Already have an account? <a href={`/sign-in${authQuery}`}>Log in</a></span></div>
+        <div class="auth__card">
+          <h2>Create your account</h2>
+          <p>Your theme and handle travel with you through sign-up.</p>
+          {signUpContext.unknownTheme && (
+            <p role="status" class="hint" style="margin:0 0 12px;color:var(--info)">
+              That theme is not available. You can choose one after signing up.
+            </p>
+          )}
+          {lockedProTheme && (
+            <div class="pro-panel" role="status">
+              <h3>{themeName(lockedProTheme)} is a Pro theme.</h3>
+              <p>
+                Pro is not available yet. Start on Free with Field Notes and keep your {themeName(lockedProTheme)} choice for later, or preview {themeName(lockedProTheme)} first.
+              </p>
+              <div class="actions">
+                <a
+                  href={fieldNotesHref ?? undefined}
+                  data-theme-choice="field-notes"
+                  class="btn btn--primary"
+                >
+                  Continue with Field Notes
+                </a>
+                <a
+                  href={keepChoiceHref ?? undefined}
+                  data-theme-choice="keep"
+                  data-pending-theme={lockedProTheme}
+                  class="btn btn--secondary"
+                >
+                  Keep my choice
+                </a>
+                <a class="btn btn--ghost" href={"/themes/" + lockedProTheme}>Preview {themeName(lockedProTheme)}</a>
               </div>
             </div>
-            <span class="shrink-0 rounded-full bg-emerald-500/15 px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/25">
-              Free
-            </span>
-          </div>
-
-          <div class="mt-4 grid grid-cols-3 gap-3 text-left studio-tabular">
+          )}
+          {oauthError && <p role="alert" class="field-error" style="margin-bottom:12px">{oauthError}</p>}
+          {hasClerk ? (
             <div>
-              <div class="mk-display text-[17px] font-bold text-white">4 themes</div>
-              <div class="text-[11px] text-slate-400">2 Free · 2 Pro</div>
+              <OAuthButtons client:load redirectUrl={nextUrl} mode="sign-up" />
+              <SignUpExtras client:load initialHandle={handleRaw} themeId={themeId} plan={plan} cycle={cycle} redirectUrl={nextUrl} freeThemeId={freeThemeId} freeThemeName="Field Notes" appHost={DEFAULT_APP_HOST} />
+              <div class="clerk-embed" style="margin-top:16px">
+                <SignUp path="/sign-up" signInUrl={`/sign-in${authQuery}`} fallbackRedirectUrl={nextUrl} initialValues={initialValues} unsafeMetadata={unsafeMetadata} />
+              </div>
             </div>
-            <div>
-              <div class="mk-display text-[17px] font-bold text-white">4 / 8</div>
-              <div class="text-[11px] text-slate-400">Work items</div>
-            </div>
-            <div>
-              <div class="mk-display text-[17px] font-bold text-white">SVG &amp; PNG</div>
-              <div class="text-[11px] text-slate-400">QR download</div>
-            </div>
-          </div>
-          <p class="mt-3 text-[11.5px] leading-[1.5] text-slate-400">
-            Sample specimen only — your page will use your own details.
-          </p>
-        </div>
-
-        {/* 3 Core Guarantees */}
-        <ul class="mt-8 space-y-3 text-[13.5px] text-slate-300">
-          <li class="flex items-center gap-2.5">
-            <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500/20 text-[11px] font-bold text-blue-300">
-              ✓
-            </span>
-            <span>Switch between all four themes anytime with zero data loss</span>
-          </li>
-          <li class="flex items-center gap-2.5">
-            <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500/20 text-[11px] font-bold text-blue-300">
-              ✓
-            </span>
-            <span>Automatic HTTPS on your monogram-cv.pages.dev page</span>
-          </li>
-          <li class="flex items-center gap-2.5">
-            <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500/20 text-[11px] font-bold text-blue-300">
-              ✓
-            </span>
-            <span>Free forever starter plan — no credit card required</span>
-          </li>
-        </ul>
-      </div>
-
-      <div class="relative z-10 mt-12 border-t border-white/10 pt-6">
-        <p class="text-[13.5px] leading-[1.6] text-slate-300">
-          Four editorial themes, one structured page, and custom domains coming soon on Pro.
-        </p>
-      </div>
-    </aside>
-
-    {/* Right Interactive Sign-Up Workspace */}
-    <div class="flex flex-col bg-slate-50/70 lg:col-span-7">
-      {/* Top Utility Bar */}
-      <header class="flex items-center justify-between gap-4 border-b border-slate-200/70 bg-white/80 px-5 py-4 backdrop-blur-md sm:px-8 lg:border-b-0 lg:bg-transparent">
-        <a
-          href="/"
-          class="mk-display flex items-center gap-2 text-[17px] font-extrabold tracking-[-0.03em] text-slate-900 lg:hidden"
-        >
-          <span class="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-b from-blue-500 to-blue-700 text-[12px] font-extrabold text-white">
-            M
-          </span>
-          <span>Monogram</span>
-        </a>
-
-        <a
-          href="/"
-          class="hidden items-center gap-1.5 text-[13.5px] font-medium text-slate-500 transition-colors hover:text-slate-900 lg:inline-flex"
-        >
-          <span aria-hidden="true">←</span>
-          <span>Back to homepage</span>
-        </a>
-
-        <div class="flex items-center gap-2 text-[13px] text-slate-500">
-          <span class="hidden sm:inline">Already have an account?</span>
-          <a href={`/sign-in${authQuery}`} class="mk-btn mk-btn--secondary mk-btn--sm">
-            Log in
-          </a>
-        </div>
-      </header>
-
-      <main class="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-10 sm:px-8 sm:py-14">
-        {signUpContext.handle && (
-          <p class="w-full max-w-md rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-[13px] font-semibold text-slate-700">
-            Your page address: <span class="font-mono">monogram-cv.pages.dev/p/{signUpContext.handle}</span>
-          </p>
-        )}
-        {signUpContext.unknownTheme && (
-          <p
-            class="w-full max-w-md rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-[13px] text-slate-700"
-            role="status"
-          >
-            That theme is not available. You can choose one after signing up.
-          </p>
-        )}
-        {lockedProTheme && (
-          <div class="w-full max-w-md rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
-            <p class="font-semibold">{themeName(lockedProTheme)} is a Pro theme.</p>
-            <p class="mt-1">
-              It is saved for when Pro launches. On the Free plan your page will start on Field Notes.
-            </p>
-            <div class="mt-3 flex flex-wrap gap-2">
-              <a
-                href={fieldNotesHref ?? undefined}
-                data-theme-choice="field-notes"
-                class="mk-btn mk-btn--primary mk-btn--sm"
-              >
-                Continue with Field Notes
-              </a>
-              <a
-                href={keepChoiceHref ?? undefined}
-                data-theme-choice="keep"
-                data-pending-theme={lockedProTheme}
-                class="mk-btn mk-btn--secondary mk-btn--sm"
-              >
-                Keep my choice
-              </a>
-            </div>
-          </div>
-        )}
-        {
-          hasClerk ? (
-            <SignUp
-              path="/sign-up"
-              signInUrl={`/sign-in${authQuery}`}
-              fallbackRedirectUrl={nextUrl}
-              initialValues={signUpContext.handle ? { username: signUpContext.handle } : undefined}
-            />
           ) : (
-            <div class="w-full max-w-md rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-slate-700">
-              <p class="font-semibold">Accounts are not available right now.</p>
-              <p class="mt-2 text-sm">
-                You can still build and preview your portfolio without signing up.
-              </p>
-              <a
-                href="/wizard"
-                class="mt-4 inline-flex rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
-              >
-                Build a preview →
-              </a>
-            </div>
-          )
-        }
-      </main>
-    </div>
+            <AuthUnavailable retryHref={Astro.url.pathname + Astro.url.search} />
+          )}
+        </div>
+      </div>
+    </main>
   </div>
-
   <script>
     import { clearPendingTheme, writePendingTheme } from "../../lib/dashboard/state";
     import { isNewThemeId } from "../../lib/schema/theme-migration";

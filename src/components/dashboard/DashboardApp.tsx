@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type {
   Plan,
   PortfolioSchemaV1 as PortfolioProfile,
+  ThemeId,
 } from "../../lib/schema/portfolio";
 import type {
   DomainRecord,
@@ -21,6 +22,7 @@ import {
   readPendingTheme,
   readSelectedTheme,
   resolveThemeForPlan,
+  SELECTED_THEME_STORAGE_KEY,
   suggestHandles,
   writePendingTheme,
   writeSelectedTheme,
@@ -28,7 +30,9 @@ import {
   type EditorSection,
   type SignUpContext,
 } from "../../lib/dashboard/state";
-import { clearWizardDraft, loadWizardDraft } from "../../lib/wizard/draft-storage";
+import { clearWizardDraft, loadWizardDraft, saveWizardDraft } from "../../lib/wizard/draft-storage";
+import { createInitialWizardForm } from "../../lib/wizard/wizard-state";
+import { THEME_REGISTRY } from "../../themes/registry";
 import { claimDraftWithSlug, type WizardDraftLike } from "../console/onboarding-claim";
 import { createOnboardingDeps, fetchJson } from "../console/onboarding-client";
 import {
@@ -92,6 +96,63 @@ function planFromUser(user: ConsoleUserLike | null): Plan {
 function portfolioProfile(record: PortfolioRecord | null): PortfolioProfile | null {
   if (!record) return null;
   return structuredClone(record.draftJson) as PortfolioProfile;
+}
+
+const SIGNUP_INTENT_KEY = "monogram:signup-intent";
+
+interface SignupIntent {
+  theme?: string;
+  handle?: string;
+}
+
+/**
+ * Apply theme/handle carried through sign-up to the local draft before claiming it.
+ * A Pro choice is kept as a pending theme for later; it is never written onto the
+ * Free draft. Intent keys are consumed once applied.
+ */
+function applySignupIntent(): void {
+  if (typeof window === "undefined") return;
+  let intent: SignupIntent = {};
+  try {
+    const raw = window.sessionStorage.getItem(SIGNUP_INTENT_KEY);
+    if (raw) intent = JSON.parse(raw) as SignupIntent;
+  } catch {
+    intent = {};
+  }
+  const rawTheme =
+    typeof intent.theme === "string" && intent.theme
+      ? intent.theme
+      : readSelectedTheme();
+  const themeId =
+    rawTheme && rawTheme in THEME_REGISTRY ? (rawTheme as ThemeId) : null;
+  const handle = (typeof intent.handle === "string" ? intent.handle : "")
+    .trim()
+    .toLowerCase();
+  if (themeId || handle) {
+    const isPro = Boolean(themeId && THEME_REGISTRY[themeId].tier === "pro");
+    const existing = loadWizardDraft();
+    const draft = existing ?? {
+      version: 1 as const,
+      slug: "",
+      currentStep: 1,
+      form: createInitialWizardForm(),
+      updatedAt: new Date().toISOString(),
+    };
+    saveWizardDraft({
+      ...draft,
+      slug: handle || draft.slug,
+      form: themeId && !isPro ? { ...draft.form, themeId } : draft.form,
+      updatedAt: new Date().toISOString(),
+    });
+    if (isPro && themeId) writePendingTheme(themeId);
+    else if (themeId) clearPendingTheme();
+  }
+  try {
+    window.sessionStorage.removeItem(SIGNUP_INTENT_KEY);
+    window.sessionStorage.removeItem(SELECTED_THEME_STORAGE_KEY);
+  } catch {
+    // Storage unavailable: nothing to consume.
+  }
 }
 
 export function DashboardApp({
@@ -294,6 +355,7 @@ export function DashboardApp({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    applySignupIntent();
     const params = new URLSearchParams(window.location.search);
     const rawTab = params.get("tab");
     if (rawTab === "subscription") {

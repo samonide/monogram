@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { render } from "preact-render-to-string";
-import { ThemeShowcase } from "../src/components/marketing/ThemeShowcase";
 import { PreSignupPreview } from "../src/components/wizard/PreSignupPreview";
 import { StepperReveal, REVEAL_STEPS } from "../src/components/wizard/StepperReveal";
 import { WizardFlow } from "../src/components/wizard/WizardFlow";
@@ -182,6 +181,24 @@ describe("draft-storage", () => {
       JSON.stringify({ ...makeDraft(), profile: { schemaVersion: 99, bogus: true } }),
     );
     expect(loadWizardDraft(storage)).toBeNull();
+  });
+
+  it("keeps an unknown-theme draft when asked and repairs it to Precision Index", () => {
+    const storage = new MemoryStorage();
+    const draft = makeDraft();
+    storage.setItem(
+      WIZARD_DRAFT_STORAGE_KEY,
+      JSON.stringify({
+        ...draft,
+        profile: { ...draft.profile!, theme: { ...draft.profile!.theme, id: "bogus-theme" } },
+      }),
+    );
+    expect(loadWizardDraft(storage)).toBeNull();
+    const kept = loadWizardDraft(storage, { keepInvalidProfile: true });
+    expect(kept?.slug).toBe("dr-jane-doe");
+    // The draft is preserved; only the invalid profile theme is repaired.
+    expect(kept?.form.themeId).toBe(draft.form.themeId);
+    expect(kept?.profile?.theme.id).toBe("precision-index");
   });
 
   it("returns null when pendingAvatarDataUrl is not a safe webp data URL", () => {
@@ -632,7 +649,7 @@ describe("PreSignupPreview (SSR)", () => {
     expect(html).toContain("monogram-cv.pages.dev/p/dr-jane-doe");
     expect(html).toContain("Publish &amp; Claim monogram-cv.pages.dev/p/dr-jane-doe");
     expect(html).not.toContain("dr-jane-doe.monogram-cv.pages.dev");
-    expect(html).toContain('href="/sign-up?redirect_url=%2Fdashboard%3Fonboarding%3Dclaim"');
+    expect(html).toContain('href="/sign-up?theme=field-notes&amp;handle=dr-jane-doe&amp;redirect_url=%2Fdashboard%3Fonboarding%3Dclaim"');
     expect(html).toContain('href="/wizard?step=2"');
     expect(html).toContain("Edit Answers");
     for (const theme of Object.values(THEME_REGISTRY)) {
@@ -644,6 +661,15 @@ describe("PreSignupPreview (SSR)", () => {
     // Real theme component rendered live (doctor default = field-notes).
     expect(html).toContain("Dr. Jane Doe");
     expect(html).toContain("Built with Monogram"); // showBadge=true in preview
+  });
+
+  it("asks for confirmation before Start over deletes the draft", () => {
+    const html = render(<PreSignupPreview draft={null} />);
+    expect(html).toContain("Start over");
+    expect(html).not.toContain("Delete preview");
+    expect(
+      readFileSync(new URL("../src/components/wizard/PreSignupPreview.tsx", import.meta.url), "utf8"),
+    ).toContain("This deletes your saved preview.");
   });
 
   it("renders the safe webp preview avatar inside the theme", () => {
@@ -731,20 +757,19 @@ describe("preview avatar isolation (MonogramAvatar + themes + tenant)", () => {
   });
 });
 
-describe("ThemeShowcase (SSR)", () => {
-  it("renders the live product example with its controls, address, and sample label", () => {
-    const html = render(<ThemeShowcase />);
-    expect(html).toContain("monogram-cv.pages.dev/p/dr-rahman");
-    expect(html).toContain("Sample portfolio");
-    expect(html).toContain("aria-label=\"Profession sample\"");
-    expect(html).toContain("Dr. Ayesha Rahman");
-    for (const theme of Object.values(THEME_REGISTRY)) {
-      expect(html).toContain(theme.name);
-    }
-    for (const label of ["Doctor", "Researcher", "Consultant", "Freelancer"]) {
-      expect(html).toContain(label);
-    }
-    expect(html).not.toContain("<script");
+describe("themes pages (source)", () => {
+  const themesSource = readFileSync(new URL("../src/pages/themes.astro", import.meta.url), "utf8");
+  const sampleSource = readFileSync(new URL("../src/pages/themes/[id].astro", import.meta.url), "utf8");
+  it("lists all four themes with tier badges and links every sample to a theme page", () => {
+    expect(themesSource).toContain('"/themes/" + card.id');
+    expect(themesSource).toContain('id: "precision-index"');
+    expect(themesSource).toContain('id: "field-notes"');
+    expect(themesSource).toContain('id: "gallery-room"');
+    expect(themesSource).toContain('id: "editorial-profile"');
+    expect(themesSource).toContain("Precision Index");
+    expect(themesSource).toContain("Editorial Profile");
+    expect(themesSource).not.toContain("ThemeShowcase");
+    for (const theme of Object.values(THEME_REGISTRY)) expect(sampleSource).toContain(theme.id);
   });
 });
 
@@ -791,25 +816,31 @@ describe("page contracts", () => {
     expect(layoutSource).toContain("/favicon.svg");
   });
 
-  it("index renders the real theme showcase and links to /wizard only", () => {
+  it("index renders the redesigned marketing page with trust-led copy and themes link", () => {
     expect(indexSource).toContain("BaseLayout");
-    expect(indexSource).toContain("<ThemeShowcase client:load />");
+    expect(indexSource).toContain('href="/themes"');
     for (const token of [
-      "#themes",
+      "Build a portfolio that wins",
+      "Claim your page address",
+      "Check availability",
+      "Zero-AI",
+      "Precision Index",
+      "Field Notes",
+      "Gallery Room",
+      "Editorial Profile",
+      "Pricing to be announced",
+      "Pro is coming soon",
       "#how-it-works",
       "#pricing",
+      "SVG &amp; PNG",
       "/wizard",
-      "SVG & PNG",
     ]) {
       expect(indexSource).toContain(token);
     }
-    expect(indexSource).not.toContain("/" + "studio");
-    expect(indexSource).not.toContain("/admin");
+    expect(indexSource).not.toContain("ThemeShowcase");
     expect(indexSource).not.toContain("LuxuryShowcase");
     expect(indexSource).not.toContain("STUDIO_THEME_LIST");
-    expect(indexSource).not.toContain("CUSTOMER_TESTIMONIALS");
-    expect(indexSource).toContain("PricingSection");
-    expect(indexSource).toContain("FaqSection");
+    expect(indexSource).not.toContain("Upgrade to Pro");
   });
 
   it("wizard.astro parses preset/step and hydrates WizardFlow", () => {

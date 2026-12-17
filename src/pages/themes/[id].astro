@@ -1,0 +1,92 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import "../../styles/redesign.css";
+import "../../styles/redesign-pages.css";
+import { THEME_REGISTRY, buildDefaultPreviewProfile } from "../../themes/registry";
+import type { ThemeId, ProfessionPreset } from "../../lib/schema/portfolio";
+export const prerender = false;
+const theme = Astro.params.id;
+const allowed: ThemeId[] = ["precision-index", "field-notes", "gallery-room", "editorial-profile"];
+const valid = Boolean(theme && allowed.includes(theme as ThemeId));
+if (!valid) Astro.response.status = 404;
+const id = valid ? (theme as ThemeId) : null;
+const meta = id ? THEME_REGISTRY[id] : null;
+const presets: Record<ThemeId, ProfessionPreset> = {
+  "precision-index": "doctor",
+  "field-notes": "researcher",
+  "gallery-room": "freelancer",
+  "editorial-profile": "educator",
+};
+const profile = id ? buildDefaultPreviewProfile(presets[id], id) : null;
+const ThemeComponent = meta?.Component;
+const taglines: Record<ThemeId, string> = {
+  "precision-index": "Evidence-first rail, measured work matrix, dated credentials.",
+  "field-notes": "Single-column notes, timeline, dated case notes and FAQ.",
+  "gallery-room": "Image-led cover, asymmetric gallery mosaic and project chapters.",
+  "editorial-profile": "Long-form magazine spread, essays and annotated bibliography.",
+};
+const tagline = id ? taglines[id] : "";
+---
+{!valid || !meta || !profile || !ThemeComponent ? (
+  <BaseLayout title="Theme not found - Monogram" description="We could not find that theme." bodyClass="redesign">
+    <main class="wrap" style="min-height:70vh;display:grid;place-items:center;text-align:center;padding:64px 0">
+      <div>
+        <p class="eyebrow">404</p>
+        <h1 class="display" style="font-size:42px;margin:10px 0 12px">We could not find that theme.</h1>
+        <p class="muted" style="margin:0 0 22px">The sample you asked for does not exist. Browse the four real themes instead.</p>
+        <a class="btn btn--primary" href="/themes">Browse all themes</a>
+      </div>
+    </main>
+  </BaseLayout>
+) : (
+<BaseLayout title={meta.name + " theme sample - Monogram"} description={tagline + " A complete sample portfolio, not a screenshot."} canonical={"https://monogram-cv.pages.dev/themes/" + id} noindex={true} bodyClass="redesign">
+  <header class="demo-toolbar" role="navigation" aria-label="Sample portfolio controls">
+    <div class="wrap demo-toolbar__row">
+      <div class="demo-toolbar__label">
+        <span class="demo-toolbar__chip">Sample portfolio</span>
+        <span class="demo-toolbar__name">{meta.name}</span>
+        <span class={"pill plan-chip" + (meta.tier === "pro" ? " pill--clay" : "")}>{meta.tier === "pro" ? "Pro" : "Free"}</span>
+      </div>
+      <div class="demo-toolbar__actions">
+        <a class="btn btn--ghost btn--sm" href="/themes">Back to themes</a>
+        <a class="btn btn--primary btn--sm" href={"/sign-up?theme=" + id}>Use this theme</a>
+      </div>
+    </div>
+  </header>
+  <div class="wrap" style="padding:16px 0 0">
+    <nav aria-label="Breadcrumb" style="font-size:12.5px;color:var(--muted)"><a href="/themes" style="color:var(--primary);font-weight:600">Themes</a> / <span aria-current="page">{meta.name}</span></nav>
+  </div>
+  <main><ThemeComponent profile={profile} showBadge={true} /></main>
+  <section class="section section--wash" aria-label="About this sample">
+    <div class="wrap" style="display:flex;justify-content:space-between;gap:24px;align-items:center;flex-wrap:wrap">
+      <div>
+        <p class="eyebrow">Sample portfolio</p>
+        <h2 style="font-family:var(--display);font-size:30px;letter-spacing:-.03em;margin:8px 0 6px">Like this reading experience?</h2>
+        <p class="muted" style="margin:0;font-size:14px">A complete sample portfolio, not a screenshot. This is a sample portfolio. The form does not send.</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <a class="btn btn--primary" href={"/sign-up?theme=" + id}>Use this theme</a>
+        <a class="btn btn--secondary" href="/themes">See the other themes</a>
+      </div>
+    </div>
+  </section>
+  <script is:inline>
+    (function () {
+      var noteText = "This is a sample portfolio. The form does not send.";
+      document.querySelectorAll("main form, main [data-inquiry-form]").forEach(function (form) {
+        var note = document.createElement("p");
+        note.className = "demo-sample-note";
+        note.setAttribute("role", "note");
+        note.textContent = noteText;
+        if (form.parentNode) form.parentNode.insertBefore(note, form);
+        form.addEventListener("submit", function (e) { e.preventDefault(); });
+        form.querySelectorAll("input, textarea, select, button").forEach(function (field) {
+          if (field.type === "hidden") return;
+          field.disabled = true;
+          field.setAttribute("aria-disabled", "true");
+        });
+      });
+    })();
+  </script>
+</BaseLayout>
+)}

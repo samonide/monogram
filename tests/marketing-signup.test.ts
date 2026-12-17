@@ -198,18 +198,19 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
       expect(indexSrc).toContain(themeName);
       expect(pricingSrc).toContain(themeName);
     }
-    expect(indexSrc).toContain("<ThemeShowcase client:load />");
+    expect(indexSrc).toContain('href="/themes"');
+    expect(indexSrc).not.toContain("ThemeShowcase");
     expect(indexSrc).not.toContain("LuxuryShowcase");
     expect(indexSrc).not.toContain("/" + "studio");
     expect(indexSrc).not.toContain("/admin");
     expect(indexSrc).not.toContain("CUSTOMER_TESTIMONIALS");
     expect(indexSrc).toContain("Build a preview");
-
+    expect(indexSrc).toContain("Up to 4 work items");
+    expect(indexSrc).toContain("Up to 8 work items");
+    expect(indexSrc).toContain("Custom domain via CNAME");
+    expect(indexSrc).toContain("Hide the Monogram footer badge");
+    expect(indexSrc).toContain("coming soon");
     expect(pricingSrc).toContain("Up to 4 work items");
-    expect(pricingSrc).toContain("Up to 8 work items");
-    expect(pricingSrc).toContain("Custom domain via CNAME");
-    expect(pricingSrc).toContain("Hide the Monogram footer badge");
-    expect(pricingSrc).toContain("Paid plans are coming soon.");
     expect(pricingSrc).not.toContain("Start Pro Account");
     expect(pricingSrc).not.toContain(legacyDomain);
     expect(pricingSrc).not.toContain("Team");
@@ -227,15 +228,21 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
   it("sign-in and sign-up no-account fallbacks keep customer copy free of environment details", () => {
     const signInSrc = read("../src/pages/sign-in/[...slug].astro");
     const signUpSrc = read("../src/pages/sign-up/[...slug].astro");
+    const unavailableSrc = read("../src/components/auth/AuthUnavailable.tsx");
+    expect(unavailableSrc).toContain("Accounts are temporarily unavailable.");
+    expect(unavailableSrc).toContain("Build a preview");
+    expect(unavailableSrc).toContain("Try again");
+    expect(unavailableSrc).toContain("Back to homepage");
+    expect(unavailableSrc).not.toContain("PUBLIC_CLERK_PUBLISHABLE_KEY");
+    expect(unavailableSrc).not.toContain("CLERK_SECRET_KEY");
     for (const source of [signInSrc, signUpSrc]) {
-      expect(source).toContain("Accounts are not available right now.");
-      expect(source).toContain("Build a preview");
+      expect(source).toContain("AuthUnavailable");
       expect(source).not.toContain("<code>PUBLIC_CLERK_PUBLISHABLE_KEY</code>");
       expect(source).not.toContain("<code>CLERK_SECRET_KEY</code>");
       expect(source).not.toContain(".env.example");
       expect(source).not.toContain("Set <code>");
     }
-    expect(signUpSrc).toContain("Sample portfolio");
+    expect(signUpSrc).toContain("Sample page");
     expect(signUpSrc).not.toContain("dr-rahman.ch");
     expect(signUpSrc).not.toContain("4,800+");
   });
@@ -243,8 +250,9 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
   it("marks paid plans and custom domains as coming soon in marketing copy", () => {
     const indexSrc = read("../src/pages/index.astro");
     const dataSrc = read("../src/components/marketing/marketing-data.ts");
-    expect(indexSrc).toContain("Paid plans and custom domains are coming soon.");
-    expect(indexSrc).toContain("{DEFAULT_APP_HOST}/p/your-name");
+    expect(indexSrc).toContain("Paid plans are coming soon.");
+    expect(indexSrc).toContain("Pricing to be announced.");
+    expect(indexSrc).toContain("/p/your-name");
     expect(indexSrc).toContain("DEFAULT_APP_HOST");
     expect(dataSrc).toContain("Custom domains on Pro are coming soon");
     expect(dataSrc).toContain("monogram-cv.pages.dev/p/sample-clinician");
@@ -264,7 +272,6 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
       "../src/pages/dashboard/index.astro",
       "../src/components/marketing/HeroHandleClaim.tsx",
       "../src/components/marketing/PricingAndFaq.tsx",
-      "../src/components/marketing/ThemeShowcase.tsx",
       "../src/components/marketing/WhySwitchInteractive.tsx",
       "../src/components/marketing/marketing-data.ts",
       "../src/components/wizard/PreSignupPreview.tsx",
@@ -286,5 +293,74 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     );
     expect(read("../src/pages/billing/stub-checkout.astro")).not.toContain("Stub checkout");
     expect(read("../src/pages/billing/stub-portal.astro")).not.toContain("Stub billing");
+  });
+
+  it("wires sign-up intent into Clerk, the local draft, and the dashboard claim", () => {
+    const signUpSrc = read("../src/pages/sign-up/[...slug].astro");
+    expect(signUpSrc).toContain("initialValues={initialValues}");
+    expect(signUpSrc).toContain("unsafeMetadata={unsafeMetadata}");
+    expect(signUpSrc).toContain("redirectUrl={nextUrl}");
+    const extrasSrc = read("../src/components/auth/SignUpExtras.tsx");
+    expect(extrasSrc).toContain("A preview is saved in this browser");
+    expect(extrasSrc).toContain("That address is taken. Choose another.");
+    expect(extrasSrc).toContain("createInitialWizardForm");
+    const dashboardSrc = read("../src/components/dashboard/DashboardApp.tsx");
+    expect(dashboardSrc).toContain("applySignupIntent()");
+    expect(dashboardSrc).toContain("monogram:signup-intent");
+    expect(dashboardSrc).toContain("SELECTED_THEME_STORAGE_KEY");
+  });
+
+  it("starts OAuth through the sign-in/sign-up resources, not the client", () => {
+    const src = read("../src/components/auth/OAuthButtons.tsx");
+    expect(src).toContain("clerk?.client?.signIn");
+    expect(src).toContain("clerk?.client?.signUp");
+    expect(src).not.toContain("client?.authenticateWithRedirect");
+  });
+
+  it("uses the shared MarketingNav and marks theme previews inert", () => {
+    expect(read("../src/pages/index.astro")).toContain("<MarketingNav />");
+    const themesSrc = read("../src/pages/themes.astro");
+    expect(themesSrc).toContain('<MarketingNav active="themes" />');
+    expect(themesSrc).toContain('aria-hidden="true" inert');
+    expect(themesSrc).toContain("role\", \"presentation\"");
+  });
+
+  it("demo pages keep the toolbar contract, closing panel and exact SEO copy", () => {
+    const demoSrc = read("../src/pages/themes/[id].astro");
+    expect(demoSrc).toContain('role="navigation" aria-label="Sample portfolio controls"');
+    expect(demoSrc).toContain("Like this reading experience?");
+    expect(demoSrc).toContain("See the other themes");
+    expect(demoSrc).toContain("theme sample - Monogram");
+    expect(demoSrc).toContain("A complete sample portfolio, not a screenshot.");
+    expect(demoSrc).toContain("This is a sample portfolio. The form does not send.");
+  });
+
+  it("guards the 375px layout against horizontal overflow", () => {
+    // Real scrollWidth checks need a browser; these are the CSS contracts
+    // that keep / and /sign-up from widening past the viewport.
+    const css = read("../src/styles/redesign.css");
+    expect(css).toContain(".hero__grid > * { min-width: 0; }");
+    expect(css).toContain(".cta > * { min-width: 0; }");
+    expect(css).toContain(".specimen__url { flex: 1; min-width: 0;");
+    expect(css).toContain(".cta .actions { flex-wrap: wrap; }");
+    expect(css).toMatch(/@media \(max-width: 480px\) \{[\s\S]*?\.specimen__tag \{ display: none; \}/);
+    const pageCss = read("../src/styles/redesign-pages.css");
+    expect(pageCss).toContain(".auth__col { width:min(520px,100%); min-width:0; }");
+    expect(pageCss).toContain(".auth__top { display:flex; flex-wrap:wrap;");
+    // Clerk's mounted card floors at 280px, so the auth track and mobile
+    // frame must leave it room instead of letting it widen the page.
+    expect(pageCss).toContain(".auth__main { padding:32px 24px 56px; display:flex; justify-content:center; min-width:0; }");
+    expect(pageCss).toMatch(/@media \(max-width:480px\)\{[\s\S]*?\.auth__card \{ padding:20px 6px; \}/);
+  });
+
+  it("preserves Bricolage Grotesque, the clay tokens, dark tokens and the pricing CTA", () => {
+    expect(read("../src/layouts/BaseLayout.astro")).toContain("Bricolage+Grotesque");
+    const css = read("../src/styles/redesign.css");
+    for (const token of ["--accent-clay:", "--accent-clay-text:", "--surface-2:", "[data-theme=\"dark\"]"]) {
+      expect(css).toContain(token);
+    }
+    const indexSrc = read("../src/pages/index.astro");
+    expect(indexSrc).toContain('href="/sign-up">Get started free');
+    expect(indexSrc).not.toContain('href="#claim">Get started free');
   });
 });

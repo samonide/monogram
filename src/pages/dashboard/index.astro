@@ -24,7 +24,12 @@ if (isLegacyDashboardTab(rawTab)) {
   return Astro.redirect(`${canonical.pathname}${canonical.search}`, 302);
 }
 
-const auth = Astro.locals.auth?.();
+// Server-side protection (middleware also enforces this fail-closed for
+// /dashboard/*; this guards direct rendering when middleware ran).
+const localAuth = (Astro.locals as unknown as {
+  auth?: (() => { userId?: string | null } | undefined) | { userId?: string | null };
+}).auth;
+const auth = typeof localAuth === "function" ? localAuth() : localAuth;
 if (!auth?.userId) {
   const returnTo = `${Astro.url.pathname}${Astro.url.search}`;
   return Astro.redirect(

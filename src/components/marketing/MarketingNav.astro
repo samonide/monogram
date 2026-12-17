@@ -1,0 +1,28 @@
+---
+export interface MarketingNavProps {
+  active?: "themes" | null;
+}
+const { active = null } = Astro.props;
+---
+<header class="site-header">
+  <div class="wrap site-header__row">
+    <a class="brand" href="/"><span class="brand__mark">M</span>Monogram</a>
+    <nav class="nav" aria-label="Primary">
+      <a href="/themes" aria-current={active === "themes" ? "page" : undefined}>Themes</a>
+      <a href="/#features">Features</a>
+      <a href="/#how-it-works">How it works</a>
+      <a href="/#pricing">Pricing</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn btn--ghost btn--sm" href="/sign-in">Log in</a>
+      <a class="btn btn--primary btn--sm" href="/sign-up">Start free →</a>
+    </div>
+    <details class="menu">
+      <summary aria-label="Open navigation menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></summary>
+      <div class="menu__panel"><nav aria-label="Mobile">
+        <a href="/themes" aria-current={active === "themes" ? "page" : undefined}>Themes</a><a href="/#features">Features</a><a href="/#how-it-works">How it works</a><a href="/#pricing">Pricing</a>
+        <a class="btn btn--secondary btn--block" href="/sign-in">Log in</a><a class="btn btn--primary btn--block" href="/sign-up">Start free</a>
+      </nav></div>
+    </details>
+  </div>
+</header>

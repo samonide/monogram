@@ -1,0 +1,57 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import "../styles/redesign.css";
+import "../styles/redesign-pages.css";
+import MarketingNav from "../components/marketing/MarketingNav.astro";
+import { THEME_REGISTRY, buildDefaultPreviewProfile } from "../themes/registry";
+import type { ThemeId, ProfessionPreset } from "../lib/schema/portfolio";
+export const prerender = false;
+const cards = [
+  { id: "precision-index" as ThemeId, preset: "doctor" as ProfessionPreset, name: "Precision Index", tier: "free", tagline: "Evidence-first rail, measured work matrix, dated credentials.", best: "Physicians, researchers, consultants, and executives who are judged on evidence.", traits: ["Identity rail", "Work matrix", "Dated timeline"] },
+  { id: "field-notes" as ThemeId, preset: "researcher" as ProfessionPreset, name: "Field Notes", tier: "free", tagline: "Single-column notes, timeline, dated case notes and FAQ.", best: "Clinicians, educators, writers, and independent consultants who think in narrative.", traits: ["Single column", "Case notes", "Timeline"] },
+  { id: "gallery-room" as ThemeId, preset: "freelancer" as ProfessionPreset, name: "Gallery Room", tier: "pro", tagline: "Image-led cover, asymmetric gallery mosaic and project chapters.", best: "Architects, photographers, and designers whose work must be seen.", traits: ["Visual cover", "Mosaic gallery", "Project chapters"] },
+  { id: "editorial-profile" as ThemeId, preset: "educator" as ProfessionPreset, name: "Editorial Profile", tier: "pro", tagline: "Long-form magazine spread, essays and annotated bibliography.", best: "Academics, authors, and senior professionals with a body of work to read.", traits: ["Magazine spread", "Essays", "Annotated credentials"] },
+];
+const rendered = cards.map((card) => {
+  const meta = THEME_REGISTRY[card.id];
+  const profile = buildDefaultPreviewProfile(card.preset, card.id);
+  return { ...card, profile, Component: meta.Component };
+});
+---
+<BaseLayout title="Portfolio themes - Monogram" description="Four editorial portfolio themes: Precision Index and Field Notes on Free, Gallery Room and Editorial Profile on Pro. See a full sample of each before you choose." canonical="https://monogram-cv.pages.dev/themes" bodyClass="redesign">
+  <a class="skip" href="#main">Skip to content</a>
+  <MarketingNav active="themes" />
+  <main id="main">
+    <section class="section" style="border-bottom:0;padding-bottom:40px"><div class="wrap">
+      <p class="eyebrow">Themes</p>
+      <h1 class="display" style="font-size:52px;max-width:18ch;margin:14px 0 14px">Four editorial themes. One structured portfolio.</h1>
+      <p class="lead">Every theme renders the same content: your identity, highlights, work, services, credentials, and contact. What changes is the reading experience. Open any sample to see a complete portfolio, not a screenshot.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:22px"><span class="pill">Free</span><span class="pill pill--clay">Pro</span><span class="muted" style="font-size:13px">Free includes Precision Index and Field Notes. Pro adds Gallery Room and Editorial Profile.</span></div>
+    </div></section>
+    <section class="section" id="pro" style="padding-top:8px"><div class="wrap themes-grid">
+      {rendered.map((card) => (
+      <article class="theme-card">
+        <div class="theme-plate" aria-hidden="true" inert>
+          <div class="theme-plate__scaled"><card.Component profile={card.profile} showBadge={true} /></div>
+          <span class="theme-plate__tag">Sample portfolio</span>
+        </div>
+        <div class="theme-card__body">
+          <div class="theme-card__head"><h2>{card.name}</h2><span class={"pill" + (card.tier === "pro" ? " pill--clay" : "")}>{card.tier === "pro" ? "Pro" : "Free"}</span></div>
+          <p class="theme-card__tag">{card.tagline}</p>
+          <p class="theme-card__best"><b>Best for</b> {card.best}</p>
+          <div class="theme-card__traits">{card.traits.map((trait) => <span class="chip">{trait}</span>)}</div>
+          <div class="theme-card__actions"><a class="primary-link" href={"/themes/" + card.id}>View sample</a><a class="secondary-link" href={"/sign-up?theme=" + card.id}>Use this theme</a></div>
+        </div>
+      </article>
+      ))}
+    </div></section>
+    <section class="section section--wash"><div class="wrap" style="display:flex;justify-content:space-between;gap:24px;align-items:center;flex-wrap:wrap"><div><p class="eyebrow">Not sure yet?</p><h2 style="font-family:var(--display);font-size:32px;letter-spacing:-.03em;margin:8px 0 0">Build a preview with your own content.</h2></div><a class="btn btn--secondary" href="/wizard">Build a preview</a></div></section>
+  </main>
+  <footer class="footer"><div class="wrap"><div class="footer__top"><div><a class="brand" href="/"><span class="brand__mark">M</span>Monogram</a><p>Zero-AI portfolio platform for high-trust professionals.</p></div><div><h4>Product</h4><ul><li><a href="/themes">Themes</a></li><li><a href="/#features">Features</a></li><li><a href="/#how-it-works">How it works</a></li><li><a href="/#pricing">Pricing</a></li><li><a href="/wizard">Build a preview</a></li></ul></div><div><h4>Account</h4><ul><li><a href="/sign-up">Start free</a></li><li><a href="/sign-in">Log in</a></li></ul></div></div><div class="footer__bottom"><span>© 2026 Monogram. All rights reserved.</span><span>Set in Bricolage Grotesque, Plus Jakarta Sans, and Instrument Serif.</span></div></div></footer>
+  <script is:inline>
+    // Card previews are decorative: keep their inner headings out of the page outline.
+    document.querySelectorAll(".theme-plate h1, .theme-plate h2, .theme-plate h3, .theme-plate h4, .theme-plate h5, .theme-plate h6").forEach(function (h) {
+      h.setAttribute("role", "presentation");
+    });
+  </script>
+</BaseLayout>
