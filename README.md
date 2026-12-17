@@ -60,7 +60,7 @@ No blank canvas. No layout maze. No AI. Just your work, well set — in a theme 
 - **🎯 Preview before signup** — build the whole thing, switch all six themes live, *then* claim your handle. Your draft waits in `localStorage` until you publish.
 - **🧑‍⚕️ Six profession presets** — Doctor, Researcher, Consultant, Freelancer, Educator, General. Each reshapes labels, placeholders, section order, and the recommended theme.
 - **🅰️ The monogram badge** — no headshot? No problem. Your initials, set in a curated accent, become an instant typographic identity — seal, calling card, and all.
-- **⚡ Edge-fast tenant pages** — published portfolios serve from the frozen `published_json` snapshot, never touching Clerk. Host-first routing keeps the app plane and the tenant plane strictly apart.
+- **⚡ Edge-fast tenant pages** — published portfolios serve from the frozen `published_json` snapshot, never touching session auth. Host-first routing keeps the app plane and the tenant plane strictly apart.
 - **🖼️ Browser-to-R2 media** — avatars and thumbnails compressed to WebP *in the browser*, uploaded straight to R2 via presigned URLs. Zero image bytes flow through the server.
 - **🌐 Your own domain (Pro)** — one `CNAME` to `fallback.monogram.cv`, and Cloudflare for SaaS handles validation and HTTPS automatically. Verified, queued, and monitored from the owner console.
 - **▦ QR codes, client-side** — a scannable QR of your portfolio (SVG + PNG) generated in the browser. No server rendering.
@@ -92,7 +92,7 @@ No blank canvas. No layout maze. No AI. Just your work, well set — in a theme 
 | Framework | [Astro 5](https://astro.build) (SSR) + [Preact](https://preactjs.com) islands |
 | Runtime | Node.js standalone adapter (port 3000) — app plane + tenant plane in one server |
 | Styling | Tailwind CSS 4, self-hosted `@fontsource` WOFF2 |
-| Auth | [Clerk](https://clerk.com) — registered only when a publishable key is present; app host only, never on tenant hosts |
+| Auth | Own email/password sessions in D1 — PBKDF2-SHA256 hashes, HttpOnly cookie, app host only, never on tenant hosts |
 | Database | Cloudflare D1 (SQLite) via [Drizzle ORM](https://orm.drizzle.team), behind repository interfaces |
 | Edge cache | Workers KV — host → published payload, read-through with tombstones |
 | Media | Cloudflare R2 (`assets.monogram.cv`), presigned `PUT` via `aws4fetch` |
@@ -108,7 +108,7 @@ flowchart TB
     Visitor["Visitor<br/>yourname.monogram.cv / custom domain"] --> Worker["Single Astro server<br/>Node standalone · host router FIRST"]
     User["Signed-in user<br/>monogram.cv/dashboard"] --> Worker
     Worker -->|"tenant host → KV → D1"| Tenant["Theme HTML<br/>served from published_json"]
-    Worker -->|"app host → Clerk (when configured)"| Console["Landing · Studio · Admin · Wizard · API"]
+    Worker -->|"app host → D1 session auth"| Console["Landing · Studio · Admin · Wizard · API"]
     Console --> D1[("D1<br/>draft_json / published_json")]
     Console -->|"presigned PUT (browser direct)"| R2[("R2<br/>assets.monogram.cv")]
     Console --> SaaS["Cloudflare for SaaS<br/>fallback.monogram.cv"]
@@ -120,7 +120,7 @@ The elegant bit: **KV stores structured JSON, not baked HTML.** Deploy a theme t
 
 ## 🚀 Quick start (this repo)
 
-> The V2 interface ships in this repo: the anti-slop **Landing** (`/`), the **Studio** (`/studio`) with demo personas + live theme switching, and the **Owner Console** (`/admin`) — all in [`MONOGRAM_V2_LOG.md`](MONOGRAM_V2_LOG.md). Runtime is now Node standalone on port 3000; D1/KV/R2 sit behind repository interfaces for the production tenant stack (see [`CODEBASE_AUDIT.md`](CODEBASE_AUDIT.md) and [`LAUNCH.md`](LAUNCH.md)). The Studio runs fully client-side (`localStorage` demo persistence) — no Clerk/Cloudflare keys needed to explore it.
+> The V2 interface ships in this repo: the anti-slop **Landing** (`/`), the **Studio** (`/studio`) with demo personas + live theme switching, and the **Owner Console** (`/admin`) — all in [`MONOGRAM_V2_LOG.md`](MONOGRAM_V2_LOG.md). Runtime is now Node standalone on port 3000; D1/KV/R2 sit behind repository interfaces for the production tenant stack (see [`CODEBASE_AUDIT.md`](CODEBASE_AUDIT.md) and [`LAUNCH.md`](LAUNCH.md)). The Studio runs fully client-side (`localStorage` demo persistence) — no auth/Cloudflare keys needed to explore it.
 
 **Prerequisites:** Node.js 22+, [pnpm](https://pnpm.io)
 
@@ -151,7 +151,7 @@ Want a demo in *your* console? Sign in once at `/dashboard`, then claim one:
 
 ```bash
 pnpm db:seed:local -- --claim-email=you@example.com --slug=prof-nadia
-# or: pnpm db:seed:local -- --clerk-user-id=user_... --pro
+# or: pnpm db:seed:local -- --user-id=user_... --pro
 ```
 
 > Auth/media/billing need real keys in `.env` (see [Configuration](#configuration)). Everything else — wizard, preview, seeded tenants — runs without them.
@@ -177,20 +177,20 @@ Copy [`.env.example`](.env.example) to `.env` and fill in what you need. **Never
 
 | Variable | Used for |
 | :--- | :--- |
-| `CLERK_SECRET_KEY` · `PUBLIC_CLERK_PUBLISHABLE_KEY` | Auth (sign-in/up, console) |
+| `MEDIA_SIGNING_SECRET` | HMAC signing for KV media upload tokens |
 | `CF_API_TOKEN` · `CF_ZONE_ID` | Cloudflare for SaaS custom hostnames |
 | `R2_ACCOUNT_ID` · `R2_ACCESS_KEY_ID` · `R2_SECRET_ACCESS_KEY` | Presigned media uploads |
 | `R2_BUCKET_NAME` | Defaults to `monogram-assets` |
 | `BILLING_PROVIDER` | `stub` (local) or `polar` (production) |
 | `POLAR_ACCESS_TOKEN` · `POLAR_PRO_PRODUCT_ID` · `POLAR_WEBHOOK_SECRET` | Polar billing + webhooks |
 
-For production provisioning — D1/KV/R2 creation, Clerk, Polar, secrets, deploy, and smoke tests — follow the [Launch Runbook](LAUNCH.md). Note the placeholder IDs in [`wrangler.jsonc`](wrangler.jsonc) must be replaced before deploying.
+For production provisioning — D1/KV/R2 creation, auth secrets, Polar, deploy, and smoke tests — follow the [Launch Runbook](LAUNCH.md). Note the placeholder IDs in [`wrangler.jsonc`](wrangler.jsonc) must be replaced before deploying.
 
 ## 🗂️ Project structure
 
 ```text
 src/
-├── middleware.ts            # Host router FIRST → Clerk only on the app host
+├── middleware.ts            # Host router FIRST → session auth only on the app host
 ├── lib/
 │   ├── schema/portfolio.ts  # PortfolioSchemaV1 (Zod) — the one data contract
 │   ├── presets/roles.ts     # 6 profession presets & role-adaptive defaults

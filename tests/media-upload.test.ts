@@ -7,7 +7,7 @@ import {
   createMediaUploadUrl,
   validateMediaUploadRequest,
 } from "../src/lib/api/media-service";
-import { uploadWebpBlob } from "../src/lib/media/upload-webp";
+import { uploadCompressedWebp } from "../src/components/console/SectionEditor";
 import { isAllowedAssetUrl } from "../src/lib/schema/portfolio";
 import { createKvSignedUploadUrl, verifyMediaUploadToken } from "../src/lib/repos/kv-media-store";
 import {
@@ -417,7 +417,7 @@ describe("POST /api/media/upload-url route", () => {
     const res = await uploadUrlPOST(
       routeContext(
         { kind: "avatar", contentType: "image/webp", sizeBytes: 1000 },
-        { auth: () => ({ userId: null }) },
+        { user: null },
       ),
     );
     expect(res.status).toBe(401);
@@ -427,7 +427,7 @@ describe("POST /api/media/upload-url route", () => {
     const res = await uploadUrlPOST(
       routeContext(
         { kind: "avatar", contentType: "image/webp", sizeBytes: 1000 },
-        { auth: () => ({ userId: "user_123" }), runtime: { env: {} } },
+        { user: { id: "user_123", name: "", email: "user@example.com" }, runtime: { env: {} } },
       ),
     );
     expect(res.status).toBe(503);
@@ -440,7 +440,7 @@ describe("POST /api/media/upload-url route", () => {
       routeContext(
         { kind: "project", itemId: "w1", contentType: "image/webp", sizeBytes: 42_000 },
         {
-          auth: () => ({ userId: "user_123" }),
+          user: { id: "user_123", name: "", email: "user@example.com" },
           runtime: {
             env: {
               ASSETS_BASE_URL: "https://media.example.test",
@@ -477,7 +477,7 @@ describe("POST /api/media/upload-url route", () => {
           sizeBytes: 42_000,
         },
         {
-          auth: () => ({ userId: "user_123" }),
+          user: { id: "user_123", name: "", email: "user@example.com" },
           runtime: {
             env: {
               ASSETS_BASE_URL: assetsBaseUrl,
@@ -508,12 +508,12 @@ describe("POST /api/media/upload-url route", () => {
       R2_ACCESS_KEY_ID: CREDS.accessKeyId,
       R2_SECRET_ACCESS_KEY: CREDS.secretAccessKey,
       KV: kv,
-      CLERK_SECRET_KEY: "test_secret",
+      MEDIA_SIGNING_SECRET: "test_secret",
     };
     const res = await uploadUrlPOST(
       routeContext(
         { kind: "avatar", contentType: "image/webp", sizeBytes: 1200 },
-        { auth: () => ({ userId: "user_r2_kv" }), runtime: { env } },
+        { user: { id: "user_r2_kv", name: "", email: "user@example.com" }, runtime: { env } },
       ),
     );
     expect(res.status).toBe(200);
@@ -533,8 +533,8 @@ describe("POST /api/media/upload-url route", () => {
         body: payload,
       }),
       locals: {
-        auth: () => ({ userId: "user_r2_kv" }),
-        runtime: { env: { KV: kv, CLERK_SECRET_KEY: "test_secret" } },
+        user: { id: "user_r2_kv", name: "", email: "user@example.com" },
+        runtime: { env: { KV: kv, MEDIA_SIGNING_SECRET: "test_secret" } },
       },
     } as unknown as Parameters<typeof uploadPUT>[0]);
     expect(putRes.status).toBe(200);
@@ -554,7 +554,7 @@ describe("POST /api/media/upload-url route", () => {
       routeContext(
         { kind: "avatar", contentType: "image/webp", sizeBytes: 1200 },
         {
-          auth: () => ({ userId: "user_123" }),
+          user: { id: "user_123", name: "", email: "user@example.com" },
           runtime: {
             env: {
               APP_HOST: "monogram-cv.pages.dev",
@@ -577,7 +577,7 @@ describe("POST /api/media/upload-url route", () => {
       routeContext(
         { kind: "project", itemId: "../evil", contentType: "image/webp", sizeBytes: 1000 },
         {
-          auth: () => ({ userId: "user_123" }),
+          user: { id: "user_123", name: "", email: "user@example.com" },
           runtime: {
             env: {
               R2_ACCOUNT_ID: CREDS.accountId,
@@ -732,10 +732,10 @@ describe("validateImageFile", () => {
 });
 
 // ---------------------------------------------------------------------------
-// uploadWebpBlob — multipart fields per upload kind
+// uploadCompressedWebp — multipart fields per upload kind
 // ---------------------------------------------------------------------------
 
-describe("uploadWebpBlob", () => {
+describe("uploadCompressedWebp", () => {
   it("sends gallery itemId and imageId to upload-url and PUTs with required headers", async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request, _init?: RequestInit) => {
       if (String(url).endsWith("/api/media/upload-url")) {
@@ -757,7 +757,7 @@ describe("uploadWebpBlob", () => {
     vi.stubGlobal("fetch", fetchMock);
     try {
       const blob = new Blob(["webp-bytes"], { type: "image/webp" });
-      const publicUrl = await uploadWebpBlob(blob, "gallery", "w1", "g1");
+      const publicUrl = await uploadCompressedWebp(blob, "gallery", "w1", "g1");
       expect(publicUrl).toBe(
         "https://monogram-cv.pages.dev/media/users/user_123/projects/w1/g1.webp?v=1",
       );
@@ -943,8 +943,8 @@ describe("Free-tier Workers KV media fallback", () => {
       routeContext(
         { kind: "avatar", contentType: "image/webp", sizeBytes: 1200 },
         {
-          auth: () => ({ userId: "user_kv1" }),
-          runtime: { env: { KV: kv, CLERK_SECRET_KEY: "test_secret" } },
+          user: { id: "user_kv1", name: "", email: "user@example.com" },
+          runtime: { env: { KV: kv, MEDIA_SIGNING_SECRET: "test_secret" } },
         },
       ),
     );
@@ -963,8 +963,8 @@ describe("Free-tier Workers KV media fallback", () => {
         body: payload,
       }),
       locals: {
-        auth: () => ({ userId: "user_kv1" }),
-        runtime: { env: { KV: kv, CLERK_SECRET_KEY: "test_secret" } },
+        user: { id: "user_kv1", name: "", email: "user@example.com" },
+        runtime: { env: { KV: kv, MEDIA_SIGNING_SECRET: "test_secret" } },
       },
     } as unknown as Parameters<typeof uploadPUT>[0]);
     expect(putRes.status).toBe(200);
@@ -993,8 +993,8 @@ describe("Free-tier Workers KV media fallback", () => {
           sizeBytes: 1200,
         },
         {
-          auth: () => ({ userId: "user_kv1" }),
-          runtime: { env: { KV: kv, CLERK_SECRET_KEY: "test_secret" } },
+          user: { id: "user_kv1", name: "", email: "user@example.com" },
+          runtime: { env: { KV: kv, MEDIA_SIGNING_SECRET: "test_secret" } },
         },
       ),
     );
@@ -1013,8 +1013,8 @@ describe("Free-tier Workers KV media fallback", () => {
         body: payload,
       }),
       locals: {
-        auth: () => ({ userId: "user_kv1" }),
-        runtime: { env: { KV: kv, CLERK_SECRET_KEY: "test_secret" } },
+        user: { id: "user_kv1", name: "", email: "user@example.com" },
+        runtime: { env: { KV: kv, MEDIA_SIGNING_SECRET: "test_secret" } },
       },
     } as unknown as Parameters<typeof uploadPUT>[0]);
     expect(putRes.status).toBe(200);
@@ -1094,12 +1094,12 @@ describe("Free-tier Workers KV media fallback", () => {
         body: JSON.stringify({ kind: "avatar", contentType: "image/webp", sizeBytes: 1200 }),
       }),
       locals: {
-        auth: () => ({ userId: "user_preview" }),
+        user: { id: "user_preview", name: "", email: "user@example.com" },
         runtime: {
           env: {
             APP_HOST: "monogram-cv.pages.dev",
             KV: kv,
-            CLERK_SECRET_KEY: "test_secret",
+            MEDIA_SIGNING_SECRET: "test_secret",
           },
         },
       },
@@ -1132,8 +1132,8 @@ describe("Free-tier Workers KV media fallback", () => {
         },
       ),
       locals: {
-        auth: () => ({ userId: "user_kv1" }),
-        runtime: { env: { KV: kv, CLERK_SECRET_KEY: "test_secret" } },
+        user: { id: "user_kv1", name: "", email: "user@example.com" },
+        runtime: { env: { KV: kv, MEDIA_SIGNING_SECRET: "test_secret" } },
       },
     } as unknown as Parameters<typeof uploadPUT>[0]);
     expect(putRes.status).toBe(403);

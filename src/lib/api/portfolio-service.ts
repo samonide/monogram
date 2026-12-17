@@ -51,9 +51,8 @@ export interface PortfolioServiceDeps {
 export interface AuthenticatedUserInput {
   userId: string;
   /**
-   * Email for first-login upsert. A string, or a lazy fetcher (Clerk
-   * `currentUser()` in routes) that is only invoked when the `users`
-   * row is missing — normal requests never hit the Clerk REST API.
+   * Email for first-login upsert. A string, or a lazy fetcher that is only
+   * invoked when the `users` row is missing.
    */
   email?: string | (() => Promise<string | null | undefined>);
 }
@@ -78,7 +77,7 @@ async function resolveEmail(input: AuthenticatedUserInput): Promise<string | nul
 /**
  * Upsert the `users` row on first login. Existing rows return
  * immediately (email fetcher untouched); a missing row resolves the
- * email (string or lazy Clerk fetcher) and inserts a Free-plan user.
+ * email (string or lazy fetcher) and inserts a Free-plan user.
  */
 export async function ensureAuthenticatedUser(
   userRepo: UserRepo,
@@ -191,6 +190,7 @@ function parseProfile(raw: unknown): { ok: true; profile: PortfolioProfile } | {
 /** Client-safe user summary for `GET /api/portfolio` (no raw provider ids). */
 export interface PortfolioUserSummary {
   id: string;
+  name: string;
   email: string;
   plan: UserRecord["plan"];
   billingProvider: UserRecord["billingProvider"];
@@ -206,6 +206,7 @@ export type PortfolioUser = PortfolioUserSummary;
 export function toPortfolioUserSummary(user: UserRecord): PortfolioUserSummary {
   return {
     id: user.id,
+    name: user.name,
     email: user.email,
     plan: user.plan,
     billingProvider: user.billingProvider ?? null,

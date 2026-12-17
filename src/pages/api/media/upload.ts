@@ -43,7 +43,7 @@ export const PUT: APIRoute = async (context) => {
     key,
     expires,
     sig,
-    signingSecret: env?.CLERK_SECRET_KEY,
+    signingSecret: env?.MEDIA_SIGNING_SECRET,
   });
   if (!validToken) {
     return Response.json(

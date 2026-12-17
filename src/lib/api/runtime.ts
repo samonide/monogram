@@ -7,6 +7,8 @@ import {
 import { D1DomainRepo } from "../repos/d1-domain-repo";
 import { D1InquiryRepo } from "../repos/d1-inquiry-repo";
 import { D1PortfolioRepo } from "../repos/d1-portfolio-repo";
+import { D1AuthRepo } from "../repos/d1-auth-repo";
+import type { AuthServiceDeps } from "../auth/auth-service";
 import { DEFAULT_APP_HOST } from "../routing/host";
 import { KvCacheStore } from "../repos/kv-cache-store";
 import { PolarBillingGateway } from "../repos/polar-billing-gateway";
@@ -23,13 +25,24 @@ import type { PortfolioServiceDeps, AuthenticatedUserInput } from "./portfolio-s
 /**
  * Cloudflare-runtime glue for the portfolio API routes: builds repo
  * deps from `locals.runtime.env` and extracts the authenticated user
- * (set by Clerk middleware on the app plane) from `locals.auth`.
+ * (resolved by middleware from the session cookie) from `locals.user`.
  */
 
 interface RuntimeLocals {
   runtime?: { env?: Partial<Env> };
-  auth?: App.Locals["auth"];
-  currentUser?: App.Locals["currentUser"];
+  user?: App.Locals["user"];
+}
+
+/** Auth service deps from `locals.runtime.env`; null only when D1 is missing. */
+export function buildAuthServiceDeps(locals: App.Locals): AuthServiceDeps | null {
+  const env = runtimeEnv(locals);
+  if (!env.DB) return null;
+  try {
+    const db = drizzle(env.DB as D1Database) as unknown as DrizzleD1Database<typeof schema>;
+    return { repo: new D1AuthRepo(db) };
+  } catch {
+    return null;
+  }
 }
 
 export function buildPortfolioServiceDeps(locals: App.Locals): PortfolioServiceDeps | null {
@@ -142,7 +155,7 @@ export function buildMediaServiceDeps(
           kvFallback: {
             enabled: true,
             origin: requestOrigin ?? `https://${getAppHost(env)}`,
-            signingSecret: env.CLERK_SECRET_KEY,
+            signingSecret: env.MEDIA_SIGNING_SECRET,
           },
         }
       : {}),
@@ -252,35 +265,10 @@ export function buildBillingServiceDeps(locals: App.Locals): BillingServiceDeps 
   };
 }
 
-/** Clerk `currentUser()` email — only invoked by the service on first login. */
-export function clerkEmailFetcher(locals: App.Locals): () => Promise<string | null> {
-  return async () => {
-    try {
-      const currentUser = (locals as RuntimeLocals).currentUser;
-      if (typeof currentUser !== "function") return null;
-      const user = await currentUser();
-      if (!user) return null;
-      const primary = (user as { primaryEmailAddress?: { emailAddress?: string } | null })
-        .primaryEmailAddress?.emailAddress;
-      if (primary) return primary;
-      const addresses = (user as { emailAddresses?: Array<{ emailAddress?: string }> })
-        .emailAddresses;
-      return addresses?.[0]?.emailAddress ?? null;
-    } catch {
-      return null;
-    }
-  };
-}
-
 export function authenticatedUser(locals: App.Locals): AuthenticatedUserInput | null {
-  try {
-    const auth = (locals as RuntimeLocals).auth;
-    const userId = typeof auth === "function" ? auth().userId : null;
-    if (!userId) return null;
-    return { userId, email: clerkEmailFetcher(locals) };
-  } catch {
-    return null;
-  }
+  const user = (locals as RuntimeLocals).user;
+  if (!user?.id) return null;
+  return { userId: user.id, email: user.email };
 }
 
 export function unauthorizedJson(): Response {

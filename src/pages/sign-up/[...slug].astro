@@ -1,27 +1,10 @@
 ---
-import BaseLayout from "../../layouts/BaseLayout.astro";
-import "../../styles/redesign.css";
-import "../../styles/redesign-pages.css";
-import { SignUp } from "@clerk/astro/components";
-import OAuthButtons from "../../components/auth/OAuthButtons";
-import SignUpExtras from "../../components/auth/SignUpExtras";
-import AuthUnavailable from "../../components/auth/AuthUnavailable";
-import type { ThemeId } from "../../lib/schema/portfolio";
-import { mapOAuthError } from "../../lib/auth-flow";
+import AuthPage from "../../components/auth/AuthPage.astro";
 import {
-  isClerkConfigured,
+  parseAuthHandle,
   resolvePostAuthRedirect,
   sanitizeAuthRedirectUrl,
-  type ClerkRuntimeLike,
 } from "../../lib/auth/auth-flow";
-import { DEFAULT_APP_HOST } from "../../lib/routing/host";
-import {
-  buildSignUpDestination,
-  parseSignUpContext,
-  resolveThemeForPlan,
-  signUpThemeChoiceHref,
-  themeName,
-} from "../../lib/dashboard/state";
 
 export const prerender = false;
 
@@ -32,128 +15,14 @@ if (rawRedirectUrl && !sanitizeAuthRedirectUrl(rawRedirectUrl, origin)) {
   cleanUrl.searchParams.delete("redirect_url");
   return Astro.redirect(`${cleanUrl.pathname}${cleanUrl.search}`, 302);
 }
-const hasClerk = isClerkConfigured(Astro.locals as unknown as ClerkRuntimeLike);
-if (hasClerk) {
-  const localAuth = (Astro.locals as unknown as {
-    auth?: (() => { userId?: string | null } | undefined) | { userId?: string | null };
-  }).auth;
-  const userId = typeof localAuth === "function" ? localAuth()?.userId : localAuth?.userId;
-  if (userId) return Astro.redirect("/dashboard");
-}
-const signUpContext = parseSignUpContext(Astro.url.searchParams, origin);
-const nextUrl = signUpContext.redirectUrl || signUpContext.handle || signUpContext.theme
-  ? buildSignUpDestination(signUpContext, resolvePostAuthRedirect(Astro.url.searchParams, origin))
-  : resolvePostAuthRedirect(Astro.url.searchParams, origin);
+const nextUrl = resolvePostAuthRedirect(Astro.url.searchParams, origin);
+const handle = parseAuthHandle(Astro.url.searchParams.get("handle"));
 const authQuery = Astro.url.search;
-const effectivePlan = signUpContext.plan === "pro" ? "pro" : "free";
-const resolvedTheme = signUpContext.theme
-  ? resolveThemeForPlan(signUpContext.theme, effectivePlan)
-  : null;
-const lockedProTheme =
-  signUpContext.theme && effectivePlan === "free" && resolvedTheme?.pendingProTheme
-    ? signUpContext.theme
-    : null;
-const fieldNotesHref = lockedProTheme
-  ? signUpThemeChoiceHref(Astro.url.searchParams, "field-notes")
-  : null;
-const keepChoiceHref = lockedProTheme
-  ? signUpThemeChoiceHref(Astro.url.searchParams, "keep")
-  : null;
-const handleRaw = signUpContext.handle ?? "";
-const themeId: ThemeId | null = resolvedTheme?.theme ?? signUpContext.theme;
-const plan = signUpContext.plan ?? "";
-const cycle = signUpContext.cycle ?? "";
-const oauthError = mapOAuthError(Astro.url.searchParams.get("error"));
-const freeThemeId: ThemeId = "field-notes";
-// Clerk supports username/email prefill; `handle` rides along for the page-address intent.
-const initialValues = handleRaw
-  ? ({ username: handleRaw, handle: handleRaw } as unknown as Record<string, string>)
-  : undefined;
-const unsafeMetadata = {
-  ...(handleRaw ? { handle: handleRaw } : {}),
-  ...(signUpContext.theme ? { theme: signUpContext.theme } : {}),
-  ...(plan ? { plan } : {}),
-  ...(cycle ? { cycle } : {}),
-};
 ---
-<BaseLayout title="Create your account - Monogram" description="Create a free Monogram account, carry your chosen theme, and claim your page address." bodyClass="redesign">
-  <div class="auth">
-    <aside class="auth__aside">
-      <a class="brand" href="/"><span class="brand__mark">M</span>Monogram</a>
-      <div>
-        <p class="mono" style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#A9C9B7;margin:0">Zero-AI portfolio platform</p>
-        <h1 class="display">Your credentials, set in type and ready to publish.</h1>
-        <p>Claim your permanent address, choose from four editorial themes, and download your QR code as SVG or PNG. Free includes Precision Index and Field Notes; Pro adds Gallery Room and Editorial Profile.</p>
-        <div class="chips"><span class="chip">4 themes</span><span class="chip">SVG &amp; PNG QR</span><span class="chip">No credit card</span></div>
-      </div>
-      <p style="font-size:12px;color:#98A2AB;margin:0">Sample page: {DEFAULT_APP_HOST}/p/aisha-rahman</p>
-    </aside>
-    <main class="auth__main">
-      <div class="auth__col">
-        <div class="auth__top"><a href="/">← Back to homepage</a><span>Already have an account? <a href={`/sign-in${authQuery}`}>Log in</a></span></div>
-        <div class="auth__card">
-          <h2>Create your account</h2>
-          <p>Your theme and handle travel with you through sign-up.</p>
-          {signUpContext.unknownTheme && (
-            <p role="status" class="hint" style="margin:0 0 12px;color:var(--info)">
-              That theme is not available. You can choose one after signing up.
-            </p>
-          )}
-          {lockedProTheme && (
-            <div class="pro-panel" role="status">
-              <h3>{themeName(lockedProTheme)} is a Pro theme.</h3>
-              <p>
-                Pro is not available yet. Start on Free with Field Notes and keep your {themeName(lockedProTheme)} choice for later, or preview {themeName(lockedProTheme)} first.
-              </p>
-              <div class="actions">
-                <a
-                  href={fieldNotesHref ?? undefined}
-                  data-theme-choice="field-notes"
-                  class="btn btn--primary"
-                >
-                  Continue with Field Notes
-                </a>
-                <a
-                  href={keepChoiceHref ?? undefined}
-                  data-theme-choice="keep"
-                  data-pending-theme={lockedProTheme}
-                  class="btn btn--secondary"
-                >
-                  Keep my choice
-                </a>
-                <a class="btn btn--ghost" href={"/themes/" + lockedProTheme}>Preview {themeName(lockedProTheme)}</a>
-              </div>
-            </div>
-          )}
-          {oauthError && <p role="alert" class="field-error" style="margin-bottom:12px">{oauthError}</p>}
-          {hasClerk ? (
-            <div>
-              <OAuthButtons client:load redirectUrl={nextUrl} mode="sign-up" />
-              <SignUpExtras client:load initialHandle={handleRaw} themeId={themeId} plan={plan} cycle={cycle} redirectUrl={nextUrl} freeThemeId={freeThemeId} freeThemeName="Field Notes" appHost={DEFAULT_APP_HOST} />
-              <div class="clerk-embed" style="margin-top:16px">
-                <SignUp path="/sign-up" signInUrl={`/sign-in${authQuery}`} fallbackRedirectUrl={nextUrl} initialValues={initialValues} unsafeMetadata={unsafeMetadata} />
-              </div>
-            </div>
-          ) : (
-            <AuthUnavailable retryHref={Astro.url.pathname + Astro.url.search} />
-          )}
-        </div>
-      </div>
-    </main>
-  </div>
-  <script>
-    import { clearPendingTheme, writePendingTheme } from "../../lib/dashboard/state";
-    import { isNewThemeId } from "../../lib/schema/theme-migration";
 
-    for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-theme-choice]")) {
-      link.addEventListener("click", () => {
-        if (link.dataset.themeChoice === "keep") {
-          const theme = link.dataset.pendingTheme;
-          if (isNewThemeId(theme)) writePendingTheme(theme);
-        } else {
-          clearPendingTheme();
-        }
-      });
-    }
-  </script>
-</BaseLayout>
+<AuthPage
+  mode="sign-up"
+  nextUrl={nextUrl}
+  authQuery={authQuery}
+  handle={handle}
+/>

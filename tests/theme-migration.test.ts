@@ -15,30 +15,38 @@ import { deriveEffectiveThemeId } from "../src/lib/cache/tenant-resolver";
 import { makeValidProfile } from "./fixtures";
 
 const LEGACY_BUILTINS = [
-  ["clean-swiss", "precision-index"],
-  ["compact-showcase", "field-notes"],
-  ["editorial-serif", "editorial-profile"],
-  ["warm-minimal", "field-notes"],
+  ["clean-swiss", "meridian"],
+  ["compact-showcase", "folio"],
+  ["editorial-serif", "aurelia"],
+  ["warm-minimal", "aurelia"],
+  ["precision-index", "meridian"],
+  ["field-notes", "monograph"],
+  ["gallery-room", "salon"],
+  ["editorial-profile", "aurelia"],
 ] as const;
 
 const LEGACY_STUDIO_IDS = [
-  "monograph",
-  "obsidian",
-  "atelier",
-  "broadsheet",
-  "galleria",
-  "archival",
+  ["obsidian", "nocturne"],
+  ["atelier", "salon"],
+  ["broadsheet", "aurelia"],
+  ["galleria", "salon"],
+  ["archival", "monograph"],
 ] as const;
 
 describe("legacy theme migration", () => {
-  it("registry exposes exactly the 4 real themes with Free/Pro tiers", () => {
+  it("registry exposes exactly the 9 real themes with Free/Pro tiers", () => {
     expect(ALL_THEME_IDS).toEqual([
-      "precision-index",
-      "field-notes",
-      "gallery-room",
-      "editorial-profile",
+      "aurelia",
+      "meridian",
+      "monograph",
+      "nocturne",
+      "folio",
+      "salon",
+      "dossier",
+      "kinetic",
+      "signal",
     ]);
-    expect(FREE_THEME_IDS).toEqual(["precision-index", "field-notes"]);
+    expect(FREE_THEME_IDS).toEqual(["aurelia", "meridian", "monograph"]);
   });
 
   it.each(LEGACY_BUILTINS)("maps old built-in %s → %s", (oldId, newId) => {
@@ -46,17 +54,17 @@ describe("legacy theme migration", () => {
     expect(LEGACY_THEME_ID_MAP[oldId]).toBe(newId);
   });
 
-  it.each(LEGACY_STUDIO_IDS)("maps retired Studio id %s → precision-index", (oldId) => {
-    expect(migrateThemeId(oldId)).toBe("precision-index");
+  it.each(LEGACY_STUDIO_IDS)("maps retired Studio id %s → %s", (oldId, newId) => {
+    expect(migrateThemeId(oldId)).toBe(newId);
   });
 
-  it("falls back to precision-index for unknown or missing ids", () => {
+  it("falls back to the default theme for unknown or missing ids", () => {
     expect(migrateThemeId("not-a-theme")).toBe(DEFAULT_THEME_ID);
     expect(migrateThemeId(null)).toBe(DEFAULT_THEME_ID);
     expect(migrateThemeId(42)).toBe(DEFAULT_THEME_ID);
   });
 
-  it.each([...LEGACY_BUILTINS.map(([oldId]) => oldId), ...LEGACY_STUDIO_IDS])(
+  it.each([...LEGACY_BUILTINS.map(([oldId]) => oldId), ...LEGACY_STUDIO_IDS.map(([oldId]) => oldId)])(
     "migrates persisted profile with %s into a schema-valid profile",
     (oldId) => {
       const legacy = { ...makeValidProfile(), theme: { id: oldId, accentColor: "#0F172A", hideFooterBadge: false } };
@@ -65,11 +73,10 @@ describe("legacy theme migration", () => {
       expect(parsed.success).toBe(true);
       if (parsed.success) {
         expect(ALL_THEME_IDS).toContain(parsed.data.theme.id);
-        if (parsed.data.theme.id === "gallery-room" || parsed.data.theme.id === "editorial-profile") {
-          // Free normalization still runs after migration.
+        if (!FREE_THEME_IDS.includes(parsed.data.theme.id)) {
           const free = enforcePlanEntitlements(parsed.data, "free");
           expect(FREE_THEME_IDS).toContain(free.profile.theme.id);
-          expect(deriveEffectiveThemeId(parsed.data, "free")).toBe("precision-index");
+          expect(deriveEffectiveThemeId(parsed.data, "free")).toBe(DEFAULT_THEME_ID);
         }
       }
     },

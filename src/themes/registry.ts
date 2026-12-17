@@ -9,16 +9,19 @@ import {
   type ThemeId,
 } from "../lib/schema/portfolio";
 import type { InquiryFormState } from "../lib/api/inquiry-service";
-import { PrecisionIndex } from "./PrecisionIndex";
-import { FieldNotes } from "./FieldNotes";
-import { GalleryRoom } from "./GalleryRoom";
-import { EditorialProfile } from "./EditorialProfile";
+import { Aurelia } from "./Aurelia";
+import { Meridian } from "./Meridian";
+import { Monograph } from "./Monograph";
+import { Nocturne } from "./Nocturne";
+import { Folio } from "./Folio";
+import { Salon } from "./Salon";
+import { Dossier } from "./Dossier";
+import { Kinetic } from "./Kinetic";
+import { Signal } from "./Signal";
 
 export interface ThemeProps {
   profile: PortfolioSchemaV1;
   showBadge: boolean;
-  /** Heading level for the owner name; dashboard inline preview uses h2. */
-  headingAs?: "h1" | "h2";
   /** Public app host used as the cross-origin inquiry form action host. */
   appHost?: string;
   /** Portfolio identifiers for inquiry form hidden fields. */
@@ -38,43 +41,103 @@ export interface ThemeMeta {
   id: ThemeId;
   name: string;
   tagline: string;
+  description: string;
   tier: Plan;
   defaultAccent: string;
+  recommendedPresets: ProfessionPreset[];
   Component: ComponentType<ThemeProps>;
 }
 
 export const THEME_REGISTRY: Record<ThemeId, ThemeMeta> = {
-  "precision-index": {
-    id: "precision-index",
-    name: "Precision Index",
-    tagline: "Evidence-first rail, measured work matrix, dated credentials.",
+  aurelia: {
+    id: "aurelia",
+    name: "Aurelia",
+    tagline: "Warm editorial portrait with an unhurried serif voice.",
+    description: "A refined editorial page for clinicians, educators, and independent experts: large portrait, drop-cap biography, numbered sections, fine rules.",
     tier: "free",
-    defaultAccent: "#0F172A",
-    Component: PrecisionIndex,
+    defaultAccent: "#8C3B2E",
+    recommendedPresets: ["doctor", "general", "educator"],
+    Component: Aurelia,
   },
-  "field-notes": {
-    id: "field-notes",
-    name: "Field Notes",
-    tagline: "Single-column notes, timeline, dated case notes and FAQ.",
+  meridian: {
+    id: "meridian",
+    name: "Meridian",
+    tagline: "Swiss index grid with a calm cobalt signal.",
+    description: "Structured, modern, and direct: sticky index rail, numbered sections, a measured work matrix, and a precise credentials ledger.",
     tier: "free",
-    defaultAccent: "#6B4F3A",
-    Component: FieldNotes,
+    defaultAccent: "#1F5AA6",
+    recommendedPresets: ["consultant", "freelancer"],
+    Component: Meridian,
   },
-  "gallery-room": {
-    id: "gallery-room",
-    name: "Gallery Room",
-    tagline: "Image-led cover, asymmetric gallery mosaic and project chapters.",
-    tier: "pro",
-    defaultAccent: "#B45309",
-    Component: GalleryRoom,
+  monograph: {
+    id: "monograph",
+    name: "Monograph",
+    tagline: "Academic long-form for research, writing, and evidence.",
+    description: "A quiet scholarly reading experience: generous margins, abstract-style bio, two-column essay text, and footnoted publications.",
+    tier: "free",
+    defaultAccent: "#6B2D2D",
+    recommendedPresets: ["researcher", "educator"],
+    Component: Monograph,
   },
-  "editorial-profile": {
-    id: "editorial-profile",
-    name: "Editorial Profile",
-    tagline: "Long-form magazine spread, essays and annotated bibliography.",
+  nocturne: {
+    id: "nocturne",
+    name: "Nocturne",
+    tagline: "Dark editorial with a copper-lit portrait.",
+    description: "A dramatic night-mode portfolio: oversized serif name, deep ink surfaces, large image-led work cards, and warm copper accents.",
     tier: "pro",
-    defaultAccent: "#7C2D12",
-    Component: EditorialProfile,
+    defaultAccent: "#C8754B",
+    recommendedPresets: ["freelancer", "general"],
+    Component: Nocturne,
+  },
+  folio: {
+    id: "folio",
+    name: "Folio",
+    tagline: "Quiet CV dossier with crisp brass details.",
+    description: "A compact two-column résumé for senior practitioners: precise chronology, square corners, tabular details, and a print-friendly rhythm.",
+    tier: "pro",
+    defaultAccent: "#8A6A1F",
+    recommendedPresets: ["consultant", "researcher"],
+    Component: Folio,
+  },
+  salon: {
+    id: "salon",
+    name: "Salon",
+    tagline: "Image-led gallery with an editorial eye.",
+    description: "An asymmetric image mosaic for designers, artists, and makers: oversized cover image, overlapping captions, and project tiles that wipe in on scroll.",
+    tier: "pro",
+    defaultAccent: "#B8553C",
+    recommendedPresets: ["freelancer", "general"],
+    Component: Salon,
+  },
+  dossier: {
+    id: "dossier",
+    name: "Dossier",
+    tagline: "Strategy and evidence, set like a working file.",
+    description: "A data-forward layout for consultants and researchers: sticky summary card, metrics band, case-study matrix, and an agenda-style contact block.",
+    tier: "pro",
+    defaultAccent: "#0B4A6F",
+    recommendedPresets: ["consultant", "researcher", "educator"],
+    Component: Dossier,
+  },
+  kinetic: {
+    id: "kinetic",
+    name: "Kinetic",
+    tagline: "Oversized type and confident negative space.",
+    description: "A bold typographic statement: viewport-spanning name, black accent blocks, oversized section numerals, and a sharp work list.",
+    tier: "pro",
+    defaultAccent: "#E2B93B",
+    recommendedPresets: ["freelancer", "general"],
+    Component: Kinetic,
+  },
+  signal: {
+    id: "signal",
+    name: "Signal",
+    tagline: "A clear timeline for a career in motion.",
+    description: "Date-led chronology with a strong accent spine, clean metrics, and minimal geometric cards for educators, clinicians, and operators.",
+    tier: "pro",
+    defaultAccent: "#E03131",
+    recommendedPresets: ["educator", "doctor"],
+    Component: Signal,
   },
 };
 
@@ -353,7 +416,7 @@ export function buildDefaultPreviewProfile(
   const seed = PREVIEW_SEEDS[preset];
   const presetMeta = ROLE_PRESETS[preset];
   const theme = themeId ?? presetMeta.defaultTheme;
-  const accent = seed.accentColor;
+  const accent = THEME_REGISTRY[theme].defaultAccent;
   return {
     schemaVersion: 1,
     identity: {

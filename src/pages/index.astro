@@ -1,216 +1,368 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import "../styles/redesign.css";
-import "../styles/redesign-pages.css";
-import MarketingNav from "../components/marketing/MarketingNav.astro";
+import "../styles/marketing.css";
+import { HeroHandleClaim, HeroProductPreview } from "../components/marketing/HeroHandleClaim";
+import ThemeShowcase from "../components/marketing/ThemeShowcase";
+import WhySwitchInteractive from "../components/marketing/WhySwitchInteractive";
+import { PricingSection, FaqSection } from "../components/marketing/PricingAndFaq";
+import { WORKFLOW_STEPS } from "../components/marketing/marketing-data";
 import { DEFAULT_APP_HOST } from "../lib/routing/host";
 
 export const prerender = false;
-const host = DEFAULT_APP_HOST;
 ---
-<BaseLayout title="Monogram - Build a portfolio that wins trust." description="Four editorial portfolio themes, QR downloads in SVG and PNG, and zero AI rewriting your words." bodyClass="redesign">
-  <a class="skip" href="#main">Skip to content</a>
-  <MarketingNav />
+<BaseLayout
+  title="Monogram — Build a portfolio that wins trust."
+  description="Turn your credentials, projects, and case studies into a personal portfolio site with nine editorial themes, QR code download as SVG and PNG, and custom domains coming soon on Pro."
+  bodyClass="mk-page bg-[var(--mk-paper)] font-sans text-slate-900 antialiased overflow-x-clip"
+>
+  <meta slot="head" name="theme-color" content="#9f1d2c" />
+
+  <a
+    href="#main"
+    class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-full focus:bg-slate-900 focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+  >
+    Skip to content
+  </a>
+
+  {/* 1. Sticky Glass Header + Reading Progress Bar + Mobile Drawer */}
+  <header data-mk-header class="mk-header">
+    <div class="relative mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6">
+      {/* Brand Wordmark */}
+      <a
+        href="/"
+        class="mk-display flex shrink-0 items-center gap-2.5 whitespace-nowrap text-[18px] font-extrabold tracking-[-0.03em] text-slate-900"
+      >
+        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--mk-accent)] text-[13.5px] font-extrabold text-white shadow-xs">
+          M
+        </span>
+        <span>Monogram</span>
+      </a>
+
+      {/* Desktop Primary Nav with Scroll-Spy */}
+      <nav aria-label="Primary" class="hidden items-center gap-1 md:flex">
+        <a href="#themes" data-spy="themes" class="mk-navlink">Themes</a>
+        <a href="#features" data-spy="features" class="mk-navlink">Features</a>
+        <a href="#how-it-works" data-spy="how-it-works" class="mk-navlink">How It Works</a>
+        <a href="#pricing" data-spy="pricing" class="mk-navlink">Pricing</a>
+      </nav>
+
+      {/* Auth CTAs + Mobile Menu */}
+      <div class="flex shrink-0 items-center gap-2">
+        <a href="/sign-in" class="mk-btn mk-btn--ghost mk-btn--sm hidden sm:inline-flex">
+          Log in
+        </a>
+        <a href="/sign-up" class="mk-btn mk-btn--secondary mk-btn--sm">
+          Start free
+        </a>
+
+        {/* Progressive-enhancement Mobile Menu */}
+        <details data-mk-menu class="mk-menu md:hidden">
+          <summary
+            aria-label="Open navigation menu"
+            class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-slate-100"
+          >
+            <svg class="mk-menu__icon-open h-5 w-5" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            </svg>
+            <svg class="mk-menu__icon-close h-5 w-5" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            </svg>
+          </summary>
+          <div class="mk-menu__panel">
+            <nav aria-label="Mobile" class="flex flex-col gap-1">
+              <a href="#themes" class="rounded-xl px-3 py-2.5 text-[15px] font-semibold text-slate-700 hover:bg-slate-50">
+                Themes
+              </a>
+              <a href="#features" class="rounded-xl px-3 py-2.5 text-[15px] font-semibold text-slate-700 hover:bg-slate-50">
+                Features
+              </a>
+              <a href="#how-it-works" class="rounded-xl px-3 py-2.5 text-[15px] font-semibold text-slate-700 hover:bg-slate-50">
+                How It Works
+              </a>
+              <a href="#pricing" class="rounded-xl px-3 py-2.5 text-[15px] font-semibold text-slate-700 hover:bg-slate-50">
+                Pricing
+              </a>
+              <div class="mt-2 flex flex-col gap-2 border-t border-slate-100 pt-3">
+                <a href="/sign-in" class="mk-btn mk-btn--secondary mk-btn--md mk-btn--block">
+                  Log in
+                </a>
+                <a href="/sign-up" class="mk-btn mk-btn--secondary mk-btn--md mk-btn--block">
+                  Start free
+                </a>
+              </div>
+            </nav>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div class="mk-progress" aria-hidden="true" />
+  </header>
 
   <main id="main">
-    <section class="hero">
-      <div class="wrap hero__grid">
-        <div>
-          <div class="badge"><b>Zero-AI</b> Portfolio platform for high-trust professionals</div>
-          <h1 class="display">Build a portfolio that wins <span class="mark">trust</span>.</h1>
-          <p class="lead">Turn your credentials, publications, and case studies into a personal site at {host}/p/your-name. Four editorial themes, a QR code in SVG and PNG, and no AI rewriting your words.</p>
-          <div class="claim" id="claim" data-checker data-host={host}>
-            <label for="handle">Claim your page address</label>
-            <div class="claim__row">
-              <div class="claim__field"><span class="claim__prefix">{host}/p/</span><input id="handle" name="handle" placeholder="your-name" spellcheck="false" autocomplete="off" aria-describedby="claim-status"></div>
-              <button class="btn btn--primary" type="button" data-check disabled>Check availability</button>
+    {/* 2. Atmospheric Daylight Hero — Handle Claim + Live Product Stage */}
+    <section class="mk-hero border-b border-slate-200/80 bg-gradient-to-b from-slate-50/70 via-white to-white">
+      <div class="relative mx-auto max-w-[1200px] px-4 pt-12 pb-16 sm:px-6 lg:pt-20 lg:pb-24">
+        <div class="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
+          {/* Left Column: Positioning + Claim Input */}
+          <div class="flex min-w-0 flex-col items-start lg:col-span-6">
+            <div class="mk-badge mk-enter max-w-full" style="--mk-delay: 0ms;">
+              <span class="mk-badge__tag shrink-0">Zero-AI</span>
+              <span class="truncate">Portfolio platform for high-trust professionals</span>
             </div>
-            <p class="claim__status" id="claim-status" role="status" aria-live="polite">Choose a name with 3 or more letters, numbers, or hyphens.</p>
-            <p class="claim__hint">Free plan. No credit card required.</p>
-            <div data-result hidden></div>
-          </div>
-        </div>
-        <div class="specimen" aria-label="Sample portfolio preview">
-          <div class="specimen__bar"><span class="dots"><span></span><span></span><span></span></span><span class="specimen__url">{host}/p/aisha-rahman</span><span class="specimen__tag">Sample portfolio</span></div>
-          <div class="specimen__body">
-            <div class="specimen__rail">
-              <div class="avatar">AR</div>
-              <div class="specimen__name">Dr. Ayesha Rahman</div>
-              <div class="specimen__role">Cardiologist &amp; Clinical Educator · Dhaka</div>
-              <div class="metric-grid"><div class="metric"><b>12+</b><span>Years</span></div><div class="metric"><b>8k+</b><span>Patients</span></div><div class="metric"><b>BMDC</b><span>Board</span></div></div>
-            </div>
-            <div class="specimen__main">
-              <div class="kicker">Precision Index</div><h2>Evidence, set in type.</h2>
-              <div class="work-row"><div class="work-thumb" aria-hidden="true">Sample</div><div><h3>Preventive Cardiology Protocol</h3><p>Case study · 2025 · Readmissions cut by a third.</p></div></div>
-              <div class="work-row"><div class="work-thumb" aria-hidden="true">Sample</div><div><h3>Bedside Echo Teaching Round</h3><p>Teaching hospital · Weekly resident rounds.</p></div></div>
+
+            <h1
+              class="mk-display mk-enter mt-5 text-[42px] font-extrabold leading-[1.03] tracking-[-0.038em] text-slate-900 [text-wrap:balance] sm:text-[54px] lg:text-[60px]"
+              style="--mk-delay: 80ms;"
+            >
+              Build a portfolio that wins <span class="mk-mark">trust</span>.
+            </h1>
+
+            <p
+              class="mk-enter mt-5 max-w-[46ch] text-[16.5px] leading-[1.65] text-slate-600 sm:text-[17px]"
+              style="--mk-delay: 160ms;"
+            >
+              Turn your credentials, projects, and case studies into a personal site that feels considered at first glance. Nine editorial layouts (three free), one structured page — no AI rewriting, no layout wrestling.
+            </p>
+
+            <div class="mk-enter mt-8 w-full" style="--mk-delay: 240ms;">
+              <HeroHandleClaim client:load inputId="hero-handle-input" tone="light" />
             </div>
           </div>
+
+          {/* Right Column: Live Interactive Specimen */}
+          <div class="mk-enter relative min-w-0 lg:col-span-6" style="--mk-delay: 180ms;">
+            <HeroProductPreview client:load />
+          </div>
         </div>
-      </div>
-      <div class="wrap">
-        <div class="facts">
-          <div class="fact"><b>4 themes</b><span>Precision Index, Field Notes, Gallery Room, Editorial Profile</span></div>
-          <div class="fact"><b>2 free, 2 Pro</b><span>Try every theme before you choose</span></div>
-          <div class="fact"><b>SVG &amp; PNG</b><span>QR code download</span></div>
-          <div class="fact"><b>Free plan</b><span>No credit card required</span></div>
+
+        {/* Full-Width Product Facts Strip */}
+        <div
+          data-reveal="fade"
+          class="mt-14 grid grid-cols-2 border-y border-slate-200 sm:grid-cols-4"
+        >
+          <div class="border-r border-b border-slate-200 p-5 sm:border-b-0 sm:p-6">
+            <div class="mk-display text-[26px] font-extrabold tracking-[-0.03em] text-slate-900 studio-tabular">
+              9 themes
+            </div>
+            <div class="mt-1 text-[13px] font-medium text-slate-500">
+              Aurelia · Meridian · Monograph on Free · six Pro themes
+            </div>
+          </div>
+          <div class="border-b border-slate-200 p-5 sm:border-r sm:border-b-0 sm:p-6">
+            <div class="mk-display text-[26px] font-extrabold tracking-[-0.03em] text-slate-900 studio-tabular">
+              4 / 8
+            </div>
+            <div class="mt-1 text-[13px] font-medium text-slate-500">
+              Work items on Free / Pro
+            </div>
+          </div>
+          <div class="border-r border-slate-200 p-5 sm:p-6">
+            <div class="mk-display text-[26px] font-extrabold tracking-[-0.03em] text-slate-900 studio-tabular">
+              SVG &amp; PNG
+            </div>
+            <div class="mt-1 text-[13px] font-medium text-slate-500">
+              QR code download
+            </div>
+          </div>
+          <div class="p-5 sm:p-6">
+            <div class="mk-display text-[26px] font-extrabold tracking-[-0.03em] text-slate-900 studio-tabular">
+              Free plan
+            </div>
+            <div class="mt-1 text-[13px] font-medium text-slate-500">
+              No credit card required
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="section" id="features">
-      <div class="wrap">
-        <div class="section__head"><div><p class="eyebrow">Why professionals switch</p><h2>Built for authority, speed, and zero visual maintenance.</h2></div><p class="section__note">Every feature is there to make your work easy to verify: structured discipline fields, four editorial themes, and QR downloads in SVG and PNG.</p></div>
-        <div class="features">
-          <article class="feature"><div class="feature__icon">4</div><h3>Four themes, one document</h3><p>Switch between Precision Index, Field Notes, Gallery Room, and Editorial Profile without re-entering a word.</p></article>
-          <article class="feature"><div class="feature__icon">AI</div><h3>Zero-AI by design</h3><p>Every word on your page is yours. Monogram never rewrites your biography or your credentials.</p></article>
-          <article class="feature"><div class="feature__icon">✓</div><h3>Made to be verified</h3><p>Structured roles, dates, institutions, and publications keep your record readable at a glance.</p></article>
-          <article class="feature"><div class="feature__icon">QR</div><h3>QR in SVG and PNG</h3><p>Download a crisp QR code for talks, CVs, and business cards, in the format you need.</p></article>
-          <article class="feature"><div class="feature__icon">↯</div><h3>Fast by default</h3><p>Server-rendered pages with no ad scripts, no trackers, and no layout wrestling.</p></article>
-          <article class="feature"><div class="feature__icon">↗</div><h3>Custom domains on Pro</h3><p>Connect your own domain with a CNAME and automatic HTTPS. Coming soon.</p></article>
+    {/* 3. Interactive Live 4-Theme Product Stage */}
+    <section id="themes" class="scroll-mt-20 border-b border-slate-200/80 bg-white">
+      <div class="mx-auto max-w-[1200px] px-4 py-18 sm:px-6 lg:py-24">
+        <div data-reveal class="mb-9 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+          <div>
+            <p class="mk-eyebrow">Interactive theme showcase</p>
+            <h2 class="mk-display mt-3 max-w-[22ch] text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] text-slate-900 [text-wrap:balance] sm:text-[44px]">
+              Switch nine distinct designs without re-entering a single word.
+            </h2>
+          </div>
+          <p class="max-w-[44ch] text-[15.5px] leading-[1.6] text-slate-600">
+            Test every theme across sample professional profiles in desktop or mobile view. Every sample shown here is labelled, and every theme is a real theme you can choose in the wizard.
+          </p>
+        </div>
+
+        <div data-reveal="scale">
+          <ThemeShowcase client:load />
         </div>
       </div>
     </section>
 
-    <section class="section section--wash" id="how-it-works">
-      <div class="wrap">
-        <div class="section__head"><div><p class="eyebrow">How it works</p><h2>From blank page to live portfolio in three steps.</h2></div></div>
-        <div class="steps">
-          <article class="step"><div class="step__n">STEP 01</div><h3>Pick a role and a theme</h3><p>Choose your profession and one of four editorial themes. Every layout adapts to your content without manual tweaking.</p></article>
-          <article class="step"><div class="step__n">STEP 02</div><h3>Fill real credentials</h3><p>Enter your biography, highlights, selected work, and contact details in your own voice.</p></article>
-          <article class="step"><div class="step__n">STEP 03</div><h3>Publish your page</h3><p>Publish at {host}/p/your-name, then download your QR code as SVG or PNG.</p></article>
+    {/* 4. Interactive Feature Bento Grid */}
+    <section id="features" class="scroll-mt-20 border-b border-slate-200/80 bg-slate-50/75">
+      <div class="mx-auto max-w-[1200px] px-4 py-18 sm:px-6 lg:py-24">
+        <div data-reveal class="mb-10 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+          <div>
+            <p class="mk-eyebrow">Why professionals switch</p>
+            <h2 class="mk-display mt-3 max-w-[22ch] text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] text-slate-900 [text-wrap:balance] sm:text-[44px]">
+              Built for authority, speed, and zero visual maintenance.
+            </h2>
+          </div>
+          <p class="max-w-[44ch] text-[15.5px] leading-[1.6] text-slate-600">
+            Every feature is engineered to make your work easy to verify — from structured discipline fields to QR code downloads in SVG & PNG. Custom domains on Pro are coming soon.
+          </p>
+        </div>
+
+        <div data-reveal>
+          <WhySwitchInteractive client:load />
         </div>
       </div>
     </section>
 
-    <section class="section" id="pricing">
-      <div class="wrap">
-        <div class="section__head"><div><p class="eyebrow">Simple, transparent pricing</p><h2>Start free today. Paid plans are coming soon.</h2></div><span class="muted" style="font-size:12.5px">Free forever · Paid upgrades coming soon</span></div>
-        <div class="plans">
-          <article class="plan">
-            <div class="plan__top"><h3>Free</h3><span class="pill">Starter</span></div>
-            <p class="plan__price" style="font-size:26px">Free forever. <small>No credit card required.</small></p>
-            <p class="muted" style="font-size:14px;margin:6px 0 0">Everything needed to publish a clean, credible dossier today.</p>
-            <ul><li>Precision Index and Field Notes themes</li><li>Up to 4 work items</li><li>One portfolio at {host}/p/your-name</li><li>Automatic HTTPS</li><li>QR code download as SVG and PNG</li><li>Built with Monogram footer badge</li></ul>
-            <a class="btn btn--secondary" href="/sign-up">Get started free →</a>
-            <p class="plan__note">No credit card required.</p>
-          </article>
-          <article class="plan plan--pro">
-            <div class="plan__top"><h3>Pro</h3><span class="pill">Coming soon</span></div>
-            <p class="plan__price" style="font-size:26px">Pricing to be announced.</p>
-            <p style="font-size:14px;margin:6px 0 0;color:#C9D0D6">Both Pro themes, a custom domain, and unbranded publishing - launching later.</p>
-            <ul><li>Everything in Free</li><li>Gallery Room and Editorial Profile themes</li><li>Up to 8 work items</li><li>Custom domain via CNAME with automatic HTTPS</li><li>Hide the Monogram footer badge</li></ul>
-            <button class="btn btn--secondary" type="button" disabled style="cursor:not-allowed;opacity:.75">Pro is coming soon</button>
-            <p class="plan__note">Your Free page works today.</p>
-          </article>
+    {/* 5. Scroll-Driven How It Works Timeline */}
+    <section id="how-it-works" class="scroll-mt-20 border-b border-slate-200/80 bg-white">
+      <div class="mx-auto max-w-[1200px] px-4 py-18 sm:px-6 lg:py-24">
+        <div data-reveal class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <p class="mk-eyebrow">How it works</p>
+            <h2 class="mk-display mt-3 text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] text-slate-900 [text-wrap:balance] sm:text-[44px]">
+              From blank page to live portfolio in three steps.
+            </h2>
+          </div>
+          <span class="inline-flex w-fit shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-slate-100 px-3.5 py-1.5 font-mono text-[12.5px] font-semibold text-slate-700 studio-tabular">
+            <span class="h-1.5 w-1.5 rounded-full bg-blue-600" aria-hidden="true" />
+            Nine themes · 3 free to start
+          </span>
+        </div>
+
+        {/* Scroll-linked Progress Timeline */}
+        <div data-timeline class="mk-timeline mt-12">
+          <div class="mk-timeline__track" aria-hidden="true" />
+          <div class="mk-timeline__fill" aria-hidden="true" />
+
+          <ol class="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-8">
+            {WORKFLOW_STEPS.map((step, index) => (
+              <li
+                data-step
+                data-reveal
+                style={`--reveal-delay: ${index * 90}ms;`}
+                class="mk-step relative flex gap-5 lg:flex-col lg:gap-0"
+              >
+                <div class="mk-step-node shrink-0">{step.index}</div>
+
+                <div class="mk-card mk-card--lift flex-1 p-6 lg:mt-6">
+                  <span class="font-mono text-[12px] font-semibold uppercase tracking-[0.06em] text-blue-700">
+                    Step {step.index}
+                  </span>
+                  <h3 class="mk-display mt-3.5 text-[21px] font-bold tracking-[-0.02em] text-slate-900">
+                    {step.title}
+                  </h3>
+                  <p class="mt-2 text-[14.5px] leading-[1.62] text-slate-600">
+                    {step.summary}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+      </div>
+    </section>
+
+    {/* 6. Transparent SaaS Pricing */}
+    <section id="pricing" class="scroll-mt-20 border-b border-slate-200/80 bg-slate-50/75">
+      <div class="mx-auto max-w-[1200px] px-4 py-18 sm:px-6 lg:py-24">
+        <div data-reveal>
+          <PricingSection client:load />
         </div>
       </div>
     </section>
 
-    <section class="section section--wash" id="faq">
-      <div class="wrap faq">
-        <div><p class="eyebrow">Frequently asked questions</p><h2 style="font-family:var(--display);font-size:34px;line-height:1.08;letter-spacing:-.03em;margin:12px 0 10px">Clear answers before you publish.</h2><p class="muted" style="font-size:14.5px;max-width:34ch">What people ask about authoring, domains, the zero-AI guarantee, and moving between plans.</p></div>
-        <div>
-          <details open><summary>Do I need design skills or coding knowledge?</summary><p>No. Monogram replaces drag-and-drop canvas editors with structured fields tailored to your profession. Type scale, line length, spacing, and mobile responsiveness are locked into each theme.</p></details>
-          <details><summary>How does connecting a custom domain work?</summary><p>Your free page lives at {host}/p/your-handle. Custom domains on Pro are coming soon: you will enter a domain you own, add a CNAME record at your registrar, and Monogram will provision HTTPS automatically.</p></details>
-          <details><summary>Does Monogram use AI to rewrite my biography?</summary><p>Never. Monogram is strictly zero-AI. Every word published on your portfolio is written and controlled by you.</p></details>
-          <details><summary>Can I switch themes later without re-entering my work?</summary><p>Yes. Your credentials, case studies, highlights, and media live in one structured document. Switching themes is instant and lossless. Free includes Precision Index and Field Notes; Pro adds Gallery Room and Editorial Profile.</p></details>
-          <details><summary>What happens if I cancel Pro?</summary><p>You can cancel or downgrade anytime with no lock-in. Your site stays published on Free using Precision Index or Field Notes, and your content archive stays intact if you upgrade again.</p></details>
+    {/* 7. Smooth Accordion FAQ */}
+    <section id="faq" class="scroll-mt-20 border-b border-slate-200/80 bg-white">
+      <div class="mx-auto max-w-[1200px] px-4 py-18 sm:px-6 lg:py-24">
+        <div data-reveal>
+          <FaqSection client:load />
         </div>
       </div>
     </section>
 
-    <section class="section" style="border-bottom:0">
-      <div class="wrap"><div class="cta">
-        <div><p class="eyebrow">Ready when you are</p><h2>Claim your address and publish your portfolio today.</h2><p>Claim your free page, preview all four themes, and publish. Paid plans and custom domains are coming soon.</p><div class="actions"><a class="btn btn--primary" href="/sign-up" style="background:#fff;color:#14181F">Create free account →</a><a class="btn btn--secondary" href="/wizard" style="color:#fff;background:transparent;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .22)">Build a preview</a></div></div>
-        <div class="cta__box claim" data-checker data-host={host}><label for="handle-cta">Claim your page address</label><div class="claim__row"><div class="claim__field"><span class="claim__prefix">{host}/p/</span><input id="handle-cta" placeholder="your-name" spellcheck="false" autocomplete="off" aria-describedby="claim-cta-status"></div><button class="btn btn--primary" type="button" data-check disabled style="background:#fff;color:#14181F">Check availability</button></div><p class="claim__status" id="claim-cta-status" role="status" aria-live="polite">Choose a name with 3 or more letters, numbers, or hyphens.</p><p class="claim__hint">Free plan. No credit card required.</p><div data-result hidden></div></div>
-      </div></div>
+    {/* 8. Final Conversion Band */}
+    <section class="bg-white">
+      <div class="mx-auto max-w-[1200px] px-4 py-16 sm:px-6 lg:py-22">
+        <div data-reveal="scale" class="mk-cta-band px-6 py-12 sm:px-12 sm:py-16 lg:px-16">
+          <div class="relative grid items-center gap-10 lg:grid-cols-12">
+            <div class="lg:col-span-6">
+              <p class="text-[13px] font-semibold uppercase tracking-[0.08em] text-blue-300">
+                Ready when you are
+              </p>
+              <h2 class="mk-display mt-3 text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] text-white [text-wrap:balance] sm:text-[44px]">
+                Claim your address and publish your portfolio today.
+              </h2>
+              <p class="mt-4 max-w-[46ch] text-[15.5px] leading-[1.6] text-slate-300">
+                Claim your free page at {DEFAULT_APP_HOST}/p/your-name, preview all nine editorial themes, and publish today. Paid plans and custom domains are coming soon.
+              </p>
+              <div class="mt-7 flex flex-wrap items-center gap-3">
+                <a href="/sign-up" class="mk-btn mk-btn--light mk-btn--lg">
+                  Create Free Account
+                  <span class="mk-btn__arrow" aria-hidden="true">→</span>
+                </a>
+                <a href="/wizard" class="mk-btn mk-btn--outline-light mk-btn--lg">
+                  Build a preview
+                </a>
+              </div>
+            </div>
+
+            <div class="lg:col-span-6 lg:pl-4">
+              <div class="rounded-2xl bg-white/[0.04] p-5 ring-1 ring-white/10 backdrop-blur-sm sm:p-6">
+                <p class="mb-3 text-[13px] font-semibold text-slate-200">
+                  Check your page address
+                </p>
+                <HeroHandleClaim client:load inputId="cta-handle-input" tone="dark" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 
-  <footer class="footer">
-    <div class="wrap">
-      <div class="footer__top">
-        <div><a class="brand" href="/"><span class="brand__mark">M</span>Monogram</a><p>Zero-AI portfolio platform for high-trust professionals.</p></div>
-        <div><h4>Product</h4><ul><li><a href="/themes">Themes</a></li><li><a href="/#features">Features</a></li><li><a href="/#how-it-works">How it works</a></li><li><a href="/#pricing">Pricing</a></li><li><a href="/wizard">Build a preview</a></li></ul></div>
-        <div><h4>Account</h4><ul><li><a href="/sign-up">Start free</a></li><li><a href="/sign-in">Log in</a></li></ul></div>
+  {/* 9. Clean Commercial SaaS Footer */}
+  <footer class="border-t border-slate-200/80 bg-white text-slate-600">
+    <div class="mx-auto max-w-[1200px] px-4 py-12 sm:px-6">
+      <div class="flex flex-col justify-between gap-6 border-b border-slate-100 pb-8 sm:flex-row sm:items-center">
+        <div class="flex flex-wrap items-center gap-3 text-[14px]">
+          <a href="/" class="mk-display flex items-center gap-2 text-[16px] font-extrabold tracking-[-0.02em] text-slate-900">
+            <span class="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--mk-accent)] text-[11px] font-extrabold text-white">
+              M
+            </span>
+            <span>Monogram</span>
+          </a>
+          <span aria-hidden="true" class="text-slate-300">·</span>
+          <span class="text-slate-500">Zero-AI portfolio platform for high-trust professionals</span>
+        </div>
+
+        <nav
+          aria-label="Footer"
+          class="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13.5px] font-medium text-slate-600"
+        >
+          <a href="#themes" class="transition-colors hover:text-slate-900">Themes</a>
+          <a href="#features" class="transition-colors hover:text-slate-900">Features</a>
+          <a href="#how-it-works" class="transition-colors hover:text-slate-900">How It Works</a>
+          <a href="#pricing" class="transition-colors hover:text-slate-900">Pricing</a>
+          <a href="/sign-up" class="transition-colors hover:text-slate-900">Sign Up</a>
+          <a href="/sign-in" class="transition-colors hover:text-slate-900">Log in</a>
+          <a href="/wizard" class="transition-colors hover:text-slate-900">Build a preview</a>
+        </nav>
       </div>
-      <div class="footer__bottom"><span>© 2026 Monogram. All rights reserved.</span><span>Set in Bricolage Grotesque, Plus Jakarta Sans, and Instrument Serif.</span></div>
+
+      <div class="mt-6 flex flex-col justify-between gap-2 text-[12.5px] text-slate-500 sm:flex-row sm:items-center">
+        <span>© 2026 Monogram. All rights reserved.</span>
+        <span>Built for speed, clarity, and lasting credentials.</span>
+      </div>
     </div>
   </footer>
 
-  <script is:inline>
-    document.querySelectorAll('[data-checker]').forEach(function (root) {
-      var input = root.querySelector('input');
-      var button = root.querySelector('[data-check]');
-      var status = root.querySelector('.claim__status');
-      var result = root.querySelector('[data-result]');
-      if (!input || !status || !result || !button) return;
-      var idleCopy = 'Choose a name with 3 or more letters, numbers, or hyphens.';
-      function setState(text, cls, invalid) {
-        status.textContent = text;
-        status.className = 'claim__status' + (cls ? ' ' + cls : '');
-        input.setAttribute('aria-invalid', invalid ? 'true' : 'false');
-      }
-      function refreshButton() { button.disabled = input.value.trim() === ''; }
-      function validFormat(slug) { return /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$/.test(slug) && slug.length >= 3; }
-      function suggestions(slug) {
-        result.innerHTML = '<div class="suggestions" aria-label="Available handle suggestions"></div>';
-        result.hidden = false;
-        [slug + '-2', slug + '-md', slug + '-portfolio'].forEach(function (candidate) {
-          var chip = document.createElement('button');
-          chip.type = 'button';
-          chip.className = 'btn btn--secondary btn--sm';
-          chip.textContent = candidate;
-          chip.addEventListener('click', function () { input.value = candidate; refreshButton(); check(); });
-          result.firstChild.appendChild(chip);
-        });
-      }
-      function check() {
-        var slug = input.value.trim().toLowerCase();
-        result.hidden = true;
-        result.innerHTML = '';
-        if (!slug) { setState(idleCopy, '', false); refreshButton(); return; }
-        if (!validFormat(slug)) {
-          setState('Use at least 3 characters: letters, numbers, or hyphens.', 'is-bad', true);
-          refreshButton();
-          return;
-        }
-        setState('Checking availability...', '', false);
-        button.disabled = true;
-        fetch('/api/slugs/check?slug=' + encodeURIComponent(slug))
-          .then(function (r) {
-            if (r.status === 429) return { rateLimited: true };
-            if (!r.ok) return { failed: true };
-            return r.json();
-          })
-          .then(function (data) {
-            refreshButton();
-            if (data.rateLimited) { setState('Too many checks. Wait a minute and try again.', 'is-warn', false); return; }
-            if (data.failed) { setState('We could not check that address. Try again.', 'is-bad', false); return; }
-            if (data.valid === false) {
-              if (data.reserved) setState('That address is reserved. Try another.', 'is-bad', true);
-              else setState('Use at least 3 characters: letters, numbers, or hyphens.', 'is-bad', true);
-              return;
-            }
-            if (data.available) {
-              setState(slug + ' is available.', 'is-ok', false);
-              result.hidden = false;
-              var link = document.createElement('a');
-              link.className = 'btn btn--primary btn--sm';
-              link.href = '/sign-up?handle=' + encodeURIComponent(slug);
-              link.textContent = 'Start free with this handle';
-              result.appendChild(link);
-            } else {
-              setState('That address is taken. Try another.', 'is-bad', true);
-              suggestions(slug);
-            }
-          })
-          .catch(function () { refreshButton(); setState('We could not check that address. Try again.', 'is-bad', false); });
-      }
-      refreshButton();
-      button.addEventListener('click', check);
-      input.addEventListener('input', function () { refreshButton(); if (input.getAttribute('aria-invalid') === 'true') setState(input.value.trim() ? idleCopy : idleCopy, '', false); });
-      input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !button.disabled) { e.preventDefault(); check(); } });
-    });
+  <script>
+    import "../scripts/landing-motion";
   </script>
 </BaseLayout>

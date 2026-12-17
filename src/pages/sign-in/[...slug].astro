@@ -1,22 +1,13 @@
 ---
-import BaseLayout from "../../layouts/BaseLayout.astro";
-import "../../styles/redesign.css";
-import "../../styles/redesign-pages.css";
-import { SignIn } from "@clerk/astro/components";
-import OAuthButtons from "../../components/auth/OAuthButtons";
-import AuthUnavailable from "../../components/auth/AuthUnavailable";
-import { mapOAuthError } from "../../lib/auth-flow";
+import AuthPage from "../../components/auth/AuthPage.astro";
 import {
-  isClerkConfigured,
+  parseAuthHandle,
   resolvePostAuthRedirect,
   sanitizeAuthRedirectUrl,
-  type ClerkRuntimeLike,
 } from "../../lib/auth/auth-flow";
 
 export const prerender = false;
 
-const slug = Astro.params.slug ?? "";
-const isCallback = slug === "sso-callback";
 const origin = Astro.url.origin;
 const rawRedirectUrl = Astro.url.searchParams.get("redirect_url");
 if (rawRedirectUrl && !sanitizeAuthRedirectUrl(rawRedirectUrl, origin)) {
@@ -24,67 +15,14 @@ if (rawRedirectUrl && !sanitizeAuthRedirectUrl(rawRedirectUrl, origin)) {
   cleanUrl.searchParams.delete("redirect_url");
   return Astro.redirect(`${cleanUrl.pathname}${cleanUrl.search}`, 302);
 }
-const hasClerk = isClerkConfigured(Astro.locals as unknown as ClerkRuntimeLike);
-const localAuth = (Astro.locals as unknown as {
-  auth?: (() => { userId?: string | null } | undefined) | { userId?: string | null };
-}).auth;
-const userId = typeof localAuth === "function" ? localAuth()?.userId : localAuth?.userId;
-if (hasClerk && !isCallback && userId) return Astro.redirect("/dashboard");
 const nextUrl = resolvePostAuthRedirect(Astro.url.searchParams, origin);
-const oauthError = mapOAuthError(Astro.url.searchParams.get("error"));
-const linkQuery = new URLSearchParams();
-if (nextUrl !== "/dashboard") linkQuery.set("redirect_url", nextUrl);
-for (const key of ["theme", "handle", "plan", "cycle"]) {
-  const value = Astro.url.searchParams.get(key);
-  if (value) linkQuery.set(key, value);
-}
-const authQuery = linkQuery.size > 0 ? "?" + linkQuery.toString() : "";
+const handle = parseAuthHandle(Astro.url.searchParams.get("handle"));
+const authQuery = Astro.url.search;
 ---
-{isCallback ? (
-  <BaseLayout title="Signing in - Monogram" bodyClass="redesign">
-    <main class="signin" style="min-height:100vh;display:grid;place-items:center;background:var(--wash)"><p role="status" id="sso-status">Completing sign-in…</p></main>
-    <script is:inline>
-      (function wait() {
-        if (window.Clerk && window.Clerk.handleRedirectCallback) {
-          window.Clerk.handleRedirectCallback().catch(function () { window.location.href = "/sign-in?error=oauth_callback_error"; });
-        } else { setTimeout(wait, 100); }
-      })();
-    </script>
-  </BaseLayout>
-) : (
-<BaseLayout title="Sign in - Monogram" description="Sign in to your Monogram console to edit and publish your portfolio." bodyClass="redesign">
-  <main class="signin">
-    <div class="signin__card">
-      <a class="brand" href="/"><span class="brand__mark">M</span>Monogram</a>
-      <h1 class="display">Sign in to your console</h1>
-      <p>Pick up your portfolio, preview, and publishing controls.</p>
-      {nextUrl !== "/dashboard" && <div class="return"><span>Returning to</span><b>{nextUrl}</b><span>after sign-in</span></div>}
-      {oauthError && <p role="alert" class="field-error" style="margin-bottom:12px">{oauthError}</p>}
-      {hasClerk ? (
-        <div>
-          <OAuthButtons client:load redirectUrl={nextUrl} mode="sign-in" />
-          <div class="clerk-embed">
-            <SignIn path="/sign-in" signUpUrl={`/sign-up${authQuery}`} fallbackRedirectUrl={nextUrl} />
-          </div>
-        </div>
-      ) : (
-        <AuthUnavailable retryHref={Astro.url.pathname + Astro.url.search} />
-      )}
-      <p class="signin__foot">No account yet? <a href={`/sign-up${authQuery}`}>Create one</a> · <a href="/">Back to homepage</a></p>
-    </div>
-    <style is:inline>
-      .signin { min-height:100vh; display:grid; place-items:center; padding:34px 16px; background:var(--wash); }
-      .signin__card { width:min(430px,100%); background:#fff; border:1px solid var(--line); border-radius:18px; padding:30px; box-shadow:0 24px 50px -40px rgb(20 24 31 / .45); }
-      .signin__card h1 { font-size:28px; margin:18px 0 6px; }
-      .signin__card > p { margin:0 0 18px; color:var(--body); font-size:14px; }
-      .return { display:flex; align-items:center; gap:8px; background:var(--primary-wash); border:1px solid var(--primary-soft); border-radius:9px; padding:8px 10px; margin-bottom:14px; font-size:11.5px; color:var(--body); }
-      .return b { font-family:var(--mono); font-size:10.5px; color:var(--primary); }
-      .divider { display:flex; align-items:center; gap:10px; margin:18px 0; color:var(--muted); font-size:11px; }
-      .divider::before, .divider::after { content:''; height:1px; background:var(--line); flex:1; }
-      .signin__foot { margin-top:16px; font-size:12.5px; color:var(--muted); text-align:center; }
-      .clerk-embed .cl-socialButtonsRoot, .clerk-embed .cl-socialButtons, .clerk-embed .cl-dividerRow { display:none; }
-      .clerk-embed .cl-card { box-shadow:none; border:0; padding:0; margin:0; background:transparent; }
-    </style>
-  </main>
-</BaseLayout>
-)}
+
+<AuthPage
+  mode="sign-in"
+  nextUrl={nextUrl}
+  authQuery={authQuery}
+  handle={handle}
+/>

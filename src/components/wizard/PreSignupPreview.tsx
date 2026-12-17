@@ -25,7 +25,7 @@ type Viewport = "desktop" | "mobile";
 /**
  * Pre-signup live preview: reads the wizard draft, renders the real
  * theme components with a theme switcher + viewport toggle, and
- * hands off to Clerk sign-up persisting the chosen theme.
+ * hands off to sign-up persisting the chosen theme.
  */
 export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
   const [draft, setDraft] = useState<WizardDraft | null>(draftProp ?? null);
@@ -216,8 +216,8 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
       </div>
 
       <p class="mt-4 text-center text-sm text-slate-400">
-        Preview only — create your free account to publish at {DEFAULT_APP_HOST}/p/{slug}. Free includes Precision
-        Index and Field Notes; Pro adds Gallery Room and Editorial Profile. Paid plans and custom domains are coming soon.
+        Preview only — create your free account to publish at {DEFAULT_APP_HOST}/p/{slug}. Free includes Aurelia,
+        Meridian, and Monograph; Pro adds the other six themes. Paid plans and custom domains are coming soon.
       </p>
     </div>
   );

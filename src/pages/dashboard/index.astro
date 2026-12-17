@@ -1,39 +1,22 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import "../../styles/marketing.css";
 import DashboardApp from "../../components/dashboard/DashboardApp";
-import "../../styles/dashboard.css";
 import {
   getAppHost,
   isBillingConfigured,
   isSaasConfigured,
 } from "../../lib/api/runtime";
-import { isClerkConfigured, type ClerkRuntimeLike } from "../../lib/auth/auth-flow";
-import {
-  isLegacyDashboardTab,
-  parseDashboardTab,
-  parseEditorSection,
-} from "../../lib/dashboard/state";
+import { validateSlug } from "../../lib/schema/portfolio";
 
 export const prerender = false;
 
-// Legacy bookmarks: ?tab=subscription -> ?tab=billing (302).
-const rawTab = Astro.url.searchParams.get("tab");
-if (isLegacyDashboardTab(rawTab)) {
-  const canonical = new URL(Astro.url);
-  canonical.searchParams.set("tab", "billing");
-  return Astro.redirect(`${canonical.pathname}${canonical.search}`, 302);
-}
-
 // Server-side protection (middleware also enforces this fail-closed for
 // /dashboard/*; this guards direct rendering when middleware ran).
-const localAuth = (Astro.locals as unknown as {
-  auth?: (() => { userId?: string | null } | undefined) | { userId?: string | null };
-}).auth;
-const auth = typeof localAuth === "function" ? localAuth() : localAuth;
-if (!auth?.userId) {
-  const returnTo = `${Astro.url.pathname}${Astro.url.search}`;
+const user = Astro.locals.user;
+if (!user) {
   return Astro.redirect(
-    `/sign-in?redirect_url=${encodeURIComponent(returnTo)}`,
+    `/sign-in?redirect_url=${encodeURIComponent("/dashboard")}`,
   );
 }
 
@@ -44,22 +27,30 @@ const envForHost = runtimeEnv ?? {};
 const appHost = getAppHost(envForHost);
 const billingAvailable = isBillingConfigured(envForHost);
 const domainsAvailable = isSaasConfigured(envForHost);
-const hasClerk = isClerkConfigured(Astro.locals as unknown as ClerkRuntimeLike);
-const initialTab = parseDashboardTab(rawTab);
-const initialSection = parseEditorSection(Astro.url.searchParams.get("section"));
+const tabParam = Astro.url.searchParams.get("tab");
+const initialTab =
+  tabParam === "editor" ||
+  tabParam === "inquiries" ||
+  tabParam === "domains" ||
+  tabParam === "subscription" ||
+  tabParam === "account"
+    ? tabParam
+    : "overview";
+const rawHandle = Astro.url.searchParams.get("handle");
+const handleResult = rawHandle ? validateSlug(rawHandle) : null;
+const initialHandle = handleResult?.ok ? handleResult.slug : null;
 ---
 <BaseLayout
   title="Dashboard — Monogram"
   description="Manage your Monogram page, page address, custom domain, subscription, and account."
-  marketingFonts={false}
+  bodyClass="mk-page bg-[var(--mk-paper)] font-sans text-slate-900 antialiased overflow-x-clip"
 >
-
   <DashboardApp
     client:load
     appHost={appHost}
-    hasClerk={hasClerk}
+    authenticated={Boolean(user)}
     initialTab={initialTab}
-    initialSection={initialSection}
+    initialHandle={initialHandle}
     billingAvailable={billingAvailable}
     domainsAvailable={domainsAvailable}
   />

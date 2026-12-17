@@ -1,6 +1,6 @@
 /// <reference types="astro/client" />
-import type { AuthFn, User } from "@clerk/astro/server";
 import type { TenantResolution } from "./lib/cache/tenant-resolver";
+import type { AuthUser } from "./lib/auth/auth-service";
 
 declare global {
   interface Env {
@@ -12,8 +12,7 @@ declare global {
     ASSETS_BASE_URL: string;
     // Secrets (see .env.example) — optional so local builds without
     // them still type-check; endpoints validate presence at runtime.
-    CLERK_SECRET_KEY?: string;
-    PUBLIC_CLERK_PUBLISHABLE_KEY?: string;
+    MEDIA_SIGNING_SECRET?: string;
     CF_API_TOKEN?: string;
     CF_ZONE_ID?: string;
     R2_ACCOUNT_ID?: string;
@@ -32,18 +31,10 @@ declare global {
       /** Set by src/middleware.ts on tenant hosts (see tenant-resolver). */
       tenant?: TenantResolution;
       /**
-       * Clerk server auth (set by Clerk middleware, applied only on the
-       * app plane — see src/middleware.ts). Declared to match
-       * `@clerk/astro/env` exactly so interface merging stays compatible;
-       * both keys remain optional in `Env` above, so unconfigured local
-       * builds/public routes still work (protected routes fail closed).
+       * Session user resolved by src/middleware.ts on protected app routes.
+       * Null/undefined on public and tenant requests.
        */
-      auth: AuthFn;
-      currentUser: () => Promise<User | null>;
-      authToken: string | null;
-      authStatus: string;
-      authMessage: string | null;
-      authReason: string | null;
+      user?: AuthUser | null;
     }
   }
 }

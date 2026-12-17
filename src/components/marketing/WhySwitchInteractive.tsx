@@ -192,7 +192,7 @@ export function WhySwitchInteractive() {
                 <tr class="border-b border-slate-200/80 bg-slate-50/90 text-[12px] font-semibold text-slate-500">
                   <th class="px-4 py-3">Dimension</th>
                   <th class="px-4 py-3">Generic Builders / Linktree</th>
-                  <th class="bg-blue-50/60 px-4 py-3 text-blue-700">Monogram</th>
+                  <th class="bg-[var(--mk-accent-soft)] px-4 py-3 text-[var(--mk-accent-strong)]">Monogram</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200/70 text-[13.5px] leading-[1.55]">
@@ -202,7 +202,7 @@ export function WhySwitchInteractive() {
                       {row.criterion}
                     </td>
                     <td class="px-4 py-3.5 align-top text-slate-500">{row.generic}</td>
-                    <td class="bg-blue-50/30 px-4 py-3.5 align-top font-medium text-slate-900 studio-tabular">
+                    <td class="px-4 py-3.5 align-top font-medium text-slate-900 studio-tabular">
                       {row.monogram}
                     </td>
                   </tr>
@@ -250,7 +250,7 @@ export function WhySwitchInteractive() {
               <span>Custom domain on Pro · Coming soon</span>
             </div>
 
-            <div class="flex items-center justify-between gap-2 rounded-xl bg-blue-50/80 px-3.5 py-3 font-mono text-[12.5px] text-slate-900 shadow-[0_0_0_1px_rgb(37_99_235/0.25)]">
+            <div class="flex items-center justify-between gap-2 rounded-xl bg-[var(--mk-accent-soft)] px-3.5 py-3 font-mono text-[12.5px] text-[var(--mk-ink)] shadow-[0_0_0_1px_color-mix(in_srgb,var(--mk-accent)_25%,transparent)]">
               <span class="truncate font-semibold">yourdomain.com</span>
               <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-sans text-[11px] font-semibold text-amber-800">
                 Coming soon

@@ -2,11 +2,96 @@
 
 **Status:** Approved for Implementation Planning  
 **Positioning:** Zero-AI, guided-form personal portfolio website generator for non-technical professionals (`username.monogram.cv` + custom domains).  
-**Primary Stack:** Astro + Preact (Cloudflare Workers), Clerk Auth, Cloudflare D1 (Drizzle ORM), Workers KV, Cloudflare R2, Cloudflare for SaaS.
+**Primary Stack:** Astro + Preact (Cloudflare Workers), owned email/password auth with D1 sessions, Cloudflare D1 (Drizzle ORM), Workers KV, Cloudflare R2, Cloudflare for SaaS.
 
 ## Market
 
 Profile B — international / general. Audience is price-sensitive: keep claims factual, never invent prices, testimonials, or customer outcomes, and make the free tier genuinely try-able before signup.
+
+## Database & Auth Decision (2026-12)
+
+- **No Supabase.** Cloudflare D1 is already the managed SQL database in this project (SQLite via Drizzle) and remains the source of truth. Cloudflare does not offer a native managed Postgres; using Postgres would mean Hyperdrive plus an external provider. That adds cost and operational surface without a current need.
+- **Clerk is removed.** Accounts are our own email/password flow: PBKDF2-SHA256 password hashes, opaque sessions stored in D1 (`sessions.token_hash` = SHA-256 of the cookie token), and an HttpOnly, SameSite=Lax `monogram_session` cookie. Middleware resolves the session only on protected app routes.
+
+## Design Tokens & Visual System (2026-12)
+
+**Direction:** warm editorial, quiet authority. Warm paper neutrals carry the layout, one oxblood red accent marks action and state, Newsreader carries display type, Plus Jakarta Sans handles UI/body copy, and mono is reserved for addresses, labels, and numbers.
+
+**Brand accent rule:** the primary accent is oxblood red `#9F1D2C`. Do not use green, purple/violet/indigo, or orange as a brand accent (orange was explicitly rejected). Semantic success/warning/danger colors are allowed only for state, never decoration. Do not add decorative grid overlays, glow gradients, glassy chrome, or additional accent hues.
+
+**Source of truth:** `src/styles/marketing.css` (`.mk-page` token block), `src/styles/global.css` (`@theme` font stacks), and `src/themes/registry.ts` (portfolio theme accents). Reuse the tokens below; do not re-declare the same hex values on new surfaces.
+
+### Color tokens
+
+| Token | Value | Use |
+| :--- | :--- | :--- |
+| `--mk-paper` | `#FBFAF7` | Default page surface for marketing and auth |
+| `--mk-surface-dark` | `#171310` | Final CTA band, featured plan card, auth aside |
+| `--mk-ink` | `#1A1714` | Headings and primary text |
+| `--mk-body` | `#57534E` | Body copy on light surfaces |
+| `--mk-muted` | `#6F665D` | Meta, captions, secondary labels |
+| `--mk-line` | `#E7E1D8` | Hairlines, dividers, card rings |
+| `--mk-wash` | `#F6F2EC` | Quiet alternating section wash |
+| `--mk-accent` | `#9F1D2C` | Primary CTA, active nav, links, focus, brand mark |
+| `--mk-accent-strong` | `#7F1522` | Accent text, hover/pressed CTA, selected labels |
+| `--mk-accent-soft` | `#FBF1F2` | Selected/soft accent surfaces, chips, callouts |
+| On-accent | `#FFFFFF` | Text on accent and dark surfaces |
+
+**Warm slate ramp.** `.mk-page` remaps Tailwind's slate variables so existing `text-slate-*` / `border-slate-*` utilities warm up on marketing surfaces:
+
+| Step | 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Hex | `#FAF8F5` | `#F3EFE9` | `#E7E1D8` | `#D6CEC2` | `#A8A095` | `#6F665D` | `#57534E` | `#3F3933` | `#2A2420` | `#1A1714` | `#110F0D` |
+
+**Accent ramp (legacy blue alias).** `.mk-page` also remaps Tailwind's `blue-*` variables to the oxblood ramp so older marketing markup resolves to the current accent. New work should prefer the semantic `--mk-accent*` tokens.
+
+| Step | 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Hex | `#FBF1F2` | `#F8E1E4` | `#F0C2C8` | `#E09AA4` | `#CB6473` | `#B33A4A` | `#9F1D2C` | `#7F1522` | `#65101B` | `#4E0C15` | `#2F060B` |
+
+Semantic state colors stay outside the brand accent: success `#10B981` dot / `#047857` text, warning `#F59E0B` / `#B45309`, danger `#EF4444` / `#DC2626`. Keep them to validation, availability, and destructive actions.
+
+### Typography
+
+| Role | Family / token | Current usage |
+| :--- | :--- | :--- |
+| Display | `Newsreader` (self-hosted; 400/600/italic) via `.mk-display` | Hero 42/54/60px, tracking `-0.038em`; section H2 34/44px, tracking `-0.03em`; card H3 21–28px; `font-weight: 600`, `font-synthesis: none` |
+| Body / UI | `Plus Jakarta Sans` (self-hosted 400/600/700/800) | Body 15–17px, line-height 1.5–1.65; labels 13px; meta 12–13.5px |
+| Mono | `JetBrains Mono` → `IBM Plex Mono` fallback (`font-mono`) | Addresses, badges, step numbers, tabular figures at 11–12.5px |
+
+Use at most two families per screen (display + sans; mono only for technical labels). Body copy is at least 16px on marketing surfaces, long prose line-height 1.65, and measure capped near 65ch. Prefer 45–75 characters per prose line.
+
+### Spacing, layout, radius, depth
+
+- **Spacing scale:** 4px base — `4 / 8 / 12 / 16 / 24 / 32 / 48 / 64`. Keep to at most six values per screen; section padding is currently 72px mobile / 96px desktop (`py-18` / `py-24`), page gutters 16px / 24px, content max width 1200px.
+- **Radii tokens:** `--mk-radius-sm: 8px` (marks/chips), `--mk-radius-md: 12px` (inputs/controls), `--mk-radius-lg: 16px` (panels), `--mk-radius-card: 22px` (cards), `--mk-radius-band: 28px` (CTA band), `--mk-radius-pill: 999px` (buttons, badges). Do not introduce a new radius set.
+- **Depth:** flat by default. Ring `0 0 0 1px rgb(26 23 20 / 0.08)` plus `0 1px 2px rgb(26 23 20 / 0.04)` for cards; `0 24px 48px -28px rgb(26 23 20 / 0.3)` for lifted cards; `0 28px 60px -36px rgb(26 23 20 / 0.6)` for dark panels. No colored glow shadows.
+- **Focus:** 2px solid `--mk-accent` with 3px offset on links/buttons/inputs (inputs also get an accent focus ring). Every interactive element must show a visible keyboard focus state.
+- **Layout/breakpoints:** Tailwind defaults (`sm 640`, `md 768`, `lg 1024`, `xl 1280`); design mobile-first at 320/360px and verify no horizontal scroll.
+
+### Motion
+
+`--mk-ease: cubic-bezier(0.22, 1, 0.36, 1)` for entrances and lifts; `--mk-ease-out: cubic-bezier(0.16, 1, 0.3, 1)` for reveals. Micro-interactions 150–200ms, transitions up to 300ms, hero entrance 760ms, scroll reveals up to 900ms. Hover lift ≤3px; active press scales to 0.97. Never loop decorative motion; honor `prefers-reduced-motion` everywhere.
+
+### Surface rules and primitives
+
+- Put `.mk-page` on the `<body>` of marketing/auth surfaces to receive the token scope and Tailwind color remaps. Dashboard/wizard surfaces that adopt these tokens should do the same (or promote the tokens to `:root`) instead of copying hex values.
+- One primary filled accent action above the fold per screen; secondary actions are quieter (secondary/ghost). Header auth actions stay secondary so the hero claim input owns the primary action.
+- Cards group by proximity; removing a border must not break grouping. No gray text on accent-soft backgrounds. No placeholder-only labels.
+- Reuse `.mk-btn` (primary/secondary/ghost/light/outline-light; sm/md/lg), `.mk-card`, `.mk-input`, `.mk-seg`, `.mk-badge`, and `.mk-eyebrow` rather than drawing new primitives.
+- **Portfolio theme accents are separate from the app accent.** Keep `profile.theme.accentColor` and the registry defaults below; do not overwrite a user's theme accent with the brand accent:
+
+| Theme ID | Name | Tier | Default accent |
+| :--- | :--- | :--- | :--- |
+| `aurelia` | Aurelia | Free | `#8C3B2E` |
+| `meridian` | Meridian | Free | `#1F5AA6` |
+| `monograph` | Monograph | Free | `#6B2D2D` |
+| `nocturne` | Nocturne | Pro | `#C8754B` |
+| `folio` | Folio | Pro | `#8A6A1F` |
+| `salon` | Salon | Pro | `#B8553C` |
+| `dossier` | Dossier | Pro | `#0B4A6F` |
+| `kinetic` | Kinetic | Pro | `#E2B93B` |
+| `signal` | Signal | Pro | `#E03131` |
 
 ---
 
@@ -32,7 +117,7 @@ Non-technical professionals (doctors, researchers, consultants, freelancers, edu
 | :--- | :--- | :--- |
 | Portfolio Count | 1 portfolio | 1 portfolio (V1) |
 | Hosting & HTTPS | `username.monogram.cv` | `username.monogram.cv` + 1 Custom Domain (`CNAME`) |
-| Portfolio Themes | 2 starter themes (`Clean Swiss`, `Compact Showcase`) | All 4 themes (`+ Editorial Serif`, `Warm Minimal`) |
+| Portfolio Themes | 3 starter themes (`Aurelia`, `Meridian`, `Monograph`) | All 9 themes (`+ Nocturne, Folio, Salon, Dossier, Kinetic, Signal`) |
 | Media Uploads (R2) | Avatar + up to 4 project thumbnails | Avatar + up to 8 project thumbnails |
 | QR Code Download | Included (SVG + PNG) | Included (SVG + PNG) |
 | Footer Attribution | `"Built with monogram.cv"` shown | Option to hide footer attribution |
@@ -60,7 +145,7 @@ Non-technical professionals (doctors, researchers, consultants, freelancers, edu
                 │                             │
                 │  1. Host Router (FIRST)     │
                 │     ├─ Tenant? ─► KV ─► D1  │──► Zero-JS HTML + CSS (<3ms CPU)
-                │     └─ App?    ─► Clerk     │──► Static/Island Pages + API
+                │     └─ App?    ─► Session   │──► Static/Island Pages + API
                 └──────┬──────────────┬───────┘
                        │              │
                        ▼              ▼
@@ -73,9 +158,9 @@ Non-technical professionals (doctors, researchers, consultants, freelancers, edu
 
 ### Cloudflare Free-Tier Constraints & Mitigations
 1. **Worker Bundle Limit (3 MB compressed) & CPU Limit (10 ms/request):**
-   - **Host-header routing executes first** in `src/middleware.ts`, before Clerk middleware. Public requests (`*.monogram.cv` and custom domains) **never invoke Clerk SDK code**, keeping tenant TTFB and CPU minimal (~2–3 ms).
-   - **Public portfolio routes emit zero-framework HTML/CSS** (Astro SSR wrapping pure stateless Preact components with zero `client:*` directives) plus one allowlisted progressive-enhancement micro-script: a ~3 KB dependency-free vanilla IIFE (`src/themes/tenant-interactive.ts`, inlined only as `<script is:inline data-tenant-interactive>` with no `src=`) driving scroll reveals, work filters, the project modal, count-ups, tabs, copy buttons, and the pointer spotlight. Themes stay fully readable with JS disabled, and middleware strips every other script (Clerk included) from tenant HTML — zero Clerk/framework bloat on tenant routes.
-   - **Clerk UI scripts** (`@clerk/astro`) load exclusively on `/sign-in`, `/sign-up`, and `/dashboard/*`.
+   - **Host-header routing executes first** in `src/middleware.ts`, before session auth. Public requests (`*.monogram.cv` and custom domains) **never load session auth code**, keeping tenant TTFB and CPU minimal (~2–3 ms).
+   - **Public portfolio routes emit zero-framework HTML/CSS** (Astro SSR wrapping pure stateless Preact components with zero `client:*` directives) plus one allowlisted progressive-enhancement micro-script: a ~3 KB dependency-free vanilla IIFE (`src/themes/tenant-interactive.ts`, inlined only as `<script is:inline data-tenant-interactive>` with no `src=`) driving scroll reveals, work filters, the project modal, count-ups, tabs, copy buttons, and the pointer spotlight. Themes stay fully readable with JS disabled, and middleware strips every other script from tenant HTML — zero auth/framework bloat on tenant routes.
+   - **Auth UI** is small Preact islands on `/sign-in`, `/sign-up`, `/wizard`, and `/dashboard/*`; tenant routes load none of it.
    - **No heavy server dependencies:** No `aws-sdk` (use `aws4fetch` ~4 KB for R2 presigning), no server QR/image libraries (`uqr` ~3 KB client-side for SVG QR, browser Canvas/OffscreenCanvas for WebP resizing).
 2. **Custom Domain Routing (`Cloudflare for SaaS`):**
    - Free tier includes **100 Custom Hostnames** with automated DCV + Let's Encrypt/Google Trust Services SSL—aligning directly with the threshold for later migrating to a VPS + Caddy.
@@ -95,9 +180,9 @@ Non-technical professionals (doctors, researchers, consultants, freelancers, edu
    - **Yes → App Plane:**
      - Redirect `www.monogram.cv` → `https://monogram.cv` (301).
      - Public marketing/wizard routes (`/`, `/wizard`, `/preview`, `/themes`, `/pricing`) bypass forced auth checks.
-     - Protected routes (`/dashboard/*`, `/api/portfolio/*`, `/api/domains/*`, `/api/media/*`, `/api/billing/*`) execute Clerk middleware and verify `auth().userId`.
+     - Protected routes (`/dashboard/*`, `/api/portfolio/*`, `/api/domains/*`, `/api/media/*`, `/api/billing/*`) resolve the session cookie and verify `locals.user.id`.
    - **No → Tenant Plane (`*.monogram.cv` or Custom Domain):**
-     - **Immediately short-circuit before Clerk.**
+     - **Immediately short-circuit before session auth.**
      - Reject non-`GET`/`HEAD` requests (`405`) and non-root paths except `/robots.txt` (`404`).
      - Resolve portfolio via **Read-Through Cache** and render theme HTML + the allowlisted `data-tenant-interactive` vanilla micro-script (middleware preserves only JSON-LD and that inline, `src=`-free script; everything else is stripped).
 
@@ -151,10 +236,15 @@ export type ProfessionPreset =
   | "general";
 
 export type ThemeId =
-  | "clean-swiss"      // Free
-  | "compact-showcase" // Free
-  | "editorial-serif"  // Pro
-  | "warm-minimal";    // Pro
+  | "aurelia"           // Free
+  | "meridian"          // Free
+  | "monograph"         // Free
+  | "nocturne"          // Pro
+  | "folio"             // Pro
+  | "salon"             // Pro
+  | "dossier"           // Pro
+  | "kinetic"           // Pro
+  | "signal";           // Pro
 
 export type SectionKey =
   | "about"
@@ -260,16 +350,29 @@ export interface PortfolioSchemaV1 {
 }
 ```
 
-### Curated V1 Theme System
-All 4 themes are pure Preact components sharing semantic layout primitives (`Container`, `MonogramAvatar`, `SectionHeader`, `SafeLink`), differing via CSS tokens, typography pairings (system/self-hosted `@fontsource` WOFF2 bundled as static assets), and grid arrangement:
-1. **`clean-swiss` (Free):** Crisp sans-serif (`Inter` / `Plus Jakarta Sans`), structured grid, high-contrast neutral surfaces—great default for consultants & freelancers.
-2. **`compact-showcase` (Free):** Dense, scannable two-column desktop / card-first mobile layout—ideal for clinicians and independent specialists.
-3. **`editorial-serif` (Pro):** Classic editorial serif headings (`Instrument Serif` / `Newsreader`) paired with clean sans body, generous whitespace—tailored for academics, authors, and doctors.
-4. **`warm-minimal` (Pro):** Warm off-white paper canvas (`#FAF8F5`), muted terracotta/sage accents, quiet luxury pacing—tailored for coaches, therapists, and creatives.
+### Curated Theme System (9 themes, 3 Free / 6 Pro)
+All 9 themes are pure Preact components exposing the same `ThemeProps` contract and consuming the same unified profile. They share media, link-safety, inquiry, SEO and motion primitives but own their layout and CSS; each imports its scoped CSS from `src/styles/themes-v2.css`.
+1. **`aurelia` (Free, accent `#8C3B2E`):** Warm editorial portrait. Cormorant Garamond + Newsreader; paper `#F7F1E8`, ink `#241F1A`; large top-right portrait, drop-cap biography, numbered sections.
+2. **`meridian` (Free, accent `#1F5AA6`):** Swiss index grid. Syne + Plus Jakarta Sans; paper `#F2F3F0`, ink `#0D1B2A`; sticky index rail, numbered sections, dense work matrix and credentials ledger.
+3. **`monograph` (Free, accent `#6B2D2D`):** Academic long-form. Newsreader + IBM Plex Mono; paper `#FBF8F0`, ink `#1C1A17`; narrow reading column, abstract-style bio, two-column essay text, footnoted publications.
+4. **`nocturne` (Pro, accent `#C8754B`):** Dark editorial. Instrument Serif + Newsreader; surface `#0E0D0C`, ink `#F2ECE2`; oversized name, dark portrait panel, large image-led work cards.
+5. **`folio` (Pro, accent `#8A6A1F`):** Quiet CV dossier. Syne + Plus Jakarta Sans + IBM Plex Mono; paper `#FDFCFA`, ink `#111111`; compact two-column chronology, square corners, precise tables.
+6. **`salon` (Pro, accent `#B8553C`):** Image-led gallery. Cormorant Garamond + Plus Jakarta Sans; paper `#EFE9E1`, ink `#161412`; asymmetric image mosaic, overlapping captions, wipe reveals.
+7. **`dossier` (Pro, accent `#0B4A6F`):** Strategy and evidence. Syne + Plus Jakarta Sans + IBM Plex Mono; paper `#E9EEF2`, ink `#13212B`; sticky summary card, metrics band, case-study matrix.
+8. **`kinetic` (Pro, accent `#E2B93B`):** Oversized typographic. Syne + Plus Jakarta Sans + JetBrains Mono; paper `#F3EBDD`, ink `#0A0A0A`; viewport-spanning name, black accent blocks, oversized section numerals.
+9. **`signal` (Pro, accent `#E03131`):** Structured timeline. Instrument Serif + Plus Jakarta Sans + JetBrains Mono; paper `#F7F7F9`, ink `#0B0F14`; vertical accent spine, date-led chronology, clean metrics.
 
 ---
 
 ## 5. Role-Adaptive Guided Wizard & Pre-Signup Funnel
+
+### Signed-In Dashboard Onboarding (new-user flow)
+Sign-up and sign-in land at `/dashboard` (a claimed handle becomes `/dashboard?onboarding=1&handle=<slug>`). A new account with no portfolio gets a 3-step modal over a blurred dashboard:
+1. **Profession** — 6 preset cards; selection sets the profile preset, field labels, section order, and recommended free theme.
+2. **Theme** — recommended theme is highlighted; all 9 themes are shown with tiers, free themes selectable, Pro locked until upgrade.
+3. **Your page** — name, headline, location, bio, contact email, and page handle. Each content input is empty with the preset demo content as its placeholder; leaving it blank (or pressing skip) keeps the demo content. Creating the page calls `POST /api/portfolio` (`normalizeForPlan: true`) and closes the modal into the live dashboard.
+
+The dashboard header always carries the profile image/avatar at top right, the account name, and sign out. The Account tab holds email, plan, page address, publish status, profile image and account actions; the Editor tab edits data live in the chosen theme.
 
 ### Zero-AI Conversational Flow (5 Steps + Reveal)
 1. **Step 1 — Profession Preset:** User selects 1 of 6 role cards (`Doctor`, `Researcher`, `Consultant`, `Freelancer`, `Educator`, `General`). Selecting a preset hydrates default section headings, section ordering, recommended theme, and contextual placeholders.
@@ -279,9 +382,9 @@ All 4 themes are pure Preact components sharing semantic layout primitives (`Con
 5. **Step 5 — Contact & Claim Handle:** Primary CTA (`Email`, `WhatsApp`, `Booking URL`, `Phone`) + social/academic links + live availability check for `username.monogram.cv`.
 6. **Stepped Deterministic Reveal (~1.5s):** Animated checklist (*"Structuring profile → Generating monogram identity → Applying theme → Rendering live preview"*) leading directly into the interactive **Pre-Signup Preview** with live theme switcher.
 
-### Pre-Signup Persistence & Clerk Handoff
+### Pre-Signup Persistence & Sign-Up Handoff
 - While unauthenticated on `/wizard` and `/preview`, the entire `PortfolioSchemaV1` draft + desired `slug` + any compressed temporary avatar Data URL lives in `localStorage` (`monogram_wizard_draft_v1`).
-- Clicking **"Publish & Claim `username.monogram.cv`"** redirects to `/sign-up` (Clerk).
+- Clicking **"Publish & Claim `username.monogram.cv`"** redirects to `/sign-up`.
 - On first authenticated redirect to `/dashboard?onboarding=claim`:
   1. Console reads `monogram_wizard_draft_v1`.
   2. If `avatar.imageUrl` is a temporary `data:image/webp` string, console requests a presigned R2 URL, uploads the WebP blob, and replaces `imageUrl` with `https://assets.monogram.cv/...`.
@@ -306,8 +409,10 @@ All D1/KV/R2 interactions sit behind thin repository interfaces (`src/lib/repos/
 ```sql
 -- 1. Users & Provider-Agnostic Billing Entitlements
 CREATE TABLE users (
-  id TEXT PRIMARY KEY,                         -- Clerk userId ("user_...")
-  email TEXT NOT NULL,
+  id TEXT PRIMARY KEY,                         -- nanoid / UUID
+  name TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL DEFAULT '',      -- PBKDF2-SHA256 (src/lib/auth/password.ts)
   plan TEXT NOT NULL DEFAULT 'free',           -- 'free' | 'pro'
   billing_provider TEXT,                       -- 'polar' | 'lenden' | NULL
   external_customer_id TEXT,
@@ -317,6 +422,13 @@ CREATE TABLE users (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+CREATE TABLE sessions (
+  token_hash TEXT PRIMARY KEY,                 -- SHA-256 of the cookie token
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX idx_sessions_user_id ON sessions(user_id);
 
 -- 2. Portfolios (Unified JSON Schema)
 CREATE TABLE portfolios (
@@ -391,22 +503,22 @@ export interface BillingGateway {
 | :--- | :--- | :--- |
 | `GET /api/health` | Public | Health check for uptime/monitoring |
 | `GET /api/slugs/check?slug=...` | Public | Validate format, reserved list, and D1 availability |
-| `GET /api/portfolio` | Clerk | Fetch authenticated user's portfolio draft, publish state, and entitlements |
-| `POST /api/portfolio` | Clerk | Initial claim from onboarding wizard (creates user + portfolio) |
-| `PATCH /api/portfolio` | Clerk | Save `draft_json` or change `slug` (updates KV if slug changed while published) |
-| `POST /api/portfolio/publish` | Clerk | Freeze `draft_json` → `published_json` and write KV edge cache |
-| `POST /api/portfolio/unpublish` | Clerk | Set `is_published = 0` and purge KV keys |
-| `POST /api/media/upload-url` | Clerk | Validate MIME/size and return 60s presigned R2 `PUT` URL |
-| `POST /api/domains` | Clerk (Pro) | Register custom domain in D1 + Cloudflare for SaaS |
-| `POST /api/domains/verify` | Clerk (Pro) | Poll Cloudflare DCV/TLS status and activate KV routing |
-| `DELETE /api/domains` | Clerk | Remove custom domain from Cloudflare, KV, and D1 |
-| `POST /api/billing/checkout` | Clerk | Delegate to active `BillingGateway` (Final Milestone) |
+| `GET /api/portfolio` | Session | Fetch authenticated user's portfolio draft, publish state, and entitlements |
+| `POST /api/portfolio` | Session | Initial claim from onboarding wizard (creates user + portfolio) |
+| `PATCH /api/portfolio` | Session | Save `draft_json` or change `slug` (updates KV if slug changed while published) |
+| `POST /api/portfolio/publish` | Session | Freeze `draft_json` → `published_json` and write KV edge cache |
+| `POST /api/portfolio/unpublish` | Session | Set `is_published = 0` and purge KV keys |
+| `POST /api/media/upload-url` | Session | Validate MIME/size and return 60s presigned R2 `PUT` URL |
+| `POST /api/domains` | Session (Pro) | Register custom domain in D1 + Cloudflare for SaaS |
+| `POST /api/domains/verify` | Session (Pro) | Poll Cloudflare DCV/TLS status and activate KV routing |
+| `DELETE /api/domains` | Session | Remove custom domain from Cloudflare, KV, and D1 |
+| `POST /api/billing/checkout` | Session | Delegate to active `BillingGateway` (Final Milestone) |
 | `POST /api/webhooks/billing` | Signature | Verify Polar/Lenden webhook and update `users` entitlements |
 
 ### Proposed Repository Layout
 ```text
 src/
-├── middleware.ts                 # 1. Host router FIRST -> 2. Clerk ONLY on app host
+├── middleware.ts                 # 1. Host router FIRST -> 2. session auth ONLY on app host
 ├── env.d.ts                      # Cloudflare bindings (DB, KV, R2, secrets)
 ├── lib/
 │   ├── schema/portfolio.ts       # Zod schemas, PortfolioSchemaV1, slug & URL validators
@@ -429,8 +541,8 @@ src/
     ├── index.astro               # Marketing landing page (zero-JS / minimal island)
     ├── wizard.astro              # Guided wizard island
     ├── preview.astro             # Pre-signup live preview island
-    ├── sign-in/[...slug].astro   # Clerk auth
-    ├── sign-up/[...slug].astro   # Clerk auth
+    ├── sign-in/[...slug].astro   # own auth
+    ├── sign-up/[...slug].astro   # own auth
     ├── dashboard/index.astro     # Authenticated console
     ├── _tenant.astro             # Internal/programmatic zero-JS tenant portfolio shell
     └── api/                      # Typed API endpoints
@@ -447,6 +559,6 @@ Following our agreed thread workflow (**Hydrogen High** for planning, architectu
 | **Phase 1** | **Foundation & Data Contract** | Astro + Preact + `@astrojs/cloudflare` scaffold, Drizzle D1 schema + migrations, `PortfolioSchemaV1` Zod contract, `src/lib/repos/*`, KV+D1 read-through resolver, host-first `middleware.ts` | **Plan/Review:** Hydrogen High<br>**Build:** Muse Ember (`max`) |
 | **Phase 2** | **Pure Theme Engine & Tenant Renderer** | Shared `MonogramAvatar` & primitives, all 4 zero-JS Preact/Astro themes (`CleanSwiss`, `CompactShowcase`, `EditorialSerif`, `WarmMinimal`), branded 404, tenant SSR benchmark (<10 ms CPU) | **Plan/Review:** Hydrogen High<br>**Build:** Muse Ember (`max`) |
 | **Phase 3** | **Marketing Site & Guided Wizard** | Editorial landing page (`monogram.cv`), 6 profession presets, 5-step wizard Preact island, client WebP compression, stepped reveal, `localStorage` pre-signup preview & theme switcher | **Plan/Review:** Hydrogen High<br>**Build:** Muse Ember (`max`) |
-| **Phase 4** | **Clerk Auth & User Console** | Clerk integration (scoped strictly to app host), onboarding claim flow, structured section editors + reordering, live theme preview, instant Publish/Unpublish, client-side SVG/PNG QR generator | **Plan/Review:** Hydrogen High<br>**Build:** Muse Ember (`max`) |
+| **Phase 4** | **Auth & User Console** | Own session auth (scoped strictly to app host), onboarding claim flow, structured section editors + reordering, live theme preview, instant Publish/Unpublish, client-side SVG/PNG QR generator | **Plan/Review:** Hydrogen High<br>**Build:** Muse Ember (`max`) |
 | **Phase 5** | **R2 Direct Uploads & Custom Domains** | `aws4fetch` presigned R2 uploads (`assets.monogram.cv`), Cloudflare for SaaS Custom Hostnames integration (`fallback.monogram.cv`), DNS instructions & verification polling UI | **Plan/Review:** Hydrogen High<br>**Build:** Muse Ember (`max`) |
 | **Phase 6** | **Billing Integration & Launch Hardening** | Implement `PolarGateway` or `LendenGateway` behind `BillingGateway`, webhook sync & downgrade enforcement, bundle-size check (<3 MB), end-to-end tests & production Cloudflare deploy | **Plan/Review:** Hydrogen High<br>**Build:** Muse Ember (`max`) |

@@ -1,9 +1,14 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { render } from "preact-render-to-string";
+import { SectionEditor } from "../src/components/console/SectionEditor";
 import {
   cleanPortfolioDraft,
   validatePortfolioDraft,
 } from "../src/components/console/portfolio-draft";
 import { makeValidProfile } from "./fixtures";
+
+const noop = () => undefined;
 
 describe("portfolio draft cleanup", () => {
   it("drops empty rows and empty optional URLs before save", () => {
@@ -131,6 +136,100 @@ describe("portfolio draft cleanup", () => {
     expect(errors.some((item) => item.fieldId === "field-work-items-1-url")).toBe(false);
   });
 
+  it("renders inquiry controls and extended schema fields in the editor", () => {
+    const profile = makeValidProfile();
+    const contact = render(
+      <SectionEditor
+        profile={makeValidProfile({
+          inquiry: { enabled: true, topics: ["New project"] },
+        })}
+        plan="free"
+        onChange={noop}
+        activeSection="contact"
+      />,
+    );
+    for (const label of [
+      "Enable inquiry form",
+      "Heading (optional)",
+      "Intro (optional)",
+      "Success message (optional)",
+      "Ask for phone number (optional)",
+      "Ask for organisation (optional)",
+      "Topics",
+      "Add topic",
+    ]) {
+      expect(contact).toContain(label);
+    }
+    expect(contact).toContain('id="field-inquiry-enabled"');
+    expect(contact).toContain('id="field-inquiry-topics-0"');
+    expect(contact).toContain('id="field-inquiry-heading"');
+
+    const work = render(
+      <SectionEditor profile={profile} plan="free" onChange={noop} activeSection="work" />,
+    );
+    for (const label of [
+      "Body (optional)",
+      "Role (optional)",
+      "Period (optional)",
+      "Document URL (optional)",
+      "Metrics",
+      "Gallery",
+      "Add metric",
+      "Add gallery image",
+    ]) {
+      expect(work).toContain(label);
+    }
+    expect(work).not.toContain('id="field-work-items-0-gallery-0-url"');
+
+    const about = render(
+      <SectionEditor profile={profile} plan="free" onChange={noop} activeSection="about" />,
+    );
+    for (const label of ["Availability", "Languages", "CV link (optional)"]) {
+      expect(about).toContain(label);
+    }
+
+    const highlights = render(
+      <SectionEditor profile={profile} plan="free" onChange={noop} activeSection="highlights" />,
+    );
+    expect(highlights).toContain("Testimonials");
+
+    const credentials = render(
+      <SectionEditor profile={profile} plan="free" onChange={noop} activeSection="credentials" />,
+    );
+    for (const label of ["Publications", "FAQ"]) {
+      expect(credentials).toContain(label);
+    }
+  });
+
+  it("renders an Upload image control for a gallery row and starts rows empty", () => {
+    const base = makeValidProfile();
+    const html = render(
+      <SectionEditor
+        profile={makeValidProfile({
+          work: {
+            enabled: true,
+            items: [
+              {
+                ...base.work.items[0],
+                gallery: [{ url: "", alt: "", caption: "" }],
+              },
+            ],
+          },
+        })}
+        plan="free"
+        onChange={noop}
+        activeSection="work"
+      />,
+    );
+    expect(html).toContain("Upload image");
+    expect(html).toContain('aria-label="Upload gallery image 1 for work 1"');
+    expect(html).toContain('accept="image/jpeg,image/png,image/webp"');
+    expect(html).toContain('id="field-work-items-0-gallery-0-url"');
+    expect(html).toMatch(/<input id="field-work-items-0-gallery-0-url"[^>]*value(?:\s|="")/);
+    expect(html).toContain("Alt text (optional)");
+    expect(html).toContain("Caption (optional)");
+  });
+
   it("maps schema validation errors to the section and field id", () => {
     const base = makeValidProfile();
     const profile = makeValidProfile({
@@ -143,5 +242,17 @@ describe("portfolio draft cleanup", () => {
     const errors = validatePortfolioDraft(profile);
     expect(errors.some((item) => item.fieldId === "field-identity-fullName" && item.section === "identity")).toBe(true);
     expect(errors.some((item) => item.fieldId === "field-contact-primaryAction-value" && item.section === "contact")).toBe(true);
+  });
+
+  it("SectionEditor seeds empty contact links and has no fake default values", () => {
+    const source = readFileSync(
+      new URL("../src/components/console/SectionEditor.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(source).toContain('url: ""');
+    expect(source).not.toContain('url: "https://example.com"');
+    expect(source).not.toContain("PortfolioDocument");
+    expect(source).not.toContain("DEMO_PERSONAS");
+    expect(source).not.toContain("localStorage");
   });
 });

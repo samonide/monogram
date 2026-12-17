@@ -52,7 +52,7 @@ export function makeValidProfile(
       links: [{ id: "l1", platform: "linkedin", url: "https://www.linkedin.com/in/janedoe" }],
     },
     sectionOrder: ["about", "highlights", "services", "credentials", "work", "contact"],
-    theme: { id: "precision-index", accentColor: "#0F172A", hideFooterBadge: false },
+    theme: { id: "aurelia", accentColor: "#0F172A", hideFooterBadge: false },
     seo: { title: "Dr Jane Doe", description: "Portfolio of Dr Jane Doe" },
     ...overrides,
   };

@@ -1,5 +1,6 @@
 import {
   ALL_THEME_IDS,
+  DEFAULT_THEME_ID,
   PortfolioSchemaV1,
   type PortfolioSchemaV1 as Profile,
 } from "../schema/portfolio";
@@ -106,7 +107,7 @@ export function loadWizardDraft(
       if (typeof rawTheme === "string" && !(ALL_THEME_IDS as readonly string[]).includes(rawTheme)) {
         const repaired = {
           ...parsed.profile,
-          theme: { ...(parsed.profile.theme as Record<string, unknown>), id: "precision-index" },
+          theme: { ...(parsed.profile.theme as Record<string, unknown>), id: DEFAULT_THEME_ID },
         };
         result = PortfolioSchemaV1.safeParse(repaired);
       }
@@ -189,7 +190,7 @@ export function saveWizardDraft(
   }
 }
 
-/** Remove the draft key (Phase 4 Clerk claim handoff clears after claim). */
+/** Remove the draft key (the claim handoff clears it after claiming). */
 export function clearWizardDraft(storage?: WizardStorageLike): void {
   const store = resolveStorage(storage);
   if (!store) return;

@@ -180,14 +180,14 @@ describe("enforcePlanEntitlements — Free vs Pro", () => {
     expect(result.profile).toEqual(profile);
   });
 
-  it("Free rejects Pro themes and normalizes to precision-index", () => {
-    for (const themeId of ["editorial-profile", "gallery-room"] as const) {
+  it("Free rejects Pro themes and normalizes to aurelia", () => {
+    for (const themeId of ["nocturne", "salon"] as const) {
       const profile = makeValidProfile();
       profile.theme.id = themeId;
       const result = enforcePlanEntitlements(profile, "free");
       expect(result.ok).toBe(false);
       expect(result.errors[0]).toMatch(/requires Pro/);
-      expect(result.profile.theme.id).toBe("precision-index");
+      expect(result.profile.theme.id).toBe("aurelia");
       // Input untouched.
       expect(profile.theme.id).toBe(themeId);
     }
@@ -213,7 +213,7 @@ describe("enforcePlanEntitlements — Free vs Pro", () => {
 
   it("Pro allows all themes, 8 work items and hidden badge", () => {
     const profile = makeValidProfile();
-    profile.theme = { id: "editorial-profile", accentColor: "#0F172A", hideFooterBadge: true };
+    profile.theme = { id: "nocturne", accentColor: "#0F172A", hideFooterBadge: true };
     profile.work.items = makeWorkItems(8);
     const result = enforcePlanEntitlements(profile, "pro");
     expect(result.ok).toBe(true);
@@ -224,7 +224,7 @@ describe("enforcePlanEntitlements — Free vs Pro", () => {
 
   it("normalized Free profile still passes PortfolioSchemaV1", () => {
     const profile = makeValidProfile();
-    profile.theme = { id: "gallery-room", accentColor: "#9A3412", hideFooterBadge: true };
+    profile.theme = { id: "salon", accentColor: "#9A3412", hideFooterBadge: true };
     profile.work.items = makeWorkItems(8);
     const { profile: normalized } = enforcePlanEntitlements(profile, "free");
     expect(PortfolioSchemaV1.safeParse(normalized).success).toBe(true);

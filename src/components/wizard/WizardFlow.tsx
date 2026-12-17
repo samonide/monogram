@@ -8,6 +8,7 @@ import {
 import { DEFAULT_APP_HOST } from "../../lib/routing/host";
 import {
   ALL_THEME_IDS,
+  DEFAULT_THEME_ID,
   validateSlug,
   type PortfolioSchemaV1 as Profile,
   type ProfessionPreset,
@@ -203,12 +204,12 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
       setDraftBanner(true);
       setDraftSavedAt(draft.updatedAt);
       base = mergeDraftForm(draft.form);
-      if (invalidStoredTheme) base = { ...base, themeId: "precision-index" };
+      if (invalidStoredTheme) base = { ...base, themeId: DEFAULT_THEME_ID };
       if (draft.slug) slugTouchedRef.current = true;
       if (draft.pendingAvatarDataUrl) setPendingAvatarDataUrl(draft.pendingAvatarDataUrl);
       const nextProfile = draft.profile
         ? invalidStoredTheme
-          ? { ...draft.profile, theme: { ...draft.profile.theme, id: "precision-index" as const } }
+          ? { ...draft.profile, theme: { ...draft.profile.theme, id: DEFAULT_THEME_ID } }
           : draft.profile
         : undefined;
       if (nextProfile) setProfile(nextProfile);

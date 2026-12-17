@@ -25,7 +25,7 @@ function makePortfolio(overrides: Partial<PortfolioRecord> = {}): PortfolioRecor
     id: "p1",
     userId: "user_1",
     slug: "jane-doe",
-    themeId: "precision-index",
+    themeId: "aurelia",
     draftJson: PROFILE,
     publishedJson: PROFILE,
     isPublished: true,
@@ -159,7 +159,7 @@ describe("resolveTenantByHost — KV hits", () => {
     const base = makeValidProfile();
     const legacy = {
       ...base,
-      theme: { ...base.theme, id: "editorial-serif" },
+      theme: { ...base.theme, id: "aurelia" },
       work: { ...base.work, items: Array.from({ length: 6 }, (_, i) => ({ id: `w${i}`, title: `Work ${i}`, description: "x" })) },
     };
     cache.entries.set("jane-doe.monogram-cv.pages.dev", {
@@ -179,9 +179,9 @@ describe("resolveTenantByHost — KV hits", () => {
     });
     expect(result.status).toBe("found");
     if (result.status === "found") {
-      expect(result.profile.theme.id).toBe("precision-index");
+      expect(result.profile.theme.id).toBe("aurelia");
       expect(result.profile.work.items).toHaveLength(4);
-      expect(result.effectiveThemeId).toBe("precision-index");
+      expect(result.effectiveThemeId).toBe("aurelia");
     }
   });
 

@@ -18,8 +18,11 @@ export type DomainStatus = "pending" | "verifying" | "active" | "suspended" | "e
 export type DomainSslStatus = "pending" | "active" | "error";
 
 export const users = sqliteTable("users", {
-  id: text("id").primaryKey(), // Clerk userId ("user_...")
-  email: text("email").notNull(),
+  id: text("id").primaryKey(),
+  name: text("name").notNull().default(""),
+  email: text("email").notNull().unique(),
+  /** PBKDF2-SHA256 hash produced by src/lib/auth/password.ts. */
+  passwordHash: text("password_hash").notNull().default(""),
   plan: text("plan").$type<Plan>().notNull().default("free"), // 'free' | 'pro'
   billingProvider: text("billing_provider").$type<BillingProvider>(),
   externalCustomerId: text("external_customer_id"),
@@ -33,6 +36,20 @@ export const users = sqliteTable("users", {
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
 });
 
+/** Opaque server-side sessions. The row id is the SHA-256 of the cookie token. */
+export const sessions = sqliteTable(
+  "sessions",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  },
+  (table) => [index("idx_sessions_user_id").on(table.userId)],
+);
+
 export const portfolios = sqliteTable(
   "portfolios",
   {
@@ -42,7 +59,7 @@ export const portfolios = sqliteTable(
       .unique()
       .references(() => users.id, { onDelete: "cascade" }),
     slug: text("slug").notNull().unique(), // ^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$
-    themeId: text("theme_id").$type<ThemeId>().notNull().default("precision-index"),
+    themeId: text("theme_id").$type<ThemeId>().notNull().default("aurelia"),
     draftJson: text("draft_json", { mode: "json" }).$type<PortfolioSchemaV1>().notNull(),
     publishedJson: text("published_json", { mode: "json" }).$type<PortfolioSchemaV1>(),
     isPublished: integer("is_published", { mode: "boolean" }).notNull().default(false),
@@ -101,6 +118,7 @@ export const inquiries = sqliteTable(
 export type InquiryRecord = typeof inquiries.$inferSelect;
 export type InquiryStatus = InquiryRecord["status"];
 export type UserRecord = typeof users.$inferSelect;
+export type SessionRecord = typeof sessions.$inferSelect;
 export type PortfolioRecord = typeof portfolios.$inferSelect;
 export type DomainRecord = typeof domains.$inferSelect;
 export type NewUser = typeof users.$inferInsert;

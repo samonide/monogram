@@ -63,7 +63,7 @@ export type OnboardingReconciliation =
   | { kind: "existing"; portfolio: unknown; user: unknown; domain?: unknown }
   | { kind: "claimed"; portfolio: unknown; normalizedNotice?: string[] }
   | { kind: "slug-conflict"; draft: WizardDraftLike; slug: string; message: string }
-  | { kind: "empty" }
+  | { kind: "empty"; user?: unknown; domain?: unknown }
   | { kind: "error"; message: string; draft: WizardDraftLike | null };
 
 /** Pure decision: what should the console do given server + local state? */
@@ -229,7 +229,11 @@ export async function reconcileOnboardingClaim(
   if (decision.kind === "claim" && draft?.profile) {
     return claimWithSlug(deps, draft, decision.slug);
   }
-  return { kind: "empty" };
+  return {
+    kind: "empty",
+    ...(current.body.user ? { user: current.body.user } : {}),
+    ...(current.body.domain ? { domain: current.body.domain } : {}),
+  };
 }
 
 /** Retry a claim after a SLUG_TAKEN conflict with a user-picked handle. */

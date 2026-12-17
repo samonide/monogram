@@ -42,7 +42,7 @@ export type TenantResolution =
       plan: Plan;
       /** Server-derived: Pro may hide, Free with tampered flag still shows. */
       showBadge: boolean;
-      /** Free plan + Pro theme in profile → clamped to Precision Index. */
+      /** Free plan + Pro theme in profile → clamped to a free theme. */
       effectiveThemeId: ThemeId;
       /** Canonical public URL when resolved on the path-based Pages host. */
       canonicalUrl?: string;
