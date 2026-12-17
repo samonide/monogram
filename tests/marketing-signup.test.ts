@@ -307,7 +307,7 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     const dashboardSrc = read("../src/components/dashboard/DashboardApp.tsx");
     expect(dashboardSrc).toContain("applySignupIntent()");
     expect(dashboardSrc).toContain("monogram:signup-intent");
-    expect(dashboardSrc).toContain("monogram:selected-theme");
+    expect(dashboardSrc).toContain("SELECTED_THEME_STORAGE_KEY");
   });
 
   it("starts OAuth through the sign-in/sign-up resources, not the client", () => {

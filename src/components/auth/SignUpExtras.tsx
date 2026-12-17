@@ -4,7 +4,7 @@ import type { ThemeId } from "../../lib/schema/portfolio";
 import { createInitialWizardForm } from "../../lib/wizard/wizard-state";
 import { loadWizardDraft, saveWizardDraft } from "../../lib/wizard/draft-storage";
 import { fetchHandleSuggestions, type HandleSuggestion } from "../../lib/auth-flow";
-import { savePendingTheme, readPendingTheme } from "../../lib/pending-theme";
+import { writePendingTheme, readPendingTheme } from "../../lib/dashboard/state";
 
 export interface SignUpExtrasProps {
   initialHandle: string;
@@ -144,7 +144,7 @@ export default function SignUpExtras({ initialHandle, themeId, plan = "", cycle 
           <div class="actions">
             <a class="btn btn--primary" href={freeThemeHref()}>Continue with {freeThemeName}</a>
             <a class="btn btn--secondary" href={"/themes/" + meta.id}>Preview {meta.name}</a>
-            <button class="btn btn--ghost" type="button" onClick={() => { if (themeId) savePendingTheme(themeId); setKept(true); }}>
+            <button class="btn btn--ghost" type="button" onClick={() => { if (themeId) writePendingTheme(themeId); setKept(true); }}>
               {kept ? "Choice saved for later" : "Keep my choice"}
             </button>
           </div>

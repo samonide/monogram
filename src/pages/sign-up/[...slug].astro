@@ -6,7 +6,7 @@ import { SignUp } from "@clerk/astro/components";
 import OAuthButtons from "../../components/auth/OAuthButtons";
 import SignUpExtras from "../../components/auth/SignUpExtras";
 import AuthUnavailable from "../../components/auth/AuthUnavailable";
-import { ALL_THEME_IDS, type ThemeId } from "../../lib/schema/portfolio";
+import type { ThemeId } from "../../lib/schema/portfolio";
 import { mapOAuthError } from "../../lib/auth-flow";
 import {
   isClerkConfigured,
@@ -15,6 +15,14 @@ import {
   type ClerkRuntimeLike,
 } from "../../lib/auth/auth-flow";
 import { DEFAULT_APP_HOST } from "../../lib/routing/host";
+import {
+  buildSignUpDestination,
+  parseSignUpContext,
+  resolveThemeForPlan,
+  signUpThemeChoiceHref,
+  themeName,
+} from "../../lib/dashboard/state";
+
 export const prerender = false;
 
 const origin = Astro.url.origin;
@@ -32,32 +40,38 @@ if (hasClerk) {
   const userId = typeof localAuth === "function" ? localAuth()?.userId : localAuth?.userId;
   if (userId) return Astro.redirect("/dashboard");
 }
-const themeRawParam = Astro.url.searchParams.get("theme");
-const themeId = themeRawParam && (ALL_THEME_IDS as readonly string[]).includes(themeRawParam) ? (themeRawParam as ThemeId) : null;
-const handleRaw = (Astro.url.searchParams.get("handle") ?? "").trim().toLowerCase();
-const unknownTheme = Boolean(themeRawParam && !themeId);
-const planRaw = (Astro.url.searchParams.get("plan") ?? "").trim().toLowerCase();
-const plan = planRaw === "pro" || planRaw === "free" ? planRaw : "";
-const cycleRaw = (Astro.url.searchParams.get("cycle") ?? "").trim().toLowerCase();
-const cycle = cycleRaw === "monthly" || cycleRaw === "annual" ? cycleRaw : "";
-const nextUrl = resolvePostAuthRedirect(Astro.url.searchParams, origin);
+const signUpContext = parseSignUpContext(Astro.url.searchParams, origin);
+const nextUrl = signUpContext.redirectUrl || signUpContext.handle || signUpContext.theme
+  ? buildSignUpDestination(signUpContext, resolvePostAuthRedirect(Astro.url.searchParams, origin))
+  : resolvePostAuthRedirect(Astro.url.searchParams, origin);
+const authQuery = Astro.url.search;
+const effectivePlan = signUpContext.plan === "pro" ? "pro" : "free";
+const resolvedTheme = signUpContext.theme
+  ? resolveThemeForPlan(signUpContext.theme, effectivePlan)
+  : null;
+const lockedProTheme =
+  signUpContext.theme && effectivePlan === "free" && resolvedTheme?.pendingProTheme
+    ? signUpContext.theme
+    : null;
+const fieldNotesHref = lockedProTheme
+  ? signUpThemeChoiceHref(Astro.url.searchParams, "field-notes")
+  : null;
+const keepChoiceHref = lockedProTheme
+  ? signUpThemeChoiceHref(Astro.url.searchParams, "keep")
+  : null;
+const handleRaw = signUpContext.handle ?? "";
+const themeId: ThemeId | null = resolvedTheme?.theme ?? signUpContext.theme;
+const plan = signUpContext.plan ?? "";
+const cycle = signUpContext.cycle ?? "";
 const oauthError = mapOAuthError(Astro.url.searchParams.get("error"));
 const freeThemeId: ThemeId = "field-notes";
-const signInQuery = new URLSearchParams();
-if (nextUrl !== "/dashboard") signInQuery.set("redirect_url", nextUrl);
-if (themeId) signInQuery.set("theme", themeId);
-if (handleRaw) signInQuery.set("handle", handleRaw);
-if (plan) signInQuery.set("plan", plan);
-if (cycle) signInQuery.set("cycle", cycle);
-const authQuery = signInQuery.size > 0 ? "?" + signInQuery.toString() : "";
-const signInHref = "/sign-in" + authQuery;
 // Clerk supports username/email prefill; `handle` rides along for the page-address intent.
 const initialValues = handleRaw
   ? ({ username: handleRaw, handle: handleRaw } as unknown as Record<string, string>)
   : undefined;
 const unsafeMetadata = {
   ...(handleRaw ? { handle: handleRaw } : {}),
-  ...(themeId ? { theme: themeId } : {}),
+  ...(signUpContext.theme ? { theme: signUpContext.theme } : {}),
   ...(plan ? { plan } : {}),
   ...(cycle ? { cycle } : {}),
 };
@@ -76,11 +90,41 @@ const unsafeMetadata = {
     </aside>
     <main class="auth__main">
       <div class="auth__col">
-        <div class="auth__top"><a href="/">← Back to homepage</a><span>Already have an account? <a href={signInHref}>Log in</a></span></div>
+        <div class="auth__top"><a href="/">← Back to homepage</a><span>Already have an account? <a href={`/sign-in${authQuery}`}>Log in</a></span></div>
         <div class="auth__card">
           <h2>Create your account</h2>
           <p>Your theme and handle travel with you through sign-up.</p>
-          {unknownTheme && <p role="status" style="margin:0 0 12px;font-size:13px;color:var(--info)">That theme is not available. You can choose one after signing up.</p>}
+          {signUpContext.unknownTheme && (
+            <p role="status" class="hint" style="margin:0 0 12px;color:var(--info)">
+              That theme is not available. You can choose one after signing up.
+            </p>
+          )}
+          {lockedProTheme && (
+            <div class="pro-panel" role="status">
+              <h3>{themeName(lockedProTheme)} is a Pro theme.</h3>
+              <p>
+                Pro is not available yet. Start on Free with Field Notes and keep your {themeName(lockedProTheme)} choice for later, or preview {themeName(lockedProTheme)} first.
+              </p>
+              <div class="actions">
+                <a
+                  href={fieldNotesHref ?? undefined}
+                  data-theme-choice="field-notes"
+                  class="btn btn--primary"
+                >
+                  Continue with Field Notes
+                </a>
+                <a
+                  href={keepChoiceHref ?? undefined}
+                  data-theme-choice="keep"
+                  data-pending-theme={lockedProTheme}
+                  class="btn btn--secondary"
+                >
+                  Keep my choice
+                </a>
+                <a class="btn btn--ghost" href={"/themes/" + lockedProTheme}>Preview {themeName(lockedProTheme)}</a>
+              </div>
+            </div>
+          )}
           {oauthError && <p role="alert" class="field-error" style="margin-bottom:12px">{oauthError}</p>}
           {hasClerk ? (
             <div>
@@ -97,9 +141,19 @@ const unsafeMetadata = {
       </div>
     </main>
   </div>
-  <style is:inline>
-    .clerk-embed .cl-socialButtonsRoot, .clerk-embed .cl-socialButtons, .clerk-embed .cl-dividerRow { display:none; }
-    .clerk-embed .cl-card { box-shadow:none; border:0; padding:0; margin:0; background:transparent; }
-    .clerk-embed .cl-header, .clerk-embed .cl-main { padding:0; }
-  </style>
+  <script>
+    import { clearPendingTheme, writePendingTheme } from "../../lib/dashboard/state";
+    import { isNewThemeId } from "../../lib/schema/theme-migration";
+
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-theme-choice]")) {
+      link.addEventListener("click", () => {
+        if (link.dataset.themeChoice === "keep") {
+          const theme = link.dataset.pendingTheme;
+          if (isNewThemeId(theme)) writePendingTheme(theme);
+        } else {
+          clearPendingTheme();
+        }
+      });
+    }
+  </script>
 </BaseLayout>

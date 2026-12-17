@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 
-interface InquiryRow {
+export interface InquiryRow {
   id: string;
   name: string;
   email: string;
@@ -12,83 +12,86 @@ interface InquiryRow {
   createdAt: string;
 }
 
-type Filter = "all" | "unread" | "read" | "archived";
+export type InquiryFilter = "all" | "unread" | "read" | "archived";
 
-const focusRing =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900";
-const secondaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
+export interface DashboardInquiriesProps {
+  inquiries: InquiryRow[];
+  status: "idle" | "loading" | "ready" | "error";
+  error?: string | null;
+  enabled: boolean;
+  onReload: () => void;
+  onUpdateStatus: (id: string, status: InquiryRow["status"]) => Promise<void>;
+  onOpenEditor?: () => void;
+}
 
-function formatWhen(iso: string): string {
+export function formatInquiryDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
+  return date.toLocaleString("en-GB", {
     day: "numeric",
+    month: "short",
+    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
 }
 
-export function DashboardInquiries({ enabled }: { enabled: boolean }) {
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [rows, setRows] = useState<InquiryRow[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
+export function filterInquiries(
+  rows: InquiryRow[],
+  filter: InquiryFilter,
+): InquiryRow[] {
+  if (filter === "all") return rows;
+  return rows.filter((row) => row.status === filter);
+}
+
+export function inquiryFilterLabel(filter: InquiryFilter): string {
+  if (filter === "all") return "All";
+  if (filter === "unread") return "Unread";
+  if (filter === "read") return "Read";
+  return "Archived";
+}
+
+export function DashboardInquiries({
+  inquiries,
+  status,
+  error,
+  enabled,
+  onReload,
+  onUpdateStatus,
+  onOpenEditor,
+}: DashboardInquiriesProps) {
+  const [filter, setFilter] = useState<InquiryFilter>("all");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const load = async () => {
-    setStatus("loading");
-    setError(null);
-    try {
-      const response = await fetch("/api/inquiries", { headers: { Accept: "application/json" } });
-      const body = (await response.json()) as { inquiries?: InquiryRow[]; error?: string };
-      if (!response.ok) throw new Error(body.error ?? "Could not load inquiries.");
-      setRows(Array.isArray(body.inquiries) ? body.inquiries : []);
-      setStatus("ready");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load inquiries.");
-      setStatus("error");
-    }
-  };
+  const visible = filterInquiries(inquiries, filter);
+  const selected =
+    visible.find((row) => row.id === selectedId) ??
+    inquiries.find((row) => row.id === selectedId) ??
+    null;
+  const unread = inquiries.filter((row) => row.status === "unread").length;
 
   useEffect(() => {
-    if (enabled) void load();
-  }, [enabled]);
+    if (selectedId && !inquiries.some((row) => row.id === selectedId)) {
+      setSelectedId(null);
+    }
+  }, [inquiries, selectedId]);
 
-  const updateStatus = async (id: string, next: InquiryRow["status"]) => {
-    setBusyId(id);
+  const updateStatus = async (row: InquiryRow, next: InquiryRow["status"]) => {
+    setBusyId(row.id);
+    setActionError(null);
     try {
-      const response = await fetch(`/api/inquiries/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: next }),
-      });
-      if (!response.ok) throw new Error("Could not update this inquiry.");
-      setRows((prev) => prev.map((row) => (row.id === id ? { ...row, status: next } : row)));
+      await onUpdateStatus(row.id, next);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update this inquiry.");
+      setActionError(err instanceof Error ? err.message : "Could not update this inquiry.");
     } finally {
       setBusyId(null);
     }
   };
 
-  const remove = async (id: string) => {
-    if (typeof window !== "undefined" && !window.confirm("Delete this inquiry permanently?")) return;
-    setBusyId(id);
-    try {
-      const response = await fetch(`/api/inquiries/${encodeURIComponent(id)}`, { method: "DELETE" });
-      if (!response.ok) throw new Error("Could not delete this inquiry.");
-      setRows((prev) => prev.filter((row) => row.id !== id));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete this inquiry.");
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const copy = async (row: InquiryRow) => {
+  const copyDetails = async (row: InquiryRow) => {
     const text = `${row.name} <${row.email}>
 ${row.organisation ?? ""}${row.phone ? ` · ${row.phone}` : ""}
 ${row.message}`;
@@ -97,191 +100,232 @@ ${row.message}`;
       setCopiedId(row.id);
       window.setTimeout(() => setCopiedId((id) => (id === row.id ? null : id)), 1600);
     } catch {
-      setError("Could not copy to clipboard.");
+      setActionError("Could not copy details to the clipboard.");
     }
   };
 
-  if (!enabled) {
+  if (status === "error") {
     return (
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <h2 class="text-lg font-bold text-slate-900">Inquiries</h2>
-        <p class="mt-2 text-sm text-slate-600">
-          Enable the inquiry form in the Editor&rsquo;s Contact section to start receiving messages here.
-        </p>
+      <section class="card card--pad" role="alert">
+        <h2>We could not load your inquiries.</h2>
+        <p>{error ?? "The connection was interrupted. Your messages are not lost."}</p>
+        <button type="button" class="btn btn--primary" style="margin-top:12px" onClick={onReload}>
+          Try again
+        </button>
       </section>
     );
   }
 
-  const visible = rows.filter((row) => {
-    if (filter === "all") return row.status !== "archived";
-    return row.status === filter;
-  });
-  const unread = rows.filter((row) => row.status === "unread").length;
-
-  return (
-    <section class="space-y-4">
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 class="text-lg font-bold text-slate-900">Inquiries</h2>
-          <p class="mt-1 text-sm text-slate-600">
-            Messages sent through your page&rsquo;s inquiry form are stored here.
-          </p>
-        </div>
-        <div class="flex flex-wrap gap-1" role="group" aria-label="Filter inquiries">
-          {(["all", "unread", "read", "archived"] as Filter[]).map((item) => (
-            <button
-              key={item}
-              type="button"
-              aria-pressed={filter === item}
-              onClick={() => setFilter(item)}
-              class={`min-h-[44px] rounded-full px-4 text-sm font-semibold capitalize ${
-                filter === item
-                  ? "bg-slate-900 text-white"
-                  : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-              } ${focusRing}`}
-            >
-              {item}
-              {item === "unread" && unread > 0 ? ` (${unread})` : ""}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {error && (
-        <div role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
-        </div>
-      )}
-
-      {status === "loading" && (
-        <div class="space-y-3" aria-busy="true" aria-label="Loading inquiries">
-          {[0, 1, 2].map((key) => (
-            <div key={key} class="animate-pulse rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div class="h-4 w-1/3 rounded bg-slate-200" />
-              <div class="mt-3 h-3 w-1/2 rounded bg-slate-100" />
-              <div class="mt-4 h-3 w-full rounded bg-slate-100" />
+  if (status === "loading" || status === "idle") {
+    return (
+      <div class="inq" aria-busy="true" aria-label="Loading inquiries">
+        <div class="inq__list">
+          <div class="inq__filters">
+            <span class="skeleton" style="width:180px" />
+          </div>
+          {[0, 1, 2, 3, 4].map((n) => (
+            <div class="inq__row inq__row--skeleton" key={n}>
+              <div class="skeleton skeleton--title" />
+              <div class="skeleton skeleton--line" />
             </div>
           ))}
         </div>
-      )}
+        <div class="inq__detail">
+          <div class="skeleton skeleton--title" />
+          <div class="skeleton skeleton--line" />
+          <div class="skeleton skeleton--card" />
+        </div>
+      </div>
+    );
+  }
 
-      {status === "error" && (
-        <button type="button" onClick={() => void load()} class={secondaryBtn}>
-          Try again
-        </button>
-      )}
+  if (inquiries.length === 0) {
+    return (
+      <section class="card card--pad">
+        {!enabled ? (
+          <div class="empty">
+            <h2 class="empty__serif">The inquiry form is turned off.</h2>
+            <p>Turn it on in Editor, Contact.</p>
+            {onOpenEditor && (
+              <button type="button" class="btn btn--secondary" onClick={onOpenEditor}>
+                Open editor
+              </button>
+            )}
+          </div>
+        ) : (
+          <div class="empty">
+            <h2 class="empty__serif">No inquiries yet.</h2>
+            <p>Messages from your portfolio&rsquo;s inquiry form will appear here.</p>
+          </div>
+        )}
+      </section>
+    );
+  }
 
-      {status === "ready" && visible.length === 0 && (
-        <div class="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <p class="font-semibold text-slate-900">
-            {rows.length === 0 ? "No inquiries yet" : "Nothing in this view"}
-          </p>
-          <p class="mt-1 text-sm text-slate-600">
-            {rows.length === 0
-              ? "Messages sent through your page will appear here."
-              : "Try another filter."}
-          </p>
+  const counts: Record<InquiryFilter, number> = {
+    all: inquiries.length,
+    unread: inquiries.filter((row) => row.status === "unread").length,
+    read: inquiries.filter((row) => row.status === "read").length,
+    archived: inquiries.filter((row) => row.status === "archived").length,
+  };
+
+  return (
+    <div class="stack">
+      {!enabled && (
+        <div class="notice notice--warn">
+          <div class="spread" style="width:100%">
+            <span>The inquiry form is turned off. Turn it on in Editor, Contact.</span>
+            {onOpenEditor && (
+              <button type="button" class="btn btn--secondary btn--sm" onClick={onOpenEditor}>
+                Open editor
+              </button>
+            )}
+          </div>
         </div>
       )}
-
-      {status === "ready" && visible.length > 0 && (
-        <ul class="space-y-3">
-          {visible.map((row) => (
-            <li
-              key={row.id}
-              class={`rounded-2xl border bg-white p-5 shadow-sm ${
-                row.status === "unread" ? "border-slate-900/25" : "border-slate-200"
-              }`}
-            >
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <p class="flex flex-wrap items-center gap-2 font-semibold text-slate-900">
+      {actionError && (
+        <div class="notice notice--danger" role="alert">
+          <p>{actionError}</p>
+        </div>
+      )}
+      <div class={`inq ${selected ? "inq--detail-open" : ""}`}>
+        <div class="inq__list">
+          <div class="inq__filters" role="group" aria-label="Filter inquiries">
+            {(Object.keys(counts) as InquiryFilter[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={filter === key}
+                onClick={() => {
+                  setFilter(key);
+                  setSelectedId(null);
+                }}
+              >
+                {inquiryFilterLabel(key)} {counts[key]}
+              </button>
+            ))}
+          </div>
+          {visible.length === 0 ? (
+            <div class="empty" style="padding:26px 16px">
+              <h2 class="empty__serif">No {filter} inquiries.</h2>
+              <p>Your messages are still here under another filter.</p>
+              <button type="button" class="btn btn--secondary btn--sm" onClick={() => setFilter("all")}>
+                Show all inquiries
+              </button>
+            </div>
+          ) : (
+            visible.map((row) => (
+              <button
+                key={row.id}
+                type="button"
+                class="inq__row"
+                aria-current={selected?.id === row.id ? "true" : undefined}
+                onClick={() => setSelectedId(row.id)}
+              >
+                <div class="inq__rowTop">
+                  <b>
+                    {row.status === "unread" && <span class="unread-dot" aria-label="Unread" />}
                     {row.name}
-                    {row.status === "unread" && (
-                      <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                        New
-                      </span>
-                    )}
-                    {row.status === "archived" && (
-                      <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
-                        Archived
-                      </span>
-                    )}
-                  </p>
-                  <p class="mt-1 break-all text-sm text-slate-600">
-                    <a href={`mailto:${row.email}`} class="underline">{row.email}</a>
-                    {row.organisation ? ` · ${row.organisation}` : ""}
-                    {row.phone ? ` · ${row.phone}` : ""}
-                  </p>
-                  {row.topic && (
-                    <p class="mt-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">
-                      Topic: {row.topic}
-                    </p>
-                  )}
+                  </b>
+                  <time datetime={row.createdAt}>{formatInquiryDate(row.createdAt).split(",")[0]}</time>
                 </div>
-                <time class="shrink-0 text-xs text-slate-500" datetime={row.createdAt}>
-                  {formatWhen(row.createdAt)}
-                </time>
+                <p>
+                  {row.topic ? `${row.topic} · ` : ""}
+                  {row.message}
+                </p>
+              </button>
+            ))
+          )}
+        </div>
+        <div class="inq__detail">
+          {selected ? (
+            <>
+              <button
+                type="button"
+                class="btn btn--ghost btn--sm inq__back"
+                onClick={() => setSelectedId(null)}
+              >
+                ← Back to inquiries
+              </button>
+              <div class="spread">
+                <div>
+                  <h2>{selected.name}</h2>
+                  <p class="meta" style="margin:2px 0 0">
+                    <a href={`mailto:${selected.email}`}>{selected.email}</a>
+                    {selected.organisation ? ` · ${selected.organisation}` : ""}
+                    {selected.phone ? ` · ${selected.phone}` : ""}
+                    {" · "}
+                    {formatInquiryDate(selected.createdAt)}
+                    {selected.topic ? ` · ${selected.topic}` : ""}
+                  </p>
+                </div>
+                <span class={`chip chip--${selected.status === "unread" ? "info" : "draft"}`}>
+                  {selected.status === "unread" ? "Unread" : selected.status === "archived" ? "Archived" : "Read"}
+                </span>
               </div>
-              <p class="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{row.message}</p>
-              <div class="mt-4 flex flex-wrap gap-2">
-                <button type="button" onClick={() => void copy(row)} class={secondaryBtn} disabled={busyId === row.id}>
-                  {copiedId === row.id ? "Copied ✓" : "Copy details"}
-                </button>
-                {row.status === "archived" ? (
+              <div class="inq__msg">{selected.message}</div>
+              <div class="row">
+                {selected.status === "archived" ? (
                   <button
                     type="button"
-                    onClick={() => void updateStatus(row.id, "read")}
-                    class={secondaryBtn}
-                    disabled={busyId === row.id}
+                    class="btn btn--secondary btn--sm"
+                    disabled={busyId === selected.id}
+                    onClick={() => void updateStatus(selected, "read")}
                   >
-                    Restore
+                    {busyId === selected.id ? "Working..." : "Restore"}
                   </button>
                 ) : (
                   <>
-                    {row.status !== "unread" && (
-                      <button
-                        type="button"
-                        onClick={() => void updateStatus(row.id, "unread")}
-                        class={secondaryBtn}
-                        disabled={busyId === row.id}
-                      >
-                        Mark unread
-                      </button>
-                    )}
-                    {row.status !== "read" && (
-                      <button
-                        type="button"
-                        onClick={() => void updateStatus(row.id, "read")}
-                        class={secondaryBtn}
-                        disabled={busyId === row.id}
-                      >
-                        Mark read
-                      </button>
-                    )}
                     <button
                       type="button"
-                      onClick={() => void updateStatus(row.id, "archived")}
-                      class={secondaryBtn}
-                      disabled={busyId === row.id}
+                      class="btn btn--secondary btn--sm"
+                      disabled={busyId === selected.id}
+                      onClick={() =>
+                        void updateStatus(selected, selected.status === "unread" ? "read" : "unread")
+                      }
                     >
-                      Archive
+                      {busyId === selected.id
+                        ? "Working..."
+                        : selected.status === "unread"
+                          ? "Mark as read"
+                          : "Mark as unread"}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      disabled={busyId === selected.id}
+                      onClick={() => void updateStatus(selected, "archived")}
+                    >
+                      {busyId === selected.id ? "Working..." : "Archive"}
                     </button>
                   </>
                 )}
                 <button
                   type="button"
-                  onClick={() => void remove(row.id)}
-                  class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40"
-                  disabled={busyId === row.id}
+                  class="btn btn--secondary btn--sm"
+                  disabled={busyId === selected.id}
+                  onClick={() => void copyDetails(selected)}
                 >
-                  Delete
+                  {copiedId === selected.id ? "Copied" : "Copy details"}
                 </button>
+                <a class="btn btn--primary btn--sm" href={`mailto:${selected.email}`}>
+                  Email {selected.name.split(" ")[0] || "sender"}
+                </a>
               </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+              <p class="meta" style="margin-top:10px">
+                No in-app reply: email opens your mail app with the sender&rsquo;s address. Unread messages: {unread}.
+              </p>
+            </>
+          ) : (
+            <div class="empty" style="padding:40px 18px">
+              <h2 class="empty__serif">Choose a message</h2>
+              <p>Select an inquiry from the list to read the full message and update its status.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
+
+export default DashboardInquiries;

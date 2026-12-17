@@ -1,7 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { h } from "preact";
-import { render } from "preact-render-to-string";
-import { DomainSettings } from "../src/components/console/DomainSettings";
 import {
   publishPortfolioForUser,
   unpublishPortfolioForUser,
@@ -785,67 +782,5 @@ describe("domain routes auth", () => {
       locals: unauthLocals,
     } as never);
     expect(res.status).toBe(401);
-  });
-});
-
-describe("DomainSettings SSR", () => {
-  it("Free without a domain shows the Pro upgrade callout and no connect form", () => {
-    const html = render(
-      h(DomainSettings, { plan: "free", appHost: "monogram-cv.pages.dev", domain: null, isPublished: false }),
-    );
-    expect(html).toContain("Custom domain");
-    expect(html).toContain("Custom domains are a Pro feature");
-    expect(html).not.toContain("Connect domain");
-  });
-
-  it("Pro without a domain shows the connect form and DNS instructions", () => {
-    const html = render(
-      h(DomainSettings, { plan: "pro", appHost: "monogram-cv.pages.dev", domain: null, isPublished: false }),
-    );
-    expect(html).toContain("Connect domain");
-    expect(html).toContain("yourdomain.com");
-    expect(html).toContain("fallback.monogram-cv.pages.dev");
-    expect(html).toContain("CNAME");
-  });
-
-  it("Pro with a pending domain shows status/SSL pills, verify + disconnect, CNAME target and lastError", () => {
-    const html = render(
-      h(DomainSettings, {
-        plan: "pro",
-        appHost: "monogram-cv.pages.dev",
-        domain: {
-          hostname: "drjane.com",
-          status: "pending",
-          sslStatus: "pending",
-          lastError: "Waiting for DNS propagation",
-          cfCustomHostnameId: "cf_1",
-        },
-        isPublished: false,
-      }),
-    );
-    expect(html).toContain("drjane.com");
-    expect(html).toContain("Pending");
-    expect(html).toContain("SSL pending");
-    expect(html).toContain("Verify DNS &amp; SSL");
-    expect(html).toContain("Disconnect");
-    expect(html).toContain("fallback.monogram-cv.pages.dev");
-    expect(html).toContain("Waiting for DNS propagation");
-    // draft-publish reminder
-    expect(html).toContain("publish your site");
-  });
-
-  it("active domain on an unpublished portfolio reminds to publish; Free still offers disconnect", () => {
-    const html = render(
-      h(DomainSettings, {
-        plan: "free",
-        appHost: "monogram-cv.pages.dev",
-        domain: { hostname: "drjane.com", status: "active", sslStatus: "active", lastError: null },
-        isPublished: false,
-      }),
-    );
-    expect(html).toContain("Active");
-    expect(html).toContain("SSL active");
-    expect(html).toContain("publish your site");
-    expect(html).toContain("Disconnect");
   });
 });

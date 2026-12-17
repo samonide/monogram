@@ -7,7 +7,7 @@ import {
   createMediaUploadUrl,
   validateMediaUploadRequest,
 } from "../src/lib/api/media-service";
-import { uploadCompressedWebp } from "../src/components/console/SectionEditor";
+import { uploadWebpBlob } from "../src/lib/media/upload-webp";
 import { isAllowedAssetUrl } from "../src/lib/schema/portfolio";
 import { createKvSignedUploadUrl, verifyMediaUploadToken } from "../src/lib/repos/kv-media-store";
 import {
@@ -732,10 +732,10 @@ describe("validateImageFile", () => {
 });
 
 // ---------------------------------------------------------------------------
-// uploadCompressedWebp — multipart fields per upload kind
+// uploadWebpBlob — multipart fields per upload kind
 // ---------------------------------------------------------------------------
 
-describe("uploadCompressedWebp", () => {
+describe("uploadWebpBlob", () => {
   it("sends gallery itemId and imageId to upload-url and PUTs with required headers", async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request, _init?: RequestInit) => {
       if (String(url).endsWith("/api/media/upload-url")) {
@@ -757,7 +757,7 @@ describe("uploadCompressedWebp", () => {
     vi.stubGlobal("fetch", fetchMock);
     try {
       const blob = new Blob(["webp-bytes"], { type: "image/webp" });
-      const publicUrl = await uploadCompressedWebp(blob, "gallery", "w1", "g1");
+      const publicUrl = await uploadWebpBlob(blob, "gallery", "w1", "g1");
       expect(publicUrl).toBe(
         "https://monogram-cv.pages.dev/media/users/user_123/projects/w1/g1.webp?v=1",
       );
