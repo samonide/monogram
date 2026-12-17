@@ -1164,6 +1164,7 @@ export function DashboardApp({
           error={actionError?.message ?? null}
           onRetryError={actionError?.retry}
           publishedUrl={publishedUrl}
+          billingAvailable={billingAvailable}
           onSectionChange={changeSection}
           onProfileChange={handleProfileChange}
           onSave={saveDraft}

@@ -51,7 +51,9 @@ const initialSection = parseEditorSection(Astro.url.searchParams.get("section"))
 <BaseLayout
   title="Dashboard — Monogram"
   description="Manage your Monogram page, page address, custom domain, subscription, and account."
+  marketingFonts={false}
 >
+
   <DashboardApp
     client:load
     appHost={appHost}

@@ -120,10 +120,11 @@ describe("Dashboard tabs and design system", () => {
     );
   });
 
-  it("dashboard CSS uses the approved Evergreen tokens and responsive rules", () => {
+  it("dashboard CSS uses the Editorial Ink tokens and responsive rules", () => {
     const css = read("../src/styles/dashboard.css");
-    for (const token of ["#F7F6F2", "#1F4D3A", "#173D2E", "#EAF2ED", "#A32B2B"]) {
-      expect(css.toLowerCase()).toContain(token.toLowerCase());
+    const ink = read("../src/styles/editorial-ink.css");
+    for (const token of ["#F7F4EE", "#4B2142", "#3D1A36", "#F2E9F0", "#A32B2B", "#9A6218"]) {
+      expect((css + ink).toLowerCase()).toContain(token.toLowerCase());
     }
     expect(css).toContain("@media (pointer:coarse)");
     expect(css).toContain("prefers-reduced-motion");
@@ -135,7 +136,7 @@ describe("Dashboard tabs and design system", () => {
     const sizes = Array.from(css.matchAll(/font-size:([\d.]+)px/g)).map((match) => Number(match[1]));
     expect(sizes.length).toBeGreaterThan(0);
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(11);
-    expect(css).toMatch(/--focus:#[0-9A-Fa-f]{6}/);
+    expect(read("../src/styles/editorial-ink.css")).toMatch(/--focus:\s*#[0-9A-Fa-f]{6}/);
     const compact = css.match(/\.btn--sm\{[^}]*min-height:(\d+)px/);
     expect(compact).not.toBeNull();
     expect(Number(compact![1])).toBeGreaterThanOrEqual(40);
@@ -144,11 +145,25 @@ describe("Dashboard tabs and design system", () => {
     expect(mobile).not.toMatch(/\.actionbar__actions\s+\.menu\s*\{\s*display:none/);
   });
 
-  it("loads the display font used by the dashboard layout", () => {
-    const layout = read("../src/layouts/BaseLayout.astro");
-    expect(layout).toContain("Bricolage+Grotesque");
-    expect(read("../src/pages/dashboard/index.astro")).toContain('import BaseLayout from "../../layouts/BaseLayout.astro"');
-    expect(read("../src/styles/dashboard.css")).toContain('--display:"Bricolage Grotesque"');
+  it("loads the self-hosted Editorial Ink type trio for the dashboard layout", () => {
+    const page = read("../src/pages/dashboard/index.astro");
+    expect(page).toContain('import BaseLayout from "../../layouts/BaseLayout.astro"');
+    expect(page).toContain("marketingFonts={false}");
+    expect(page).not.toContain("fonts.googleapis.com");
+    const ink = read("../src/styles/editorial-ink.css");
+    for (const file of [
+      "/fonts/instrument-sans-latin-var.woff2",
+      "/fonts/fraunces-latin-500.woff2",
+      "/fonts/ibm-plex-mono-latin-400-normal.woff2",
+      "/fonts/ibm-plex-mono-latin-500-normal.woff2",
+      "/fonts/ibm-plex-mono-latin-600.woff2",
+    ]) {
+      expect(ink).toContain(file);
+    }
+    expect(ink).toContain('"Instrument Sans"');
+    expect(ink).toContain('"Fraunces"');
+    expect(ink).toContain('"IBM Plex Mono"');
+    expect(read("../src/styles/dashboard.css")).toContain("--sans:var(--font-ui)");
   });
 
   it("shared modal hook wires focus move, trap, Escape and restore for all plain-div dialogs", () => {
@@ -199,9 +214,9 @@ describe("Dashboard tabs and design system", () => {
     expect(overview).toContain('onGoEditor("identity", "publish")');
     const editor = read("../src/components/dashboard/DashboardEditor.tsx");
     expect(editor).toContain('initialFocus === "theme" ? "[data-theme-option]" : "[data-publish-btn]"');
-    expect(editor).toContain("pendingDialogFocusRef");
+    expect(editor).toContain('setMode("design")');
     expect(editor).toContain("data-publish-btn");
-    expect(read("../src/components/dashboard/DashboardPreview.tsx")).toContain("data-theme-option");
+    expect(editor).toContain("data-theme-option");
     const app = read("../src/components/dashboard/DashboardApp.tsx");
     expect(app).toContain('setEditorFocus(tab === "editor" || profileReady ? focus : null)');
     expect(app).toContain('if (tab !== "editor" && dirty) {');
@@ -226,7 +241,7 @@ describe("Dashboard tabs and design system", () => {
     ];
     for (const rel of files) {
       const source = read(rel);
-      for (const banned of ["lorem", "TODO", "Studio", "$9", "$79", "$249", "Team plan", "45ms", "example.com", "example.org", "slate-", "blue-600", "#2563eb"]) {
+      for (const banned of ["lorem", "TODO", "$9", "$79", "$249", "Team plan", "45ms", "example.com", "example.org", "slate-", "blue-600", "#2563eb"]) {
         expect(source, rel + " contains " + banned).not.toContain(banned);
       }
     }
@@ -473,7 +488,7 @@ describe("Overview states", () => {
   it("keeps editorial serif sizing for empty and error headlines inside cards", () => {
     const css = read("../src/styles/dashboard.css");
     expect(css).toContain(
-      ".card h2.empty__serif{font-family:var(--serif);font-size:26px;font-weight:400}",
+      ".card h2.empty__serif{font-family:var(--font-display);font-size:26px;font-weight:500}",
     );
   });
 });
@@ -493,6 +508,7 @@ describe("Editor and preview", () => {
         publishing={false}
         saved={false}
         activeSection="work"
+        initialDetail={((overrides.activeSection as string | undefined) ?? "work") as never}
         fieldErrors={{}}
         onSectionChange={noop}
         onProfileChange={noop}
@@ -503,35 +519,36 @@ describe("Editor and preview", () => {
       />,
     );
 
-  it("renders ARIA tablist tabs and panel, one primary publish, and reorder controls", () => {
+  it("renders the Studio mode tablist, one rail panel, the action bar and section reorder controls", () => {
     const profile = makeValidProfile({
       work: { enabled: true, items: makeWorkItems(4).map((item) => ({ ...item, title: item.title })) },
     });
-    const html = renderEditor({ profile });
+    const html = renderEditor({ profile, initialDetail: null });
     expect(html).toContain('role="tablist"');
     expect(html).toContain('role="tab"');
     expect(html).toContain('role="tabpanel"');
-    expect(html).toContain('id="editor-tab-work"');
-    expect(html).toContain('aria-controls="editor-panel-work"');
-    expect((html.match(/aria-controls=/g) ?? []).length).toBe(1);
-    expect(html).not.toContain('aria-controls="editor-panel-identity"');
+    expect((html.match(/aria-controls="studio-rail-panel"/g) ?? []).length).toBe(2);
     expect(html).toContain('aria-selected="true"');
     expect(html).toContain("Unsaved changes");
     expect(html).toContain("Publish updates");
     expect(html).toContain("Save draft");
-    expect(html).toContain("Move up");
-    expect(html).toContain("Move down");
-    expect(html).toContain("4 of 4 work items used on Free");
-    expect(html).toContain("Free includes 4 work items. Remove one or upgrade to Pro for 8.");
-    expect(html).toContain("Show Monogram badge");
-    expect(html).toContain("Hiding the footer badge is a Pro feature.");
+    expect(html).toContain("Move About up");
+    expect(html).toContain("Move About down");
+    expect(html).toContain("4 of 4");
     expect(html).toContain("monogram-cv.pages.dev/p/jane-doe");
     expect(html).not.toContain("Custom domain");
 
-    const identityHtml = renderEditor({ activeSection: "identity" });
-    expect(identityHtml).toContain("Upload image");
-    expect(identityHtml).toContain("Profile image");
-    expect(identityHtml).toContain("Initials from your name. You can upload an image on any plan.");
+    const detailHtml = renderEditor({ profile, activeSection: "identity", initialDetail: "identity" });
+    expect(detailHtml).toContain("← All sections");
+    expect(detailHtml).toContain("Upload image");
+    expect(detailHtml).toContain("Profile image");
+    expect(detailHtml).toContain("Initials from your name. You can upload an image on any plan.");
+
+    const designHtml = renderEditor({ profile, initialMode: "design", initialDetail: null });
+    expect(designHtml).toContain("Precision Index");
+    expect(designHtml).toContain("Gallery Room");
+    expect(designHtml).toContain("Hide “Built with monogram-cv.pages.dev” badge");
+    expect(designHtml).toContain("Edit section order");
   });
 
   it("editor exposes work media and URL fields plus gallery, metrics, testimonials, publications and FAQ editors", () => {
@@ -630,15 +647,19 @@ describe("Editor and preview", () => {
     const html = render(
       <DashboardPreview profile={makeValidProfile()} plan="free" onChange={noop} />,
     );
+    expect(html).toContain("Desktop");
+    expect(html).toContain("Mobile");
+    const designHtml = renderEditor({ initialMode: "design", initialDetail: null });
     for (const name of ["Precision Index", "Field Notes", "Gallery Room", "Editorial Profile"]) {
-      expect(html).toContain(name);
+      expect(designHtml).toContain(name);
     }
-    expect(html).toContain("Free");
-    expect(html).toContain("Pro");
-    expect(html).toContain("Show badge");
-    const source = read("../src/components/dashboard/DashboardPreview.tsx");
-    expect(source).toContain("is a Pro theme. Upgrade to Pro to use it.");
-    expect(source).toContain("See Pro themes");
+    expect(designHtml).toContain("Free");
+    expect(designHtml).toContain("Pro");
+    expect(designHtml).toContain("Hide “Built with monogram-cv.pages.dev” badge");
+    const source = read("../src/lib/studio.ts");
+    expect(source).toContain("Pro upgrades are coming soon");
+    expect(source).toContain("Upgrade to use it");
+    expect(source).toContain("Hiding the footer badge is a Pro feature.");
 
     const previewHtml = render(
       <DashboardPreview profile={makeValidProfile()} plan="free" onChange={noop} />,

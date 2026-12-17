@@ -7,6 +7,8 @@ interface Props {
   bodyClass?: string;
   canonical?: string;
   noindex?: boolean;
+  /** Set false on dashboard pages that self-host their fonts. */
+  marketingFonts?: boolean;
 }
 
 const {
@@ -15,6 +17,7 @@ const {
   bodyClass = "bg-[#F8F8F6] font-sans text-[#111214] antialiased",
   canonical,
   noindex = false,
+  marketingFonts = true,
 } = Astro.props;
 ---
 <!doctype html>
@@ -27,12 +30,16 @@ const {
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     {canonical && <link rel="canonical" href={canonical} />}
     {noindex && <meta name="robots" content="noindex,follow" />}
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    {marketingFonts && (
+      <>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@500;600;700&display=swap"
+          rel="stylesheet"
+        />
+      </>
+    )}
     <slot name="head" />
   </head>
   <body class={bodyClass}>
