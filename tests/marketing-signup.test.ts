@@ -347,6 +347,10 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     const pageCss = read("../src/styles/redesign-pages.css");
     expect(pageCss).toContain(".auth__col { width:min(520px,100%); min-width:0; }");
     expect(pageCss).toContain(".auth__top { display:flex; flex-wrap:wrap;");
+    // Clerk's mounted card floors at 280px, so the auth track and mobile
+    // frame must leave it room instead of letting it widen the page.
+    expect(pageCss).toContain(".auth__main { padding:32px 24px 56px; display:flex; justify-content:center; min-width:0; }");
+    expect(pageCss).toMatch(/@media \(max-width:480px\)\{[\s\S]*?\.auth__card \{ padding:20px 6px; \}/);
   });
 
   it("preserves Bricolage Grotesque, the clay tokens, dark tokens and the pricing CTA", () => {

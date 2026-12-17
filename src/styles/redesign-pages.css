@@ -5,7 +5,7 @@
 .auth__aside .brand__mark { background:#fff; color:var(--ink); }
 .auth__aside h1 { font-size:42px; max-width:14ch; margin:40px 0 14px; color:#fff; }
 .auth__aside p { color:#C9D0D6; max-width:40ch; font-size:14.5px; }
-.auth__main { padding:32px 24px 56px; display:flex; justify-content:center; }
+.auth__main { padding:32px 24px 56px; display:flex; justify-content:center; min-width:0; }
 .auth__col { width:min(520px,100%); min-width:0; }
 .auth__top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; margin-bottom:26px; font-size:13px; color:var(--muted); }
 .auth__card { background:#fff; border:1px solid var(--line); border-radius:18px; padding:26px; box-shadow:0 20px 40px -34px rgb(20 24 31 / .4); }
@@ -75,5 +75,11 @@
 .theme-card__actions .primary-link { font-weight:700; font-size:14px; }
 .theme-card__actions .secondary-link { font-size:13.5px; color:var(--body); }
 @media (max-width:900px){ .auth { grid-template-columns:1fr; } .auth__aside { padding:28px 20px; } .auth__aside h1 { font-size:30px; margin:24px 0 10px; } .auth__main { padding:22px 16px 40px; } .themes-grid { grid-template-columns:1fr; } }
+@media (max-width:480px){
+  /* Clerk's card floors at 280px: give it the track plus a slim frame. */
+  .auth__main { padding:16px 10px 32px; }
+  .auth__card { padding:20px 6px; }
+  .auth__top { gap:10px; }
+}
 
 .demo-sample-note { max-width:760px; margin:14px auto; padding:9px 13px; border:1px solid #E7CBB0; background:#FDF6EC; border-radius:9px; font-size:12.5px; line-height:1.5; color:var(--body); }
