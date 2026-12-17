@@ -52,6 +52,12 @@ const initialSection = parseEditorSection(Astro.url.searchParams.get("section"))
   title="Dashboard — Monogram"
   description="Manage your Monogram page, page address, custom domain, subscription, and account."
 >
+  <link
+    slot="head"
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&display=swap"
+  />
+
   <DashboardApp
     client:load
     appHost={appHost}
