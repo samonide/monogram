@@ -77,12 +77,12 @@ export async function uploadCompressedWebp(
 }
 
 const focusRing =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900";
-const inputCls = `min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none ${focusRing}`;
-const labelCls = "block text-xs font-semibold tracking-wide text-slate-500 uppercase";
-const sectionCls = "rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6";
-const secondaryBtnCls = `min-h-[44px] rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
-const smallBtnCls = `min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mk-accent)]";
+const inputCls = `min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-[0_1px_2px_rgb(26_23_20/0.03)] placeholder:text-slate-400 focus:border-[var(--mk-accent)] focus:outline-none focus:ring-4 focus:ring-[var(--mk-accent-soft)] ${focusRing}`;
+const labelCls = "block text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase";
+const sectionCls = "rounded-[22px] border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgb(26_23_20/0.04)] sm:p-6";
+const secondaryBtnCls = `min-h-[44px] rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-800 shadow-[0_1px_2px_rgb(26_23_20/0.04)] hover:border-slate-300 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
+const smallBtnCls = `min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 shadow-[0_1px_2px_rgb(26_23_20/0.04)] hover:border-slate-300 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
 const CONTACT_PLATFORMS = [
   "linkedin",
   "scholar",
@@ -364,7 +364,7 @@ export function SectionEditor({
   return (
     <section class={sectionCls} aria-label={sectionLabel}>
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-lg font-bold text-slate-900">
+        <h2 class="mk-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-slate-900">
           {sectionLabel}
           {activeSection === "highlights" && (
             <span class="text-sm font-normal text-slate-400"> (up to 4)</span>

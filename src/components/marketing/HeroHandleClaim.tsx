@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { DEFAULT_APP_HOST } from "../../lib/routing/host";
-import { buildDefaultPreviewProfile, THEME_LIST } from "../../themes/registry";
 import { buildSignUpHref, checkHandleAvailability } from "./marketing-data";
 
 interface HeroHandleClaimProps {
@@ -185,45 +184,6 @@ interface HandleCheckResponse {
   reserved: boolean;
   checkedInDb: boolean;
   error: string | null;
-}
-
-export function HeroProductPreview() {
-  const theme = THEME_LIST.find((item) => item.tier === "free") ?? THEME_LIST[0];
-  const profile = useMemo(() => buildDefaultPreviewProfile("doctor", theme.id), [theme.id]);
-  const ThemeComponent = theme.Component;
-
-  return (
-    <div class="mk-stage-card flex h-full flex-col overflow-hidden rounded-[22px] bg-white">
-      {/* Browser chrome */}
-      <div class="flex items-center gap-3 border-b border-slate-200/80 bg-slate-50/80 px-4 py-3">
-        <div class="flex items-center gap-1.5" aria-hidden="true">
-          <span class="h-2.5 w-2.5 rounded-full bg-[#ff5f57]/80" />
-          <span class="h-2.5 w-2.5 rounded-full bg-[#febc2e]/80" />
-          <span class="h-2.5 w-2.5 rounded-full bg-[#28c840]/80" />
-        </div>
-        <div class="flex min-w-0 flex-1 items-center justify-center">
-          <span class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-white px-3 py-1 font-mono text-[11.5px] text-slate-500 shadow-[0_0_0_1px_rgb(15_23_42/0.06)]">
-            <svg aria-hidden="true" viewBox="0 0 16 16" class="h-3 w-3 shrink-0 text-emerald-600" fill="currentColor">
-              <path d="M8 1a3.5 3.5 0 0 0-3.5 3.5V6H4a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 4 15h8a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 12 6h-.5V4.5A3.5 3.5 0 0 0 8 1Zm2 5H6V4.5a2 2 0 1 1 4 0V6Z" />
-            </svg>
-            <span class="truncate">{DEFAULT_APP_HOST}/p/your-name</span>
-          </span>
-        </div>
-        <span class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-slate-500">
-          Sample portfolio
-        </span>
-      </div>
-
-      <div class="max-h-[460px] flex-1 overflow-y-auto">
-        <ThemeComponent profile={profile} showBadge={true} />
-      </div>
-
-      <div class="flex items-center justify-between gap-3 border-t border-slate-200/80 bg-white px-4 py-2.5 text-[12px] text-slate-500">
-        <span class="font-semibold text-slate-700">{theme.name}</span>
-        <span>Real theme preview · {theme.tagline}</span>
-      </div>
-    </div>
-  );
 }
 
 export default HeroHandleClaim;
