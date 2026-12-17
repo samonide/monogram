@@ -793,11 +793,10 @@ describe("page contracts", () => {
     expect(layoutSource).toContain("/favicon.svg");
   });
 
-  it("index renders the real theme showcase and links to /wizard only", () => {
+  it("index renders the landing sections and links to /wizard", () => {
     expect(indexSource).toContain("BaseLayout");
-    expect(indexSource).toContain("<ThemeShowcase client:load />");
+    expect(indexSource).not.toContain("<ThemeShowcase");
     for (const token of [
-      "#themes",
       "#how-it-works",
       "#pricing",
       "/wizard",

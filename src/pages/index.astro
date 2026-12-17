@@ -2,7 +2,6 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import "../styles/marketing.css";
 import { HeroHandleClaim, HeroProductPreview } from "../components/marketing/HeroHandleClaim";
-import ThemeShowcase from "../components/marketing/ThemeShowcase";
 import WhySwitchInteractive from "../components/marketing/WhySwitchInteractive";
 import { PricingSection, FaqSection } from "../components/marketing/PricingAndFaq";
 import { WORKFLOW_STEPS } from "../components/marketing/marketing-data";
@@ -40,7 +39,6 @@ export const prerender = false;
 
       {/* Desktop Primary Nav with Scroll-Spy */}
       <nav aria-label="Primary" class="hidden items-center gap-1 md:flex">
-        <a href="#themes" data-spy="themes" class="mk-navlink">Themes</a>
         <a href="#features" data-spy="features" class="mk-navlink">Features</a>
         <a href="#how-it-works" data-spy="how-it-works" class="mk-navlink">How It Works</a>
         <a href="#pricing" data-spy="pricing" class="mk-navlink">Pricing</a>
@@ -70,9 +68,6 @@ export const prerender = false;
           </summary>
           <div class="mk-menu__panel">
             <nav aria-label="Mobile" class="flex flex-col gap-1">
-              <a href="#themes" class="rounded-xl px-3 py-2.5 text-[15px] font-semibold text-slate-700 hover:bg-slate-50">
-                Themes
-              </a>
               <a href="#features" class="rounded-xl px-3 py-2.5 text-[15px] font-semibold text-slate-700 hover:bg-slate-50">
                 Features
               </a>
@@ -172,27 +167,6 @@ export const prerender = false;
               No credit card required
             </div>
           </div>
-        </div>
-      </div>
-    </section>
-
-    {/* 3. Interactive Live 4-Theme Product Stage */}
-    <section id="themes" class="scroll-mt-20 border-b border-slate-200/80 bg-white">
-      <div class="mx-auto max-w-[1200px] px-4 py-18 sm:px-6 lg:py-24">
-        <div data-reveal class="mb-9 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-          <div>
-            <p class="mk-eyebrow">Interactive theme showcase</p>
-            <h2 class="mk-display mt-3 max-w-[22ch] text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] text-slate-900 [text-wrap:balance] sm:text-[44px]">
-              Switch nine distinct designs without re-entering a single word.
-            </h2>
-          </div>
-          <p class="max-w-[44ch] text-[15.5px] leading-[1.6] text-slate-600">
-            Test every theme across sample professional profiles in desktop or mobile view. Every sample shown here is labelled, and every theme is a real theme you can choose in the wizard.
-          </p>
-        </div>
-
-        <div data-reveal="scale">
-          <ThemeShowcase client:load />
         </div>
       </div>
     </section>
@@ -345,7 +319,6 @@ export const prerender = false;
           aria-label="Footer"
           class="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13.5px] font-medium text-slate-600"
         >
-          <a href="#themes" class="transition-colors hover:text-slate-900">Themes</a>
           <a href="#features" class="transition-colors hover:text-slate-900">Features</a>
           <a href="#how-it-works" class="transition-colors hover:text-slate-900">How It Works</a>
           <a href="#pricing" class="transition-colors hover:text-slate-900">Pricing</a>

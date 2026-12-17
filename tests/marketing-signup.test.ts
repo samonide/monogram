@@ -171,7 +171,8 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
       expect(pricingSrc).toContain(themeName);
       expect(dataSrc).toContain(themeName);
     }
-    expect(indexSrc).toContain("<ThemeShowcase client:load />");
+    expect(indexSrc).not.toContain("<ThemeShowcase");
+    expect(indexSrc).not.toContain('id="themes"');
     expect(indexSrc).not.toContain("LuxuryShowcase");
     expect(indexSrc).not.toContain("/" + "studio");
     expect(indexSrc).not.toContain("/admin");
