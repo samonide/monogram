@@ -1,3 +1,21 @@
+import {
+  validateAccountSignup,
+  validateLoginForm,
+  type AccountLoginInput,
+  type AccountLoginValidationResult,
+  type AccountSignupInput,
+  type AccountSignupValidationResult,
+} from "../../lib/auth/credentials";
+
+export {
+  validateAccountSignup,
+  validateLoginForm,
+  type AccountLoginInput,
+  type AccountLoginValidationResult,
+  type AccountSignupInput,
+  type AccountSignupValidationResult,
+};
+
 export type BillingCycle = "monthly" | "annual";
 export type SignupPlanId = "free" | "pro";
 
@@ -51,74 +69,6 @@ export function checkHandleAvailability(raw: string): {
     normalized,
     status: "available",
     message: `monogram-cv.pages.dev/p/${normalized} is available`,
-  };
-}
-
-export interface AccountSignupInput {
-  fullName: string;
-  email: string;
-  password: string;
-}
-
-export interface AccountSignupValidationResult {
-  valid: boolean;
-  errors: Partial<Record<keyof AccountSignupInput, string>>;
-}
-
-export function validateAccountSignup(
-  input: AccountSignupInput,
-): AccountSignupValidationResult {
-  const errors: Partial<Record<keyof AccountSignupInput, string>> = {};
-  const trimmedName = input.fullName.trim();
-  const trimmedEmail = input.email.trim();
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-  if (trimmedName.length < 2) {
-    errors.fullName = "Enter your full name (at least 2 characters).";
-  }
-
-  if (!trimmedEmail || !emailPattern.test(trimmedEmail)) {
-    errors.email = "Enter a valid email address.";
-  }
-
-  if (input.password.length < 8) {
-    errors.password = "Password must be at least 8 characters.";
-  }
-
-  return {
-    valid: Object.keys(errors).length === 0,
-    errors,
-  };
-}
-
-export interface AccountLoginInput {
-  email: string;
-  password: string;
-}
-
-export interface AccountLoginValidationResult {
-  valid: boolean;
-  errors: Partial<Record<keyof AccountLoginInput, string>>;
-}
-
-export function validateLoginForm(
-  input: AccountLoginInput,
-): AccountLoginValidationResult {
-  const errors: Partial<Record<keyof AccountLoginInput, string>> = {};
-  const trimmedEmail = input.email.trim();
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-  if (!trimmedEmail || !emailPattern.test(trimmedEmail)) {
-    errors.email = "Enter the email address for your account.";
-  }
-
-  if (input.password.length < 8) {
-    errors.password = "Enter your password (at least 8 characters).";
-  }
-
-  return {
-    valid: Object.keys(errors).length === 0,
-    errors,
   };
 }
 
