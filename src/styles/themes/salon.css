@@ -1,0 +1,848 @@
+/* Salon — image-led gallery portfolio theme.
+   All selectors are scoped under .theme-salon. */
+
+.theme-salon {
+  --salon-gutter: clamp(1.25rem, 5vw, 5.5rem);
+  --salon-max: 92rem;
+  --salon-gap: clamp(4.5rem, 10vw, 9rem);
+  min-height: 100vh;
+  overflow-x: hidden;
+  overflow-x: clip;
+  background: var(--paper, #efe9e1);
+  color: var(--ink, #161412);
+  font-family: var(--font-body, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 1rem;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.theme-salon *,
+.theme-salon *::before,
+.theme-salon *::after { box-sizing: border-box; }
+.theme-salon :is(h1, h2, h3, p, dl, dd, figure, blockquote, figcaption) { margin: 0; }
+.theme-salon :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
+.theme-salon a { color: inherit; text-decoration: none; }
+.theme-salon :is(button, input, select, textarea) { font: inherit; }
+.theme-salon ::selection { background: var(--accent); color: var(--accent-ink); }
+.theme-salon section[id],
+.theme-salon [id^="salon-project-"] { scroll-margin-top: 1.25rem; }
+.theme-salon :is(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Skip link --------------------------------------------------------------- */
+.theme-salon .salon-skip {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transform: translateY(-180%);
+  transition: transform 180ms ease;
+}
+.theme-salon .salon-skip:focus { transform: translateY(0); }
+
+/* Cover ------------------------------------------------------------------- */
+.theme-salon .salon-cover {
+  width: 100%;
+  max-width: var(--salon-max);
+  margin-inline: auto;
+  padding: clamp(1rem, 2.4vw, 2rem) var(--salon-gutter) 0;
+}
+.theme-salon .salon-cover-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: clamp(1rem, 2.4vw, 2rem);
+  padding-bottom: clamp(0.8rem, 1.6vw, 1.15rem);
+  border-bottom: 1px solid var(--line);
+}
+.theme-salon .salon-wordmark {
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  line-height: 1;
+  letter-spacing: 0.005em;
+}
+.theme-salon .salon-cover-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  line-height: 1.7;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.theme-salon .salon-cover-meta span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.theme-salon .salon-cover-meta span[data-availability]::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.theme-salon .salon-cover-meta span[data-availability="limited"]::before { background: transparent; outline: 1px solid var(--accent); }
+.theme-salon .salon-cover-meta span[data-availability="unavailable"]::before { background: var(--muted); }
+.theme-salon .salon-cover-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.theme-salon .salon-cover-main { position: relative; min-width: 0; margin: 0; }
+.theme-salon .salon-cover-media { border: 0; border-radius: 0; background: var(--media-bg); }
+.theme-salon .salon-cover-ratio { aspect-ratio: 4 / 5; }
+.theme-salon .salon-cover-credit {
+  position: absolute;
+  top: clamp(0.75rem, 1.6vw, 1.25rem);
+  left: clamp(0.75rem, 1.6vw, 1.25rem);
+  z-index: 2;
+  max-width: calc(100% - 1.5rem);
+  padding: 0.36rem 0.6rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.theme-salon .salon-cover-card {
+  position: relative;
+  z-index: 3;
+  min-width: 0;
+  margin-top: -1.6rem;
+  margin-right: clamp(1.25rem, 6vw, 3rem);
+  padding: 0.9rem 1rem 0 0;
+  background: var(--paper);
+}
+.theme-salon .salon-eyebrow {
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  line-height: 1.7;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.theme-salon .salon-index { color: var(--accent); }
+.theme-salon .salon-name {
+  margin-top: 0.3rem;
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(3rem, 14vw, 5rem);
+  line-height: 0.86;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.theme-salon .salon-cover-headline {
+  margin-top: clamp(0.7rem, 1.5vw, 1.05rem);
+  max-width: 30rem;
+  font-size: clamp(0.94rem, 1.3vw, 1.08rem);
+  line-height: 1.58;
+  color: color-mix(in srgb, var(--ink) 80%, var(--muted));
+}
+.theme-salon .salon-cover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem 1.2rem;
+  margin-top: clamp(1rem, 2vw, 1.4rem);
+}
+.theme-salon .salon-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-width: 100%;
+  min-height: 46px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  padding: 0.6rem 1.2rem;
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease;
+}
+.theme-salon .salon-primary:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+.theme-salon .salon-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding-block: 0.25rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: var(--ink);
+  transition: color 220ms ease, border-color 220ms ease;
+}
+.theme-salon .salon-text-link:hover { border-color: var(--accent); color: var(--accent); }
+.theme-salon .salon-cover-portrait {
+  position: relative;
+  z-index: 2;
+  width: min(62%, 15rem);
+  min-width: 0;
+  margin: 1.5rem 0 0 auto;
+  padding: clamp(0.35rem, 0.8vw, 0.55rem);
+  background: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.theme-salon .salon-cover-portrait .m-media { border: 0; }
+.theme-salon .salon-portrait-ratio { aspect-ratio: 3 / 4; }
+.theme-salon .salon-cover-portrait figcaption {
+  margin-top: 0.45rem;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Main rhythm ------------------------------------------------------------- */
+.theme-salon .salon-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--salon-gap);
+  width: 100%;
+  max-width: var(--salon-max);
+  margin-inline: auto;
+  padding: clamp(4.5rem, 9vw, 8rem) var(--salon-gutter) clamp(3rem, 6vw, 5rem);
+}
+.theme-salon .salon-section-head { margin-bottom: clamp(1.7rem, 4vw, 3rem); }
+.theme-salon .salon-section-head .salon-eyebrow { margin-bottom: 0.5rem; }
+.theme-salon .salon-display-heading {
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(2.7rem, 6.4vw, 5.25rem);
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.theme-salon .salon-display-heading--small { font-size: clamp(2.1rem, 4.6vw, 3.5rem); }
+
+/* About ------------------------------------------------------------------- */
+.theme-salon .salon-about-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.5rem, 4vw, 3rem);
+}
+.theme-salon .salon-about-head .salon-eyebrow { margin-bottom: 0.5rem; }
+.theme-salon .salon-about-title {
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(2.5rem, 5.2vw, 4rem);
+  line-height: 0.92;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.theme-salon .salon-about-body { max-width: 44rem; min-width: 0; }
+.theme-salon .salon-about-lead {
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(1.6rem, 2.8vw, 2.35rem);
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+  text-wrap: pretty;
+}
+.theme-salon .salon-about-para {
+  margin-top: 0.95rem;
+  font-size: 0.94rem;
+  line-height: 1.8;
+  color: color-mix(in srgb, var(--ink) 80%, var(--muted));
+}
+
+/* Highlights -------------------------------------------------------------- */
+.theme-salon .salon-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1.5rem, 4vw, 3rem);
+}
+.theme-salon .salon-stat { min-width: 0; padding-top: 0.85rem; border-top: 1px solid var(--line); }
+.theme-salon .salon-stat dt {
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.13em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.theme-salon .salon-stat dd {
+  margin-top: 0.35rem;
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+}
+
+/* Work mosaic + project notes --------------------------------------------- */
+.theme-salon .salon-mosaic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(2.5rem, 6vw, 4rem);
+}
+.theme-salon .salon-tile { display: block; position: relative; min-width: 0; color: inherit; }
+.theme-salon .salon-tile-frame { display: block; position: relative; overflow: hidden; background: var(--media-bg); }
+.theme-salon .salon-tile-frame .m-media { border: 0; border-radius: 0; }
+.theme-salon .salon-tile-frame .m-media__img {
+  transition: transform 1100ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms ease;
+}
+.theme-salon .salon-tile-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.7rem;
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  max-width: min(92%, 27rem);
+  margin-top: clamp(-2rem, -2.4vw, -1.1rem);
+  margin-left: clamp(0.5rem, 1.2vw, 1rem);
+  padding: 0.55rem 0.85rem;
+  background: var(--paper);
+}
+.theme-salon .salon-tile-no {
+  flex: none;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  line-height: 1.6;
+  color: var(--accent);
+}
+.theme-salon .salon-tile-title {
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(1.25rem, 2vw, 1.6rem);
+  line-height: 1.05;
+  letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+  transition: color 220ms ease;
+}
+.theme-salon .salon-tile-meta {
+  flex-basis: 100%;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.theme-salon .salon-projects {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4rem, 9vw, 7.5rem);
+  margin-top: clamp(4rem, 9vw, 8rem);
+}
+.theme-salon .salon-project { min-width: 0; }
+.theme-salon .salon-project-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  align-items: start;
+  margin-bottom: clamp(1.25rem, 2.8vw, 2.25rem);
+}
+.theme-salon .salon-project-no {
+  padding-top: clamp(0.4rem, 1.2vw, 0.85rem);
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  line-height: 1.6;
+  color: var(--accent);
+}
+.theme-salon .salon-project-heading { min-width: 0; }
+.theme-salon .salon-project-title {
+  margin-top: 0.35rem;
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(2.2rem, 5vw, 4.1rem);
+  line-height: 0.92;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.theme-salon .salon-project-subtitle {
+  margin-top: 0.35rem;
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-style: italic;
+  font-size: clamp(1.1rem, 1.9vw, 1.45rem);
+  line-height: 1.3;
+  color: var(--muted);
+}
+.theme-salon .salon-project-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.5rem, 3.5vw, 2.75rem);
+  align-items: start;
+}
+.theme-salon .salon-project-copy { max-width: 40rem; min-width: 0; }
+.theme-salon .salon-project-lede {
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(1.4rem, 2.3vw, 1.95rem);
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.theme-salon .salon-project-para {
+  font-size: 0.94rem;
+  line-height: 1.8;
+  color: color-mix(in srgb, var(--ink) 80%, var(--muted));
+}
+.theme-salon .salon-project-lede + .salon-project-para,
+.theme-salon .salon-project-para + .salon-project-para { margin-top: 0.8rem; }
+.theme-salon .salon-project-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  margin-top: 1.4rem;
+  border-top: 1px solid var(--line);
+}
+.theme-salon .salon-project-metric { min-width: 0; padding: 0.72rem 0.8rem 0.8rem 0; border-bottom: 1px solid var(--line); }
+.theme-salon .salon-project-metric dt {
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.theme-salon .salon-project-metric dd {
+  margin-top: 0.25rem;
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(1.7rem, 2.8vw, 2.25rem);
+  line-height: 1;
+}
+.theme-salon .salon-project-links { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; margin-top: 0.9rem; }
+.theme-salon .salon-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  min-height: 44px;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 65%, transparent);
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+  transition: color 220ms ease;
+}
+.theme-salon .salon-inline-link:hover { color: var(--accent); }
+.theme-salon .salon-project-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.7rem, 1.6vw, 1.1rem);
+  align-items: start;
+  min-width: 0;
+}
+.theme-salon .salon-gallery-figure { position: relative; margin: 0; min-width: 0; }
+.theme-salon .salon-gallery-figure--offset { margin-top: clamp(1.5rem, 4vw, 2.75rem); }
+.theme-salon .salon-gallery-figure .m-media { border: 0; border-radius: 0; }
+.theme-salon .salon-gallery-figure .m-media__img {
+  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms ease;
+}
+.theme-salon .salon-gallery-caption {
+  display: inline-block;
+  max-width: 94%;
+  position: relative;
+  z-index: 1;
+  margin-top: clamp(-1.25rem, -1.6vw, -0.75rem);
+  margin-left: 0.55rem;
+  padding: 0.3rem 0.55rem;
+  background: var(--paper);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Services ---------------------------------------------------------------- */
+.theme-salon .salon-services { border-top: 1px solid var(--line); }
+.theme-salon .salon-service {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.4rem 1rem;
+  align-items: baseline;
+  padding: clamp(1.1rem, 2.4vw, 1.6rem) 0;
+  border-bottom: 1px solid var(--line);
+}
+.theme-salon .salon-service-no {
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  line-height: 1.7;
+  color: var(--accent);
+}
+.theme-salon .salon-service-main { min-width: 0; }
+.theme-salon .salon-service-name {
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(1.7rem, 2.8vw, 2.35rem);
+  line-height: 1.08;
+  letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+}
+.theme-salon .salon-service-desc {
+  margin-top: 0.35rem;
+  max-width: 42rem;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: color-mix(in srgb, var(--ink) 80%, var(--muted));
+}
+.theme-salon .salon-service-meta {
+  grid-column: 2;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  line-height: 1.7;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Record ------------------------------------------------------------------ */
+.theme-salon .salon-record-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(2rem, 4vw, 3.5rem);
+}
+.theme-salon .salon-record-col { min-width: 0; }
+.theme-salon .salon-record-title {
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(1.8rem, 2.8vw, 2.35rem);
+  line-height: 1.05;
+  letter-spacing: -0.005em;
+}
+.theme-salon .salon-record-list,
+.theme-salon .salon-pub-list { display: flex; flex-direction: column; }
+.theme-salon .salon-record-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.2rem 1rem;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.theme-salon .salon-record-item:last-child,
+.theme-salon .salon-pub:last-child { border-bottom: 0; }
+.theme-salon .salon-record-main { min-width: 0; }
+.theme-salon .salon-record-item-title { font-size: 0.96rem; line-height: 1.45; overflow-wrap: anywhere; }
+.theme-salon .salon-record-item-org { margin-top: 0.15rem; font-size: 0.84rem; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.theme-salon .salon-record-period { font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace); font-size: 0.66rem; letter-spacing: 0.08em; line-height: 1.7; color: var(--muted); }
+.theme-salon .salon-pub { padding: 0.8rem 0; border-bottom: 1px solid var(--line); }
+.theme-salon .salon-pub-title { font-size: 0.96rem; line-height: 1.45; overflow-wrap: anywhere; }
+.theme-salon .salon-pub-meta { margin-top: 0.15rem; font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace); font-size: 0.66rem; letter-spacing: 0.05em; line-height: 1.7; color: var(--muted); overflow-wrap: anywhere; }
+.theme-salon .salon-pub-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 1rem; margin-top: 0.12rem; }
+.theme-salon .salon-pub-plain { font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace); font-size: 0.66rem; letter-spacing: 0.04em; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
+
+/* Testimonials ------------------------------------------------------------ */
+.theme-salon .salon-quotes { display: flex; flex-direction: column; gap: clamp(2.5rem, 6vw, 5rem); }
+.theme-salon .salon-quote { max-width: 52rem; margin: 0; min-width: 0; }
+.theme-salon .salon-quote blockquote p {
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(1.8rem, 3.4vw, 2.8rem);
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  text-wrap: pretty;
+}
+.theme-salon .salon-quote figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.8rem;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: clamp(0.8rem, 1.6vw, 1.25rem);
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.11em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+.theme-salon .salon-quote-author { color: var(--ink); }
+.theme-salon .salon-quote-role { color: var(--muted); }
+
+/* FAQ --------------------------------------------------------------------- */
+.theme-salon .salon-faq { border-top: 1px solid var(--line); }
+.theme-salon .salon-faq-item { border-bottom: 1px solid var(--line); }
+.theme-salon .salon-faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 56px;
+  padding: 0.9rem 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(1.25rem, 2vw, 1.55rem);
+  line-height: 1.25;
+  list-style: none;
+}
+.theme-salon .salon-faq-item summary::-webkit-details-marker { display: none; }
+.theme-salon .salon-faq-item summary::after {
+  content: "+";
+  flex: none;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+.theme-salon .salon-faq-item[open] summary::after { content: "\2212"; }
+.theme-salon .salon-faq-answer {
+  max-width: 60ch;
+  padding: 0 0 1.15rem;
+  font-size: 0.9rem;
+  line-height: 1.75;
+  color: color-mix(in srgb, var(--ink) 80%, var(--muted));
+}
+
+/* Contact + inquiry ------------------------------------------------------- */
+.theme-salon .salon-contact-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.75rem, 4vw, 3rem);
+  align-items: start;
+}
+.theme-salon .salon-contact-copy { display: flex; flex-direction: column; gap: 1.25rem; max-width: 36rem; min-width: 0; }
+.theme-salon .salon-contact-intro {
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-weight: 500;
+  font-size: clamp(1.4rem, 2.3vw, 1.95rem);
+  line-height: 1.3;
+}
+.theme-salon .salon-contact-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; }
+.theme-salon .salon-contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding-block: 0.25rem;
+  border-bottom: 1px solid transparent;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  transition: color 220ms ease, border-color 220ms ease;
+}
+.theme-salon .salon-contact-link:hover { border-color: var(--accent); color: var(--accent); }
+.theme-salon .salon-contact-form { min-width: 0; }
+.theme-salon .salon-contact-form .m-inquiry {
+  padding: clamp(1rem, 2.5vw, 1.6rem);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+}
+.theme-salon .salon-contact-form .m-inquiry input:not([type="checkbox"]),
+.theme-salon .salon-contact-form .m-inquiry select,
+.theme-salon .salon-contact-form .m-inquiry textarea {
+  border-radius: 0;
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--paper) 55%, #ffffff);
+  color: var(--ink);
+  font-family: var(--font-body, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 0.9rem;
+}
+.theme-salon .salon-contact-form .m-inquiry ::placeholder { color: var(--muted); opacity: 0.8; }
+.theme-salon .salon-contact-form .m-inquiry-field label,
+.theme-salon .salon-contact-form .m-inquiry-consent label {
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+}
+.theme-salon .salon-contact-form .m-inquiry-consent { align-items: center; }
+.theme-salon .salon-contact-form .m-inquiry-consent input { flex: none; width: 20px; height: 20px; min-height: 20px; margin-top: 0; }
+.theme-salon .salon-contact-form .m-inquiry-consent label { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.theme-salon .salon-contact-form .m-inquiry-submit {
+  min-height: 46px;
+  border-radius: 0;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Footer ------------------------------------------------------------------ */
+.theme-salon .salon-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  padding-top: clamp(1.4rem, 3vw, 2rem);
+  border-top: 1px solid var(--line);
+}
+.theme-salon .salon-footer-mark { display: flex; align-items: center; gap: 0.85rem; min-width: 0; }
+.theme-salon .salon-footer-avatar { flex: none; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); }
+.theme-salon .salon-footer-name { font-family: var(--font-display, "Cormorant Garamond", Georgia, serif); font-weight: 500; font-size: 1.25rem; line-height: 1.2; }
+.theme-salon .salon-footer-note { margin-top: 0.15rem; font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace); font-size: 0.64rem; letter-spacing: 0.1em; line-height: 1.6; text-transform: uppercase; color: var(--muted); }
+.theme-salon .salon-badge { margin: 0; }
+.theme-salon .salon-badge a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--muted) 40%, transparent);
+  text-underline-offset: 4px;
+}
+.theme-salon .salon-badge a:hover { color: var(--accent); }
+
+/* Motion ------------------------------------------------------------------ */
+.theme-salon [data-reveal] {
+  transition:
+    opacity 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+[data-motion="ready"] .theme-salon [data-reveal]:not(.is-visible) {
+  opacity: 0;
+  transform: translateY(22px);
+}
+.theme-salon [data-reveal="salon-tile"],
+.theme-salon [data-reveal="salon-wipe"] {
+  clip-path: inset(0 0 0 0);
+  transition:
+    clip-path 1100ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 360ms ease;
+  transition-delay: var(--reveal-delay, 0ms);
+}
+[data-motion="ready"] .theme-salon [data-reveal="salon-tile"]:not(.is-visible),
+[data-motion="ready"] .theme-salon [data-reveal="salon-wipe"]:not(.is-visible) {
+  opacity: 1;
+  transform: none;
+}
+[data-motion="ready"] .theme-salon [data-reveal="salon-tile"][data-wipe="left"]:not(.is-visible),
+[data-motion="ready"] .theme-salon [data-reveal="salon-wipe"][data-wipe="left"]:not(.is-visible) { clip-path: inset(0 100% 0 0); }
+[data-motion="ready"] .theme-salon [data-reveal="salon-tile"][data-wipe="right"]:not(.is-visible),
+[data-motion="ready"] .theme-salon [data-reveal="salon-wipe"][data-wipe="right"]:not(.is-visible) { clip-path: inset(0 0 0 100%); }
+[data-motion="ready"] .theme-salon [data-reveal="salon-tile"][data-wipe="bottom"]:not(.is-visible),
+[data-motion="ready"] .theme-salon [data-reveal="salon-wipe"][data-wipe="bottom"]:not(.is-visible) { clip-path: inset(100% 0 0 0); }
+
+@media (hover: hover) {
+  .theme-salon .salon-tile:hover .m-media__img { transform: scale(1.035); }
+  .theme-salon .salon-tile:hover .salon-tile-title { color: var(--accent); }
+  .theme-salon .salon-gallery-figure:hover .m-media__img { transform: scale(1.02); }
+}
+
+@media (min-width: 520px) {
+  .theme-salon .salon-record-item { grid-template-columns: minmax(0, 1fr) auto; }
+  .theme-salon .salon-record-period { padding-top: 0.2rem; text-align: right; }
+}
+
+@media (min-width: 760px) {
+  .theme-salon .salon-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .theme-salon .salon-service { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .theme-salon .salon-service-meta { grid-column: 3; align-self: center; text-align: right; }
+}
+
+@media (min-width: 900px) {
+  .theme-salon .salon-cover-stage {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: clamp(0.75rem, 2vw, 1.5rem);
+    align-items: start;
+  }
+  .theme-salon .salon-cover-main { grid-column: 1 / span 9; grid-row: 1; }
+  .theme-salon .salon-cover-ratio { aspect-ratio: 16 / 11; }
+  .theme-salon .salon-cover-card {
+    grid-column: 1 / span 7;
+    grid-row: 2;
+    margin: clamp(-6rem, -6vw, -2.5rem) 0 0;
+    padding: clamp(1rem, 2vw, 1.75rem) clamp(1.25rem, 2.5vw, 2rem) 0 0;
+  }
+  .theme-salon .salon-name { font-size: clamp(4rem, 7.3vw, 7.4rem); }
+  .theme-salon .salon-cover-portrait {
+    grid-column: 9 / 13;
+    grid-row: 1 / span 2;
+    align-self: end;
+    width: auto;
+    z-index: 4;
+    margin: 0 0 0 clamp(-2.5rem, -3vw, -1rem);
+    padding: clamp(0.4rem, 0.8vw, 0.65rem);
+  }
+  .theme-salon .salon-about-grid {
+    grid-template-columns: minmax(0, 0.34fr) minmax(0, 0.66fr);
+    gap: clamp(2rem, 5vw, 5rem);
+  }
+  .theme-salon .salon-about-head { max-width: 16rem; }
+  .theme-salon .salon-about-body { padding-top: 0.35rem; }
+  .theme-salon .salon-mosaic {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: clamp(1rem, 2.5vw, 2rem);
+    row-gap: clamp(3rem, 7vw, 6rem);
+    align-items: start;
+  }
+  .theme-salon .salon-tile:nth-child(6n + 1) { grid-column: 1 / span 7; }
+  .theme-salon .salon-tile:nth-child(6n + 2) { grid-column: 9 / span 4; margin-top: clamp(3rem, 8vw, 8rem); }
+  .theme-salon .salon-tile:nth-child(6n + 3) { grid-column: 2 / span 5; }
+  .theme-salon .salon-tile:nth-child(6n + 4) { grid-column: 8 / span 5; margin-top: clamp(2rem, 5vw, 5rem); }
+  .theme-salon .salon-tile:nth-child(6n + 5) { grid-column: 1 / span 6; }
+  .theme-salon .salon-tile:nth-child(6n + 6) { grid-column: 8 / span 4; margin-top: clamp(2rem, 4vw, 4rem); }
+  .theme-salon .salon-project-body--split { grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr); }
+  .theme-salon .salon-record-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+  .theme-salon .salon-quote:nth-child(even) { margin-left: auto; padding-left: clamp(3rem, 10vw, 8rem); }
+}
+
+@media (min-width: 960px) {
+  .theme-salon .salon-contact-grid--form { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-salon [data-reveal] { transition: none !important; }
+  [data-motion="ready"] .theme-salon [data-reveal]:not(.is-visible) {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+  .theme-salon .m-media__img { transform: none !important; transition: none !important; }
+  .theme-salon .salon-skip { transition: none !important; }
+}

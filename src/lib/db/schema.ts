@@ -59,7 +59,7 @@ export const portfolios = sqliteTable(
       .unique()
       .references(() => users.id, { onDelete: "cascade" }),
     slug: text("slug").notNull().unique(), // ^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$
-    themeId: text("theme_id").$type<ThemeId>().notNull().default("precision-index"),
+    themeId: text("theme_id").$type<ThemeId>().notNull().default("aurelia"),
     draftJson: text("draft_json", { mode: "json" }).$type<PortfolioSchemaV1>().notNull(),
     publishedJson: text("published_json", { mode: "json" }).$type<PortfolioSchemaV1>(),
     isPublished: integer("is_published", { mode: "boolean" }).notNull().default(false),

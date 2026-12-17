@@ -378,7 +378,7 @@ describe("createPortfolioForUser", () => {
   it("returns 403 PLAN_UPGRADE_REQUIRED for a Free user with a Pro theme", async () => {
     const { deps, portfolioRepo } = makeDeps();
     const proProfile = makeValidProfile({
-      theme: { id: "editorial-profile", accentColor: "#0F172A", hideFooterBadge: false },
+      theme: { id: "nocturne", accentColor: "#0F172A", hideFooterBadge: false },
     });
     const outcome = await createPortfolioForUser(
       deps,
@@ -394,7 +394,7 @@ describe("createPortfolioForUser", () => {
   it("with normalizeForPlan:true persists the normalized profile + notice", async () => {
     const { deps, portfolioRepo } = makeDeps();
     const proProfile = makeValidProfile({
-      theme: { id: "gallery-room", accentColor: "#0F172A", hideFooterBadge: true },
+      theme: { id: "salon", accentColor: "#0F172A", hideFooterBadge: true },
       work: { enabled: true, items: makeWorkItems(6) },
     });
     const outcome = await createPortfolioForUser(
@@ -406,7 +406,7 @@ describe("createPortfolioForUser", () => {
     const notices = outcome.body.normalizedNotice as string[];
     expect(notices.length).toBeGreaterThanOrEqual(2);
     const stored = await portfolioRepo.getByUserId("user_free");
-    expect(stored?.draftJson.theme.id).toBe("precision-index");
+    expect(stored?.draftJson.theme.id).toBe("aurelia");
     expect(stored?.draftJson.theme.hideFooterBadge).toBe(false);
     expect(stored?.draftJson.work.items).toHaveLength(4);
   });
@@ -415,7 +415,7 @@ describe("createPortfolioForUser", () => {
     const { deps, userRepo } = makeDeps();
     await userRepo.upsertUser({ id: "user_pro", email: "pro@example.com", plan: "pro" });
     const proProfile = makeValidProfile({
-      theme: { id: "editorial-profile", accentColor: "#172554", hideFooterBadge: true },
+      theme: { id: "nocturne", accentColor: "#172554", hideFooterBadge: true },
       work: { enabled: true, items: makeWorkItems(6) },
     });
     const outcome = await createPortfolioForUser(
@@ -426,7 +426,7 @@ describe("createPortfolioForUser", () => {
     expect(outcome.status).toBe(201);
     expect(outcome.body.normalizedNotice).toBeUndefined();
     const portfolio = outcome.body.portfolio as PortfolioRecord;
-    expect(portfolio.draftJson.theme.id).toBe("editorial-profile");
+    expect(portfolio.draftJson.theme.id).toBe("nocturne");
     expect(portfolio.draftJson.work.items).toHaveLength(6);
   });
 
@@ -469,16 +469,16 @@ describe("getPortfolioForUser", () => {
     const row = [...portfolioRepo.rows.values()][0];
     const legacyProfile = {
       ...row.draftJson,
-      theme: { ...row.draftJson.theme, id: "editorial-serif" },
+      theme: { ...row.draftJson.theme, id: "aurelia" },
       work: { ...row.draftJson.work, items: makeWorkItems(6) },
     };
-    portfolioRepo.rows.set(row.id, { ...row, themeId: "editorial-serif" as never, draftJson: legacyProfile as never });
+    portfolioRepo.rows.set(row.id, { ...row, themeId: "aurelia" as never, draftJson: legacyProfile as never });
 
     const outcome = await getPortfolioForUser(deps, auth);
     expect(outcome.status).toBe(200);
-    expect(outcome.body.portfolio?.draftJson.theme.id).toBe("precision-index");
+    expect(outcome.body.portfolio?.draftJson.theme.id).toBe("aurelia");
     expect(outcome.body.portfolio?.draftJson.work.items).toHaveLength(4);
-    expect(outcome.body.portfolio?.themeId).toBe("precision-index");
+    expect(outcome.body.portfolio?.themeId).toBe("aurelia");
   });
 
   it("rejects gallery URLs outside the assets allowlist", async () => {
@@ -712,14 +712,14 @@ describe("getPortfolioForUser", () => {
     const row = [...portfolioRepo.rows.values()][0];
     const legacyProfile = {
       ...row.draftJson,
-      theme: { ...row.draftJson.theme, id: "warm-minimal" },
+      theme: { ...row.draftJson.theme, id: "aurelia" },
     };
-    portfolioRepo.rows.set(row.id, { ...row, themeId: "warm-minimal" as never, draftJson: legacyProfile as never });
+    portfolioRepo.rows.set(row.id, { ...row, themeId: "aurelia" as never, draftJson: legacyProfile as never });
 
     const outcome = await getPortfolioForUser(deps, auth);
     expect(outcome.status).toBe(200);
-    expect(outcome.body.portfolio?.draftJson.theme.id).toBe("field-notes");
-    expect(outcome.body.portfolio?.themeId).toBe("field-notes");
+    expect(outcome.body.portfolio?.draftJson.theme.id).toBe("aurelia");
+    expect(outcome.body.portfolio?.themeId).toBe("aurelia");
   });
 });
 
@@ -750,7 +750,7 @@ describe("updatePortfolioForUser", () => {
     expect(bad.status).toBe(400);
 
     const proTheme = makeValidProfile({
-      theme: { id: "gallery-room", accentColor: "#0F172A", hideFooterBadge: false },
+      theme: { id: "salon", accentColor: "#0F172A", hideFooterBadge: false },
     });
     const forbidden = await updatePortfolioForUser(deps, auth, { draftJson: proTheme });
     expect(forbidden.status).toBe(403);
@@ -855,7 +855,7 @@ describe("publish / unpublish", () => {
       userId: "user_free",
       slug: "free-user",
       draftJson: makeValidProfile({
-        theme: { id: "editorial-profile", accentColor: "#172554", hideFooterBadge: false },
+        theme: { id: "nocturne", accentColor: "#172554", hideFooterBadge: false },
       }),
     });
     const outcome = await publishPortfolioForUser(deps, {

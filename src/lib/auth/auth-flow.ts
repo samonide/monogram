@@ -53,7 +53,8 @@ export function parseAuthHandle(raw: string | null | undefined): string | null {
 /**
  * Pick the safe post-auth destination:
  * 1. explicit same-origin redirect_url (e.g. /dashboard?onboarding=claim)
- * 2. /wizard?handle=<slug> when a valid handle came from the marketing claim box
+ * 2. /dashboard?onboarding=1&handle=<slug> when a valid handle came from the
+ *    marketing claim box, so the signed-in dashboard starts its setup modal
  * 3. fallback (/dashboard by default)
  */
 export function resolvePostAuthRedirect(
@@ -65,6 +66,8 @@ export function resolvePostAuthRedirect(
   const explicit = sanitizeAuthRedirectUrl(params.get("redirect_url"), origin);
   if (explicit) return explicit;
   const handle = parseAuthHandle(params.get("handle"));
-  if (handle) return `/wizard?handle=${encodeURIComponent(handle)}`;
+  if (handle) {
+    return `/dashboard?onboarding=1&handle=${encodeURIComponent(handle)}`;
+  }
   return fallback;
 }

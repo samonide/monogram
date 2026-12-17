@@ -28,7 +28,7 @@ function makePortfolio(overrides: { inquiry?: unknown; isPublished?: boolean } =
     id: "p1",
     userId: "u1",
     slug: "jane-doe",
-    themeId: "precision-index",
+    themeId: "aurelia",
     draftJson: profile,
     publishedJson: profile,
     isPublished: overrides.isPublished ?? true,

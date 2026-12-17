@@ -114,7 +114,7 @@ describe("Dashboard editor wiring", () => {
       expect(html).toContain(label);
     }
     expect(html).toContain("Jane Doe");
-    expect(html).toContain("Precision Index");
+    expect(html).toContain("Aurelia");
     expect(html).toContain("monogram-cv.pages.dev/p/jane-doe");
     expect(html).not.toContain("jane-doe.monogram-cv.pages.dev");
     expect(html).not.toContain(legacyDomain);

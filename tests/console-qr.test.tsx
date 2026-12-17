@@ -102,14 +102,23 @@ describe("SectionEditor SSR render", () => {
 });
 
 describe("LivePreview SSR render", () => {
-  it("renders all 4 theme switcher buttons (Pro badged) and the live theme", () => {
+  it("renders all 9 theme switcher buttons (Pro badged) and the live theme", () => {
     const html = render(
       <LivePreview profile={makeValidProfile()} plan="free" onChange={() => undefined} />,
     );
-    expect(html).toContain("Precision Index");
-    expect(html).toContain("Field Notes");
-    expect(html).toContain("Gallery Room");
-    expect(html).toContain("Editorial Profile");
+    for (const name of [
+      "Aurelia",
+      "Meridian",
+      "Monograph",
+      "Nocturne",
+      "Folio",
+      "Salon",
+      "Dossier",
+      "Kinetic",
+      "Signal",
+    ]) {
+      expect(html).toContain(name);
+    }
     expect(html).toContain("Pro");
     expect(html).toContain("Jane Doe");
     expect(html).toContain("Desktop");

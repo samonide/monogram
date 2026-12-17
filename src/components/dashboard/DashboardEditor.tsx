@@ -14,7 +14,7 @@ import {
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900";
 const secondaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
-const primaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 ${focusRing}`;
+const primaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--mk-accent)] px-5 py-2 text-sm font-semibold text-white hover:bg-[var(--mk-accent-strong)] disabled:opacity-40 ${focusRing}`;
 const quietDangerBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40 ${focusRing}`;
 
 export interface DashboardEditorProps {
@@ -99,7 +99,7 @@ export function DashboardEditor({
 
   return (
     <div class="space-y-5">
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <section class="rounded-[22px] border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgb(26_23_20/0.04)] sm:p-6">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
             <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">
@@ -109,7 +109,7 @@ export function DashboardEditor({
               <span class="break-all">{appHost}{buildPortfolioPath(slug)}</span>
               <span
                 class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                  isPublished ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
+                  isPublished ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-[var(--mk-body)]"
                 }`}
               >
                 {statusLabel}
@@ -218,7 +218,7 @@ export function DashboardEditor({
               onClick={() => onSectionChange(section.id)}
               class={`min-h-[44px] shrink-0 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
                 active
-                  ? "bg-slate-900 text-white"
+                  ? "bg-[var(--mk-accent-soft)] text-[var(--mk-accent-strong)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--mk-accent)_18%,transparent)]"
                   : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               } ${focusRing}`}
             >
@@ -264,7 +264,7 @@ export function DashboardEditor({
             event.preventDefault();
             closePreview();
           }}
-          class="fixed inset-0 z-50 m-0 h-full max-h-none w-full max-w-none overflow-y-auto border-0 bg-slate-50 p-4 backdrop:bg-slate-900/40 lg:hidden"
+        class="fixed inset-0 z-50 m-0 h-full max-h-none w-full max-w-none overflow-y-auto border-0 bg-[var(--mk-paper)] p-4 backdrop:bg-slate-900/40 lg:hidden"
         >
           <div class="mb-3 flex items-center justify-between gap-3">
             <h2 class="text-lg font-bold text-slate-900">Preview</h2>

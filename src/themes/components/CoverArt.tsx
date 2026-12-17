@@ -1,10 +1,6 @@
-import type { PortfolioSchemaV1 } from "../../lib/schema/portfolio";
+import type { PortfolioSchemaV1, ThemeId } from "../../lib/schema/portfolio";
 
-export type CoverVariant =
-  | "precision-index"
-  | "field-notes"
-  | "gallery-room"
-  | "editorial-profile";
+export type CoverVariant = ThemeId;
 
 function safeAccent(accentColor?: string): string {
   return accentColor && /^#[0-9A-Fa-f]{6}$/.test(accentColor.trim())
@@ -132,11 +128,11 @@ export interface CoverArtProps {
   className?: string;
 }
 
-/** Deterministic inline-SVG cover artwork — never <img>, aria-hidden. */
+/** Deterministic inline-SVG cover artwork — never an image element, aria-hidden. */
 export function CoverArt({
   accentColor,
   color,
-  variant = "precision-index",
+  variant = "aurelia",
   index = 0,
   seed,
   class: cls,
@@ -156,10 +152,12 @@ export function CoverArt({
       class={cls ?? className ?? "h-full w-full"}
       role="presentation"
     >
-      {variant === "field-notes" && <FieldNotesArt accent={accent} i={i} />}
-      {variant === "gallery-room" && <GalleryArt accent={accent} i={i} />}
-      {variant === "editorial-profile" && <EditorialArt accent={accent} i={i} />}
-      {(variant === "precision-index" || !variant) && <PrecisionArt accent={accent} i={i} />}
+      {(variant === "meridian" || variant === "folio" || variant === "dossier" || !variant) && (
+        <PrecisionArt accent={accent} i={i} />
+      )}
+      {(variant === "monograph" || variant === "signal") && <FieldNotesArt accent={accent} i={i} />}
+      {(variant === "nocturne" || variant === "salon") && <GalleryArt accent={accent} i={i} />}
+      {(variant === "aurelia" || variant === "kinetic") && <EditorialArt accent={accent} i={i} />}
     </svg>
   );
 }

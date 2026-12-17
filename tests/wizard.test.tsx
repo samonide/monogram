@@ -329,7 +329,7 @@ describe("createInitialWizardForm / applyPresetSelection", () => {
 
   it("defaults to the general preset", () => {
     expect(createInitialWizardForm().preset).toBe("general");
-    expect(createInitialWizardForm().themeId).toBe("precision-index");
+    expect(createInitialWizardForm().themeId).toBe("aurelia");
   });
 
   it("applyPresetSelection switches preset/theme/order for all 6 while preserving entered details", () => {
@@ -545,7 +545,7 @@ describe("buildProfileFromWizardForm", () => {
     expect(profile.work.titleOverride).toBe(ROLE_PRESETS.doctor.workLabel);
     expect(profile.services.titleOverride).toBe(ROLE_PRESETS.doctor.servicesLabel);
     expect(profile.sectionOrder).toEqual(ROLE_PRESETS.doctor.defaultSectionOrder);
-    expect(profile.theme.id).toBe("field-notes");
+    expect(profile.theme.id).toBe("aurelia");
     expect(profile.theme.hideFooterBadge).toBe(false);
   });
 
@@ -641,7 +641,7 @@ describe("PreSignupPreview (SSR)", () => {
     expect(html).toContain("Pro");
     expect(html).toContain("Desktop");
     expect(html).toContain("Mobile");
-    // Real theme component rendered live (doctor default = field-notes).
+    // Real theme component rendered live (doctor default = aurelia).
     expect(html).toContain("Dr. Jane Doe");
     expect(html).toContain("Built with Monogram"); // showBadge=true in preview
   });
@@ -692,14 +692,14 @@ describe("preview avatar isolation (MonogramAvatar + themes + tenant)", () => {
         },
       },
     };
-    const Component = THEME_REGISTRY["precision-index"].Component;
+    const Component = THEME_REGISTRY["aurelia"].Component;
     const withPreview = render(
       <Component profile={profile} showBadge={true} previewAvatarDataUrl={VALID_WEBP} />,
     );
     expect(withPreview).toContain("https://monogram-cv.pages.dev/media/users/u1/avatar.webp");
     expect(withPreview).not.toContain(VALID_WEBP);
 
-    const monogramProfile = buildDefaultPreviewProfile("doctor", "precision-index");
+    const monogramProfile = buildDefaultPreviewProfile("doctor", "aurelia");
     const previewed = render(
       <Component profile={monogramProfile} showBadge={true} previewAvatarDataUrl={VALID_WEBP} />,
     );

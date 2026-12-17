@@ -2,32 +2,40 @@
  * Explicit migration map for legacy theme ids (old built-in themes and the
  * retired Studio catalog). Old profiles are persisted in D1/KV with legacy
  * ids, so every load path migrates through this one module before schema
- * validation. Unknown ids fall back to the free Precision Index theme.
+ * validation. Unknown ids fall back to the default theme.
  */
 export const NEW_THEME_IDS = [
-  "precision-index",
-  "field-notes",
-  "gallery-room",
-  "editorial-profile",
+  "aurelia",
+  "meridian",
+  "monograph",
+  "nocturne",
+  "folio",
+  "salon",
+  "dossier",
+  "kinetic",
+  "signal",
 ] as const;
 export type ThemeId = (typeof NEW_THEME_IDS)[number];
 
-export const FREE_THEME_IDS: readonly ThemeId[] = ["precision-index", "field-notes"];
+export const FREE_THEME_IDS: readonly ThemeId[] = ["aurelia", "meridian", "monograph"];
 export const ALL_THEME_IDS: readonly ThemeId[] = NEW_THEME_IDS;
-export const DEFAULT_THEME_ID: ThemeId = "precision-index";
+export const DEFAULT_THEME_ID: ThemeId = "aurelia";
 
 /** Old built-in themes + all 6 retired Studio themes. */
 export const LEGACY_THEME_ID_MAP: Readonly<Record<string, ThemeId>> = {
-  "clean-swiss": "precision-index",
-  "compact-showcase": "field-notes",
-  "editorial-serif": "editorial-profile",
-  "warm-minimal": "field-notes",
-  monograph: "precision-index",
-  obsidian: "precision-index",
-  atelier: "precision-index",
-  broadsheet: "precision-index",
-  galleria: "precision-index",
-  archival: "precision-index",
+  "precision-index": "meridian",
+  "field-notes": "monograph",
+  "gallery-room": "salon",
+  "editorial-profile": "aurelia",
+  "clean-swiss": "meridian",
+  "compact-showcase": "folio",
+  "editorial-serif": "aurelia",
+  "warm-minimal": "aurelia",
+  obsidian: "nocturne",
+  atelier: "salon",
+  broadsheet: "aurelia",
+  galleria: "salon",
+  archival: "monograph",
 };
 
 export function isNewThemeId(value: unknown): value is ThemeId {

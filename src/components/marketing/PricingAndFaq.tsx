@@ -5,7 +5,7 @@ import {
 } from "./marketing-data";
 
 const FREE_FEATURES = [
-  "Precision Index & Field Notes themes",
+  "Aurelia, Meridian & Monograph themes",
   "Up to 4 work items",
   "One portfolio at monogram-cv.pages.dev/p/your-name",
   "Automatic HTTPS on your monogram-cv.pages.dev page",
@@ -15,7 +15,7 @@ const FREE_FEATURES = [
 
 const PRO_FEATURES = [
   "Everything in Free, plus:",
-  "Gallery Room & Editorial Profile themes",
+  "Nocturne, Folio, Salon, Dossier, Kinetic & Signal themes",
   "Up to 8 work items",
   "Custom domain via CNAME with automatic HTTPS",
   "Hide the Monogram footer badge",
@@ -115,7 +115,7 @@ export function PricingSection() {
                 </span>
               </div>
               <p class="mt-2 text-[14px] leading-[1.55] text-slate-300">
-                Both Pro themes, a custom domain, and unbranded publishing — launching later.
+                All six Pro themes, a custom domain, and unbranded publishing — launching later.
               </p>
               <p class="mt-6 text-[13px] font-medium text-blue-300">
                 Paid plans are coming soon. Your Free page works today.

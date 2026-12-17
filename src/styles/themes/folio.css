@@ -1,0 +1,722 @@
+/* Folio — quiet CV dossier theme.
+   All selectors are scoped under .theme-folio. */
+
+.theme-folio {
+  --folio-gutter: clamp(1rem, 3.2vw, 3rem);
+  --folio-max: 76rem;
+  min-height: 100vh;
+  overflow-x: hidden;
+  overflow-x: clip;
+  background: var(--paper, #fdfcfa);
+  color: var(--ink, #111111);
+  font-family: var(--font-body, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.theme-folio *,
+.theme-folio *::before,
+.theme-folio *::after { box-sizing: border-box; }
+.theme-folio :is(h1, h2, h3, p, dl, dd, figure, blockquote, figcaption) { margin: 0; }
+.theme-folio :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
+.theme-folio a { color: inherit; text-decoration: none; }
+.theme-folio :is(button, input, select, textarea) { font: inherit; }
+.theme-folio ::selection { background: var(--accent); color: var(--accent-ink); }
+.theme-folio section[id] { scroll-margin-top: 1rem; }
+.theme-folio :is(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-folio .folio-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Skip link --------------------------------------------------------------- */
+.theme-folio .folio-skip {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transform: translateY(-180%);
+}
+.theme-folio .folio-skip:focus { transform: translateY(0); }
+
+/* Sheet + header ---------------------------------------------------------- */
+.theme-folio .folio-sheet {
+  position: relative;
+  width: 100%;
+  max-width: var(--folio-max);
+  margin-inline: auto;
+  padding: clamp(1.15rem, 3vw, 2.5rem) var(--folio-gutter) clamp(1rem, 2.4vw, 1.75rem);
+}
+.theme-folio .folio-sheet::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--folio-gutter);
+  width: clamp(2.5rem, 5vw, 4rem);
+  height: 3px;
+  background: var(--accent);
+}
+.theme-folio .folio-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(5.25rem, 21vw, 9.75rem);
+  gap: clamp(1rem, 3vw, 2.5rem);
+  align-items: start;
+  padding-top: clamp(1.35rem, 3.4vw, 2.6rem);
+  padding-bottom: clamp(1.25rem, 2.8vw, 2rem);
+  border-bottom: 1px solid var(--ink);
+}
+.theme-folio .folio-header-main { min-width: 0; }
+.theme-folio .folio-masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+}
+.theme-folio .folio-seal {
+  flex: none;
+  border-radius: 0;
+  object-fit: cover;
+  border: 1px solid var(--line);
+}
+.theme-folio .folio-kicker {
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.theme-folio .folio-availability {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.theme-folio .folio-status-dot { flex: none; width: 5px; height: 5px; background: var(--accent); }
+.theme-folio .folio-availability[data-availability="limited"] .folio-status-dot { background: transparent; outline: 1px solid var(--accent); }
+.theme-folio .folio-availability[data-availability="unavailable"] .folio-status-dot { background: var(--muted); }
+.theme-folio .folio-name {
+  margin-top: 0.65rem;
+  font-family: var(--font-display, "Syne", ui-sans-serif, sans-serif);
+  font-size: clamp(2.1rem, 5vw, 4rem);
+  font-weight: 700;
+  line-height: 0.94;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.theme-folio .folio-headline {
+  margin-top: 0.5rem;
+  font-size: clamp(0.98rem, 1.5vw, 1.18rem);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+}
+.theme-folio .folio-identity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.6rem;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.theme-folio .folio-location { display: inline-flex; align-items: center; gap: 0.3rem; }
+.theme-folio .folio-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.9rem;
+  margin-top: 0.95rem;
+}
+.theme-folio .folio-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  max-width: 100%;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  padding: 0.5rem 0.95rem;
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+.theme-folio .folio-action:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+.theme-folio .folio-header-link,
+.theme-folio .folio-contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  min-height: 44px;
+  padding-block: 0.2rem;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.05em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--line) 85%, transparent);
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+  transition: color 200ms ease;
+}
+.theme-folio .folio-header-link:hover,
+.theme-folio .folio-contact-link:hover { color: var(--accent); }
+.theme-folio .folio-photo { min-width: 0; }
+.theme-folio .folio-photo-media { border-color: var(--line); border-radius: 0; }
+
+/* Body layout ------------------------------------------------------------- */
+.theme-folio .folio-main {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2.25rem, 5vw, 3.5rem);
+  padding-top: clamp(1.4rem, 3.2vw, 2.25rem);
+}
+.theme-folio .folio-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.75rem, 4vw, 2.75rem);
+  align-items: start;
+}
+.theme-folio .folio-side,
+.theme-folio .folio-chron {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.35rem, 2.8vw, 2rem);
+  min-width: 0;
+}
+.theme-folio .folio-section { min-width: 0; }
+.theme-folio .folio-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin-bottom: clamp(0.7rem, 1.5vw, 1rem);
+  padding-bottom: 0.32rem;
+  border-bottom: 1px solid var(--line);
+}
+.theme-folio .folio-section-no {
+  flex: none;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  line-height: 1.7;
+  color: var(--accent);
+}
+.theme-folio .folio-section-title {
+  font-family: var(--font-display, "Syne", ui-sans-serif, sans-serif);
+  font-size: clamp(1.02rem, 1.5vw, 1.2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.theme-folio .folio-chron .folio-section-title { font-size: clamp(1.22rem, 1.9vw, 1.5rem); }
+
+/* Side column ------------------------------------------------------------- */
+.theme-folio .folio-prose p {
+  font-size: 0.86rem;
+  line-height: 1.66;
+  color: color-mix(in srgb, var(--ink) 82%, var(--muted));
+  overflow-wrap: anywhere;
+}
+.theme-folio .folio-prose p:first-child { color: var(--ink); }
+.theme-folio .folio-prose p + p { margin-top: 0.7rem; }
+.theme-folio .folio-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+.theme-folio .folio-figure {
+  padding: 0.6rem 0.65rem 0.66rem;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.theme-folio .folio-figure dt {
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.theme-folio .folio-figure dd {
+  margin-top: 0.25rem;
+  font-family: var(--font-display, "Syne", ui-sans-serif, sans-serif);
+  font-size: clamp(1.25rem, 2.1vw, 1.65rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.theme-folio .folio-services { display: flex; flex-direction: column; }
+.theme-folio .folio-service { padding: 0.68rem 0; border-top: 1px solid var(--line); }
+.theme-folio .folio-service:first-child { padding-top: 0; border-top: 0; }
+.theme-folio .folio-service:last-child { padding-bottom: 0; }
+.theme-folio .folio-service-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.15rem 0.65rem;
+}
+.theme-folio .folio-service-name { font-size: 0.86rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.theme-folio .folio-service-meta {
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.theme-folio .folio-service-desc { margin-top: 0.25rem; font-size: 0.8rem; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
+
+/* Chronology: work entries ------------------------------------------------- */
+.theme-folio .folio-entries { display: flex; flex-direction: column; }
+.theme-folio .folio-entry-wrap {
+  padding: clamp(0.85rem, 1.9vw, 1.15rem) 0;
+  border-top: 1px solid var(--line);
+}
+.theme-folio .folio-entry-wrap:first-child { padding-top: 0; border-top: 0; }
+.theme-folio .folio-entry-wrap:last-child { padding-bottom: 0; }
+.theme-folio .folio-entry { display: grid; gap: 0.6rem; min-width: 0; }
+.theme-folio .folio-entry-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.85rem;
+  align-items: start;
+}
+.theme-folio .folio-entry-period {
+  grid-column: 1 / -1;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.theme-folio .folio-entry-heading { grid-column: 1; min-width: 0; }
+.theme-folio .folio-entry-title {
+  font-family: var(--font-display, "Syne", ui-sans-serif, sans-serif);
+  font-size: clamp(1.06rem, 1.7vw, 1.34rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.theme-folio .folio-entry-org { margin-top: 0.2rem; font-size: 0.76rem; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.theme-folio .folio-entry-thumb { grid-column: 2; width: clamp(3.6rem, 9vw, 5.1rem); margin: 0; align-self: start; }
+.theme-folio .folio-entry-thumb .m-media { border-radius: 0; border-color: var(--line); }
+.theme-folio .folio-entry-copy { min-width: 0; }
+.theme-folio .folio-entry-desc { font-size: 0.88rem; line-height: 1.62; color: var(--ink); overflow-wrap: anywhere; }
+.theme-folio .folio-entry-body { margin-top: 0.5rem; }
+.theme-folio .folio-entry-body p {
+  font-size: 0.82rem;
+  line-height: 1.66;
+  color: color-mix(in srgb, var(--ink) 80%, var(--muted));
+  overflow-wrap: anywhere;
+}
+.theme-folio .folio-entry-body p + p { margin-top: 0.45rem; }
+.theme-folio .folio-entry-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  margin-top: 0.7rem;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.theme-folio .folio-entry-metric { padding: 0.48rem 0.65rem 0.52rem 0; }
+.theme-folio .folio-entry-metric dt {
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.theme-folio .folio-entry-metric dd {
+  margin-top: 0.18rem;
+  font-family: var(--font-display, "Syne", ui-sans-serif, sans-serif);
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.theme-folio .folio-entry-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+.theme-folio .folio-entry-gallery .m-media { border-radius: 0; border-color: var(--line); }
+.theme-folio .folio-figcaption { margin-top: 0.28rem; font-size: 0.7rem; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.theme-folio .folio-entry-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.95rem; margin-top: 0.35rem; }
+.theme-folio .folio-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-height: 44px;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.05em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+  transition: color 200ms ease;
+}
+.theme-folio .folio-inline-link:hover { color: var(--accent); }
+
+/* Chronology: credentials table ------------------------------------------- */
+.theme-folio .folio-table-wrap { min-width: 0; }
+.theme-folio .folio-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; line-height: 1.55; }
+.theme-folio .folio-table thead th {
+  padding: 0 0.6rem 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.theme-folio .folio-table tbody th,
+.theme-folio .folio-table td {
+  padding: 0.6rem 0.6rem 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.theme-folio .folio-table tbody tr:last-child th,
+.theme-folio .folio-table tbody tr:last-child td { border-bottom: 0; }
+.theme-folio .folio-table tbody th { font-weight: 700; }
+.theme-folio .folio-table td:last-child { color: var(--muted); }
+.theme-folio .folio-table-period {
+  width: 5.2rem;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.05em;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+@media (max-width: 639px) {
+  .theme-folio .folio-table,
+  .theme-folio .folio-table tbody,
+  .theme-folio .folio-table tr,
+  .theme-folio .folio-table th,
+  .theme-folio .folio-table td { display: block; width: auto; }
+  .theme-folio .folio-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .theme-folio .folio-table tbody tr { padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  .theme-folio .folio-table tbody tr:last-child { padding-bottom: 0; border-bottom: 0; }
+  .theme-folio .folio-table tbody th,
+  .theme-folio .folio-table td { padding: 0; border: 0; text-align: left; }
+  .theme-folio .folio-table td.folio-table-period { width: auto; }
+  .theme-folio .folio-table tbody th,
+  .theme-folio .folio-table td { margin-top: 0.3rem; }
+  .theme-folio .folio-table tbody th:first-child,
+  .theme-folio .folio-table td.folio-table-period { margin-top: 0; }
+  .theme-folio .folio-table td::before,
+  .theme-folio .folio-table tbody th::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.06rem;
+    font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+    font-size: 0.64rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+}
+
+/* Chronology: publications, references, questions ------------------------- */
+.theme-folio .folio-pubs { display: flex; flex-direction: column; }
+.theme-folio .folio-pub {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  gap: 0.45rem;
+  padding: 0.58rem 0;
+  border-top: 1px solid var(--line);
+}
+.theme-folio .folio-pub:first-child { padding-top: 0; border-top: 0; }
+.theme-folio .folio-pub:last-child { padding-bottom: 0; }
+.theme-folio .folio-pub-no {
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.64rem;
+  letter-spacing: 0.05em;
+  line-height: 1.95;
+  color: var(--accent);
+}
+.theme-folio .folio-pub-main { min-width: 0; }
+.theme-folio .folio-pub-title { font-size: 0.86rem; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.theme-folio .folio-pub-meta { margin-top: 0.12rem; font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace); font-size: 0.64rem; letter-spacing: 0.04em; line-height: 1.65; color: var(--muted); overflow-wrap: anywhere; }
+.theme-folio .folio-pub-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.85rem; margin-top: 0.1rem; }
+.theme-folio .folio-pub-plain { font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace); font-size: 0.64rem; letter-spacing: 0.03em; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
+.theme-folio .folio-quotes { display: flex; flex-direction: column; gap: 0.95rem; }
+.theme-folio .folio-quote { padding: 0.05rem 0 0.05rem 0.8rem; border-left: 2px solid var(--accent); }
+.theme-folio .folio-quote blockquote p { font-size: 0.85rem; line-height: 1.66; color: var(--ink); overflow-wrap: anywhere; }
+.theme-folio .folio-quote figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  margin-top: 0.35rem;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.64rem;
+  letter-spacing: 0.07em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.theme-folio .folio-quote-author { color: var(--ink); }
+.theme-folio .folio-faq { border-top: 1px solid var(--line); }
+.theme-folio .folio-details { border-bottom: 1px solid var(--line); }
+.theme-folio .folio-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  min-height: 44px;
+  padding: 0.5rem 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.5;
+  list-style: none;
+}
+.theme-folio .folio-details summary::-webkit-details-marker { display: none; }
+.theme-folio .folio-details summary::after {
+  content: "+";
+  flex: none;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.78rem;
+  color: var(--accent);
+}
+.theme-folio .folio-details[open] summary::after { content: "\2212"; }
+.theme-folio .folio-details-answer { padding: 0 0 0.7rem; font-size: 0.8rem; line-height: 1.66; color: color-mix(in srgb, var(--ink) 80%, var(--muted)); overflow-wrap: anywhere; }
+
+/* Contact ----------------------------------------------------------------- */
+.theme-folio .folio-contact {
+  padding-top: clamp(1.4rem, 3vw, 2rem);
+  border-top: 1px solid var(--ink);
+}
+.theme-folio .folio-contact .folio-section-head { margin-bottom: clamp(0.9rem, 2vw, 1.25rem); padding-bottom: 0; border-bottom: 0; }
+.theme-folio .folio-contact-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.25rem, 3vw, 2.25rem);
+  align-items: start;
+}
+.theme-folio .folio-contact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.9rem; }
+.theme-folio .folio-contact-form { min-width: 0; }
+.theme-folio .folio-contact-intro { margin-bottom: 0.8rem; max-width: 44rem; font-size: 0.86rem; line-height: 1.65; color: var(--muted); overflow-wrap: anywhere; }
+.theme-folio .folio-contact-form .m-inquiry {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface, #f7f4ee);
+  color: var(--ink);
+  font-family: var(--font-body, "Plus Jakarta Sans", ui-sans-serif, sans-serif);
+}
+.theme-folio .folio-contact-form .m-inquiry input:not([type="checkbox"]),
+.theme-folio .folio-contact-form .m-inquiry select,
+.theme-folio .folio-contact-form .m-inquiry textarea {
+  border-radius: 0;
+  border-color: var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body, "Plus Jakarta Sans", ui-sans-serif, sans-serif);
+  font-size: 0.86rem;
+}
+.theme-folio .folio-contact-form .m-inquiry ::placeholder { color: var(--muted); opacity: 0.8; }
+.theme-folio .folio-contact-form .m-inquiry-field label,
+.theme-folio .folio-contact-form .m-inquiry-consent label {
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+}
+.theme-folio .folio-contact-form .m-inquiry-consent { align-items: center; }
+.theme-folio .folio-contact-form .m-inquiry-consent input { flex: none; width: 20px; height: 20px; min-height: 20px; margin-top: 0; }
+.theme-folio .folio-contact-form .m-inquiry-consent label { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.theme-folio .folio-contact-form .m-inquiry-submit { border-radius: 0; font-family: var(--font-body, "Plus Jakarta Sans", ui-sans-serif, sans-serif); }
+
+/* Footer ------------------------------------------------------------------ */
+.theme-folio .folio-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+.theme-folio .folio-colophon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.64rem;
+  letter-spacing: 0.07em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.theme-folio .folio-colophon-mark { display: inline-block; width: 1.1rem; height: 1px; background: var(--accent); }
+.theme-folio .folio-badge { margin: 0; }
+.theme-folio .folio-badge a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.64rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--line) 85%, transparent);
+  text-underline-offset: 4px;
+}
+.theme-folio .folio-badge a:hover { color: var(--accent); }
+
+/* Motion ------------------------------------------------------------------ */
+.theme-folio [data-reveal] {
+  transition:
+    opacity 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+[data-motion="ready"] .theme-folio [data-reveal]:not(.is-visible) {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+@media (min-width: 640px) {
+  .theme-folio .folio-entry-head { grid-template-columns: 4.1rem minmax(0, 1fr) auto; }
+  .theme-folio .folio-entry-period { grid-column: 1; padding-top: 0.2rem; }
+  .theme-folio .folio-entry-heading { grid-column: 2; }
+  .theme-folio .folio-entry-thumb { grid-column: 3; width: clamp(4.4rem, 9vw, 5.75rem); }
+  .theme-folio .folio-table-period { white-space: nowrap; }
+  .theme-folio .folio-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 900px) {
+  .theme-folio .folio-contact-grid--form { grid-template-columns: minmax(0, 0.68fr) minmax(0, 1.32fr); }
+  .theme-folio .folio-quotes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem; }
+  .theme-folio .folio-quote:only-child { grid-column: 1 / -1; max-width: 48rem; }
+}
+
+@media (min-width: 980px) {
+  .theme-folio .folio-columns--split {
+    grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+    gap: clamp(2rem, 4vw, 3.25rem);
+  }
+  .theme-folio .folio-columns--split .folio-side {
+    padding-right: clamp(1.25rem, 2.2vw, 1.75rem);
+    border-right: 1px solid var(--line);
+  }
+}
+
+/* Print ------------------------------------------------------------------- */
+@media print {
+  .theme-folio {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10pt;
+    line-height: 1.45;
+    overflow: visible;
+  }
+  .theme-folio .folio-sheet { max-width: none; padding: 0; }
+  .theme-folio .folio-sheet::before { display: none; }
+  .theme-folio .folio-skip,
+  .theme-folio .folio-contact-form,
+  .theme-folio .folio-badge { display: none !important; }
+  .theme-folio [data-reveal] { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .theme-folio .folio-header { border-bottom-color: #000000; }
+  .theme-folio .folio-columns--split { grid-template-columns: 12.5rem minmax(0, 1fr); gap: 1.5rem; }
+  .theme-folio .folio-columns--split .folio-side { border-right-color: #b5b5b5; padding-right: 1rem; }
+  .theme-folio .folio-section-head { border-bottom-color: #b5b5b5; }
+  .theme-folio .folio-entry-wrap,
+  .theme-folio .folio-section,
+  .theme-folio .folio-contact,
+  .theme-folio .folio-quote,
+  .theme-folio .folio-details { break-inside: avoid; }
+  .theme-folio .folio-contact { border-top-color: #000000; }
+  .theme-folio .folio-action {
+    border-color: #000000 !important;
+    background: transparent !important;
+    color: #000000 !important;
+  }
+  .theme-folio .folio-header-link,
+  .theme-folio .folio-contact-link,
+  .theme-folio .folio-inline-link,
+  .theme-folio .folio-badge a { color: #000000 !important; text-decoration: none; }
+  .theme-folio a { color: #000000 !important; }
+  .theme-folio .folio-table tbody th,
+  .theme-folio .folio-table td,
+  .theme-folio .folio-table thead th { border-bottom-color: #b5b5b5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-folio [data-reveal] { transition: none !important; }
+  [data-motion="ready"] .theme-folio [data-reveal]:not(.is-visible) {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

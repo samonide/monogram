@@ -83,10 +83,15 @@ Use at most two families per screen (display + sans; mono only for technical lab
 
 | Theme ID | Name | Tier | Default accent |
 | :--- | :--- | :--- | :--- |
-| `precision-index` | Precision Index | Free | `#0F172A` |
-| `field-notes` | Field Notes | Free | `#6B4F3A` |
-| `gallery-room` | Gallery Room | Pro | `#B45309` |
-| `editorial-profile` | Editorial Profile | Pro | `#7C2D12` |
+| `aurelia` | Aurelia | Free | `#8C3B2E` |
+| `meridian` | Meridian | Free | `#1F5AA6` |
+| `monograph` | Monograph | Free | `#6B2D2D` |
+| `nocturne` | Nocturne | Pro | `#C8754B` |
+| `folio` | Folio | Pro | `#8A6A1F` |
+| `salon` | Salon | Pro | `#B8553C` |
+| `dossier` | Dossier | Pro | `#0B4A6F` |
+| `kinetic` | Kinetic | Pro | `#E2B93B` |
+| `signal` | Signal | Pro | `#E03131` |
 
 ---
 
@@ -112,7 +117,7 @@ Non-technical professionals (doctors, researchers, consultants, freelancers, edu
 | :--- | :--- | :--- |
 | Portfolio Count | 1 portfolio | 1 portfolio (V1) |
 | Hosting & HTTPS | `username.monogram.cv` | `username.monogram.cv` + 1 Custom Domain (`CNAME`) |
-| Portfolio Themes | 2 starter themes (`Precision Index`, `Field Notes`) | All 4 themes (`+ Gallery Room`, `Editorial Profile`) |
+| Portfolio Themes | 3 starter themes (`Aurelia`, `Meridian`, `Monograph`) | All 9 themes (`+ Nocturne, Folio, Salon, Dossier, Kinetic, Signal`) |
 | Media Uploads (R2) | Avatar + up to 4 project thumbnails | Avatar + up to 8 project thumbnails |
 | QR Code Download | Included (SVG + PNG) | Included (SVG + PNG) |
 | Footer Attribution | `"Built with monogram.cv"` shown | Option to hide footer attribution |
@@ -231,10 +236,15 @@ export type ProfessionPreset =
   | "general";
 
 export type ThemeId =
-  | "precision-index"   // Free
-  | "field-notes"       // Free
-  | "gallery-room"      // Pro
-  | "editorial-profile"; // Pro
+  | "aurelia"           // Free
+  | "meridian"          // Free
+  | "monograph"         // Free
+  | "nocturne"          // Pro
+  | "folio"             // Pro
+  | "salon"             // Pro
+  | "dossier"           // Pro
+  | "kinetic"           // Pro
+  | "signal";           // Pro
 
 export type SectionKey =
   | "about"
@@ -340,16 +350,29 @@ export interface PortfolioSchemaV1 {
 }
 ```
 
-### Curated V1 Theme System
-All 4 themes are pure Preact components sharing semantic layout primitives (`Container`, `MonogramAvatar`, `SectionHeader`, `SafeLink`), differing via CSS tokens, typography pairings (system/self-hosted `@fontsource` WOFF2 bundled as static assets), and grid arrangement:
-1. **`precision-index` (Free, accent `#0F172A`):** Evidence-first rail, measured work matrix, dated credentials; crisp sans-serif on an off-white paper field.
-2. **`field-notes` (Free, accent `#6B4F3A`):** Single-column notes, timeline, dated case notes and FAQ; warm brown accent with quiet paper texture.
-3. **`gallery-room` (Pro, accent `#B45309`):** Image-led cover, asymmetric gallery mosaic and project chapters; dark cover treatment with amber accent.
-4. **`editorial-profile` (Pro, accent `#7C2D12`):** Long-form magazine spread, essays and annotated bibliography; serif headings, rust-brown accent, generous measure.
+### Curated Theme System (9 themes, 3 Free / 6 Pro)
+All 9 themes are pure Preact components exposing the same `ThemeProps` contract and consuming the same unified profile. They share media, link-safety, inquiry, SEO and motion primitives but own their layout and CSS; each imports its scoped CSS from `src/styles/themes-v2.css`.
+1. **`aurelia` (Free, accent `#8C3B2E`):** Warm editorial portrait. Cormorant Garamond + Newsreader; paper `#F7F1E8`, ink `#241F1A`; large top-right portrait, drop-cap biography, numbered sections.
+2. **`meridian` (Free, accent `#1F5AA6`):** Swiss index grid. Syne + Plus Jakarta Sans; paper `#F2F3F0`, ink `#0D1B2A`; sticky index rail, numbered sections, dense work matrix and credentials ledger.
+3. **`monograph` (Free, accent `#6B2D2D`):** Academic long-form. Newsreader + IBM Plex Mono; paper `#FBF8F0`, ink `#1C1A17`; narrow reading column, abstract-style bio, two-column essay text, footnoted publications.
+4. **`nocturne` (Pro, accent `#C8754B`):** Dark editorial. Instrument Serif + Newsreader; surface `#0E0D0C`, ink `#F2ECE2`; oversized name, dark portrait panel, large image-led work cards.
+5. **`folio` (Pro, accent `#8A6A1F`):** Quiet CV dossier. Syne + Plus Jakarta Sans + IBM Plex Mono; paper `#FDFCFA`, ink `#111111`; compact two-column chronology, square corners, precise tables.
+6. **`salon` (Pro, accent `#B8553C`):** Image-led gallery. Cormorant Garamond + Plus Jakarta Sans; paper `#EFE9E1`, ink `#161412`; asymmetric image mosaic, overlapping captions, wipe reveals.
+7. **`dossier` (Pro, accent `#0B4A6F`):** Strategy and evidence. Syne + Plus Jakarta Sans + IBM Plex Mono; paper `#E9EEF2`, ink `#13212B`; sticky summary card, metrics band, case-study matrix.
+8. **`kinetic` (Pro, accent `#E2B93B`):** Oversized typographic. Syne + Plus Jakarta Sans + JetBrains Mono; paper `#F3EBDD`, ink `#0A0A0A`; viewport-spanning name, black accent blocks, oversized section numerals.
+9. **`signal` (Pro, accent `#E03131`):** Structured timeline. Instrument Serif + Plus Jakarta Sans + JetBrains Mono; paper `#F7F7F9`, ink `#0B0F14`; vertical accent spine, date-led chronology, clean metrics.
 
 ---
 
 ## 5. Role-Adaptive Guided Wizard & Pre-Signup Funnel
+
+### Signed-In Dashboard Onboarding (new-user flow)
+Sign-up and sign-in land at `/dashboard` (a claimed handle becomes `/dashboard?onboarding=1&handle=<slug>`). A new account with no portfolio gets a 3-step modal over a blurred dashboard:
+1. **Profession** — 6 preset cards; selection sets the profile preset, field labels, section order, and recommended free theme.
+2. **Theme** — recommended theme is highlighted; all 9 themes are shown with tiers, free themes selectable, Pro locked until upgrade.
+3. **Your page** — name, headline, location, bio, contact email, and page handle. Each content input is empty with the preset demo content as its placeholder; leaving it blank (or pressing skip) keeps the demo content. Creating the page calls `POST /api/portfolio` (`normalizeForPlan: true`) and closes the modal into the live dashboard.
+
+The dashboard header always carries the profile image/avatar at top right, the account name, and sign out. The Account tab holds email, plan, page address, publish status, profile image and account actions; the Editor tab edits data live in the chosen theme.
 
 ### Zero-AI Conversational Flow (5 Steps + Reveal)
 1. **Step 1 — Profession Preset:** User selects 1 of 6 role cards (`Doctor`, `Researcher`, `Consultant`, `Freelancer`, `Educator`, `General`). Selecting a preset hydrates default section headings, section ordering, recommended theme, and contextual placeholders.

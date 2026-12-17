@@ -190,6 +190,7 @@ function parseProfile(raw: unknown): { ok: true; profile: PortfolioProfile } | {
 /** Client-safe user summary for `GET /api/portfolio` (no raw provider ids). */
 export interface PortfolioUserSummary {
   id: string;
+  name: string;
   email: string;
   plan: UserRecord["plan"];
   billingProvider: UserRecord["billingProvider"];
@@ -205,6 +206,7 @@ export type PortfolioUser = PortfolioUserSummary;
 export function toPortfolioUserSummary(user: UserRecord): PortfolioUserSummary {
   return {
     id: user.id,
+    name: user.name,
     email: user.email,
     plan: user.plan,
     billingProvider: user.billingProvider ?? null,

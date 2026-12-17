@@ -40,8 +40,8 @@ export function LivePreview({ profile, plan, onChange, onUpgrade, billingAvailab
       const name = THEME_REGISTRY[themeId].name;
       setUpgradeNotice(
         billingAvailable
-          ? `${name} is a Pro theme. Upgrade to use it — Free includes Precision Index and Field Notes.`
-          : `${name} is a Pro theme. Pro upgrades are coming soon — Free includes Precision Index and Field Notes.`,
+          ? `${name} is a Pro theme. Upgrade to use it — Free includes Aurelia, Meridian, and Monograph.`
+          : `${name} is a Pro theme. Pro upgrades are coming soon — Free includes Aurelia, Meridian, and Monograph.`,
       );
       return;
     }
@@ -91,7 +91,7 @@ export function LivePreview({ profile, plan, onChange, onUpgrade, billingAvailab
                 aria-pressed={selected}
                 onClick={() => selectTheme(theme.id, theme.tier)}
                 class={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
-                  selected ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  selected ? "bg-[var(--mk-accent)] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                 }`}
               >
                 {theme.name}

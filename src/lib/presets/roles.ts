@@ -90,7 +90,7 @@ export const ROLE_PRESETS: Record<ProfessionPreset, RolePreset> = {
   doctor: preset({
     id: "doctor",
     label: "Doctor",
-    defaultTheme: "field-notes",
+    defaultTheme: "aurelia",
     defaultSectionOrder: ["about", "highlights", "services", "credentials", "work", "contact"],
     workLabel: "Clinical Focus & Case Notes",
     workPlaceholder: "Minimally Invasive Knee Protocol",
@@ -103,7 +103,7 @@ export const ROLE_PRESETS: Record<ProfessionPreset, RolePreset> = {
   researcher: preset({
     id: "researcher",
     label: "Researcher",
-    defaultTheme: "editorial-profile",
+    defaultTheme: "monograph",
     defaultSectionOrder: ["about", "highlights", "work", "credentials", "services", "contact"],
     workLabel: "Selected Publications & Grants",
     workPlaceholder: "Soil Microbiome Resilience (Nature, 2025)",
@@ -116,7 +116,7 @@ export const ROLE_PRESETS: Record<ProfessionPreset, RolePreset> = {
   consultant: preset({
     id: "consultant",
     label: "Consultant",
-    defaultTheme: "precision-index",
+    defaultTheme: "meridian",
     defaultSectionOrder: ["about", "highlights", "services", "work", "credentials", "contact"],
     workLabel: "Featured Case Studies",
     workPlaceholder: "Supply Chain Turnaround for Retail Group",
@@ -129,7 +129,7 @@ export const ROLE_PRESETS: Record<ProfessionPreset, RolePreset> = {
   freelancer: preset({
     id: "freelancer",
     label: "Freelancer",
-    defaultTheme: "precision-index",
+    defaultTheme: "meridian",
     defaultSectionOrder: ["about", "work", "services", "highlights", "credentials", "contact"],
     workLabel: "Selected Projects",
     workPlaceholder: "Fintech Onboarding Redesign",
@@ -142,7 +142,7 @@ export const ROLE_PRESETS: Record<ProfessionPreset, RolePreset> = {
   educator: preset({
     id: "educator",
     label: "Educator",
-    defaultTheme: "field-notes",
+    defaultTheme: "monograph",
     defaultSectionOrder: ["about", "highlights", "services", "work", "credentials", "contact"],
     workLabel: "Courses, Talks & Books",
     workPlaceholder: "Applied Biostatistics Workshop",
@@ -155,7 +155,7 @@ export const ROLE_PRESETS: Record<ProfessionPreset, RolePreset> = {
   general: preset({
     id: "general",
     label: "General",
-    defaultTheme: "precision-index",
+    defaultTheme: "aurelia",
     defaultSectionOrder: ["about", "work", "services", "highlights", "credentials", "contact"],
     workLabel: "Featured Work",
     workPlaceholder: "Annual Sustainability Report",

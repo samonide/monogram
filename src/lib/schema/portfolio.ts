@@ -455,12 +455,12 @@ export interface PlanEntitlementResult {
 /**
  * Enforce Free vs. Pro entitlements for a profile.
  *
- * - Free: only Precision Index / Field Notes, max 4 work items,
+ * - Free: only Aurelia / Meridian / Monograph, max 4 work items,
  *   `theme.hideFooterBadge` forced to `false`.
- * - Pro: all 4 themes, up to 8 work items, badge hiding allowed.
+ * - Pro: all 9 themes, up to 8 work items, badge hiding allowed.
  *
  * Returns the violations found plus a normalized copy with the rules
- * applied (disallowed theme → Precision Index, work items clamped,
+ * applied (disallowed theme → a free theme, work items clamped,
  * badge flag forced off on Free), so publish flows can either reject
  * (`!ok`) or persist the normalized profile.
  */

@@ -161,7 +161,7 @@ export function HeroHandleClaim({ inputId = "hero-handle-input", tone = "light" 
             <span aria-hidden="true" class="hidden opacity-40 sm:inline">·</span>
             <span class="hidden items-center gap-2 sm:inline-flex">
               <CheckGlyph />
-              <span>4 themes</span>
+              <span>9 themes</span>
             </span>
           </>
         )}

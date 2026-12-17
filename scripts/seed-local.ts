@@ -155,7 +155,7 @@ const freePayload = {
     ],
   },
   sectionOrder: ["work", "highlights", "about", "services", "credentials", "contact"],
-  theme: { id: "compact-showcase", accentColor: "#0F766E", hideFooterBadge: false },
+  theme: { id: "aurelia", accentColor: "#8C3B2E", hideFooterBadge: false },
   seo: {
     title: "Dr. Arif Rahman — Cardiologist & Clinical Educator",
     description:
@@ -170,7 +170,7 @@ const proPayload = {
     headline: "Agricultural & Climate Researcher",
     location: "Dhaka, Bangladesh",
     preset: "researcher",
-    avatar: { mode: "monogram", initials: "NI", accentColor: "#166534" },
+    avatar: { mode: "monogram", initials: "NI", accentColor: "#0B4A6F" },
   },
   about: {
     enabled: true,
@@ -304,7 +304,7 @@ const proPayload = {
     ],
   },
   sectionOrder: ["work", "highlights", "about", "services", "credentials", "contact"],
-  theme: { id: "editorial-serif", accentColor: "#166534", hideFooterBadge: true },
+  theme: { id: "dossier", accentColor: "#0B4A6F", hideFooterBadge: true },
   seo: {
     title: "Prof. Nadia Islam — Agricultural & Climate Researcher",
     description:
@@ -335,9 +335,9 @@ const DEMOS: DemoSpec[] = [
   {
     slug: "dr-rahman",
     portfolioId: "demo_portfolio_free",
-    themeId: "compact-showcase",
+    themeId: "aurelia",
     userId: "demo_user_free",
-    email: "dr-rahman+clerk_test@example.com",
+    email: "dr-rahman+seed@example.com",
     plan: "free",
     billingProvider: null,
     externalCustomerId: null,
@@ -348,9 +348,9 @@ const DEMOS: DemoSpec[] = [
   {
     slug: "prof-nadia",
     portfolioId: "demo_portfolio_pro",
-    themeId: "editorial-serif",
+    themeId: "dossier",
     userId: "demo_user_pro",
-    email: "prof-nadia+clerk_test@example.com",
+    email: "prof-nadia+seed@example.com",
     plan: "pro",
     // Local-dev stub billing (see .env.example); production uses "polar".
     billingProvider: "stub",

@@ -15,7 +15,7 @@ const { mode, nextUrl, authQuery, handle = null } = Astro.props;
 const isSignUp = mode === "sign-up";
 const pageTitle = isSignUp ? "Create your account — Monogram" : "Sign in — Monogram";
 const pageDescription = isSignUp
-  ? "Create a free Monogram account to claim your page address, choose from four editorial themes, and publish your portfolio."
+  ? "Create a free Monogram account to claim your page address, choose from nine editorial themes, and publish your portfolio."
   : "Sign in to your Monogram console to edit and publish your portfolio.";
 const switchHref = `${isSignUp ? "/sign-in" : "/sign-up"}${authQuery}`;
 
@@ -24,7 +24,7 @@ const copy = isSignUp
       eyebrow: "Zero-AI portfolio platform",
       headline: "Your credentials, set in type and ready to publish.",
       supporting:
-        "Create your account, choose from four editorial themes, and publish at your own address — with zero layout wrestling.",
+        "Create your account, choose from nine editorial themes, and publish at your own address — with zero layout wrestling.",
       formEyebrow: "Create your account",
       formTitle: "Start your page.",
       formDescription:
@@ -42,7 +42,7 @@ const copy = isSignUp
     };
 
 const guarantees = [
-  "Switch between all four themes anytime with zero data loss",
+  "Switch between all nine themes anytime with zero data loss",
   `Automatic HTTPS on your ${DEFAULT_APP_HOST} page`,
   "Free forever starter plan — no credit card required",
 ];
@@ -90,7 +90,7 @@ const guarantees = [
                   Sample portfolio
                 </div>
                 <div class="truncate text-[12px] text-slate-400">
-                  Sample profile · Precision Index theme
+                  Sample profile · Aurelia theme
                 </div>
               </div>
             </div>
@@ -101,8 +101,8 @@ const guarantees = [
 
           <div class="mt-4 grid grid-cols-3 gap-3 text-left studio-tabular">
             <div>
-              <div class="mk-display text-[17px] font-bold text-white">4 themes</div>
-              <div class="text-[11px] text-slate-400">2 Free · 2 Pro</div>
+              <div class="mk-display text-[17px] font-bold text-white">9 themes</div>
+              <div class="text-[11px] text-slate-400">3 Free · 6 Pro</div>
             </div>
             <div>
               <div class="mk-display text-[17px] font-bold text-white">4 / 8</div>
@@ -132,7 +132,7 @@ const guarantees = [
 
       <div class="relative z-10 mt-12 border-t border-white/10 pt-6">
         <p class="text-[13.5px] leading-[1.6] text-slate-300">
-          Four editorial themes, one structured page, and custom domains coming soon on Pro.
+          Nine editorial themes, one structured page, and custom domains coming soon on Pro.
         </p>
       </div>
     </aside>

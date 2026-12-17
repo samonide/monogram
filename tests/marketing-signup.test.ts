@@ -99,7 +99,7 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
       resolvePostAuthRedirect("?redirect_url=%2Fdashboard%3Fonboarding%3Dclaim"),
     ).toBe("/dashboard?onboarding=claim");
     expect(resolvePostAuthRedirect("?handle=dr-maya-chen")).toBe(
-      "/wizard?handle=dr-maya-chen",
+      "/dashboard?onboarding=1&handle=dr-maya-chen",
     );
     expect(
       resolvePostAuthRedirect("?redirect_url=%2Fdashboard%3Fonboarding%3Dclaim&handle=dr-maya-chen"),
@@ -107,7 +107,7 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(resolvePostAuthRedirect("?handle=admin")).toBe("/dashboard");
     expect(
       resolvePostAuthRedirect("?redirect_url=https%3A%2F%2Fevil.example&handle=dr-maya-chen"),
-    ).toBe("/wizard?handle=dr-maya-chen");
+    ).toBe("/dashboard?onboarding=1&handle=dr-maya-chen");
     expect(resolvePostAuthRedirect("")).toBe("/dashboard");
   });
 
@@ -149,19 +149,27 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(signInSrc).not.toContain("@clerk");
   });
 
-  it("landing copy uses only the four real theme names and no fake prices, proof or Studio links", () => {
+  it("landing copy uses only the real theme names and no fake prices, proof or Studio links", () => {
     const indexSrc = read("../src/pages/index.astro");
     const pricingSrc = read("../src/components/marketing/PricingAndFaq.tsx");
     const dataSrc = read("../src/components/marketing/marketing-data.ts");
 
-    for (const themeName of [
-      "Precision Index",
-      "Field Notes",
-      "Gallery Room",
-      "Editorial Profile",
-    ]) {
+    for (const themeName of ["Aurelia", "Meridian", "Monograph"]) {
       expect(indexSrc).toContain(themeName);
+    }
+    for (const themeName of [
+      "Aurelia",
+      "Meridian",
+      "Monograph",
+      "Nocturne",
+      "Folio",
+      "Salon",
+      "Dossier",
+      "Kinetic",
+      "Signal",
+    ]) {
       expect(pricingSrc).toContain(themeName);
+      expect(dataSrc).toContain(themeName);
     }
     expect(indexSrc).toContain("<ThemeShowcase client:load />");
     expect(indexSrc).not.toContain("LuxuryShowcase");
@@ -183,10 +191,6 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(dataSrc).not.toContain("CUSTOMER_TESTIMONIALS");
     expect(dataSrc).not.toContain("getProPricingDisplay");
     expect(dataSrc).not.toContain("buildStudioCustomizeHref");
-    expect(dataSrc).toContain("Precision Index");
-    expect(dataSrc).toContain("Field Notes");
-    expect(dataSrc).toContain("Gallery Room");
-    expect(dataSrc).toContain("Editorial Profile");
   });
 
   it("auth pages use the branded form with labels and real states, not environment details", () => {
