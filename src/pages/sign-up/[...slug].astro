@@ -8,6 +8,13 @@ import {
   sanitizeAuthRedirectUrl,
   type ClerkRuntimeLike,
 } from "../../lib/auth/auth-flow";
+import {
+  buildSignUpDestination,
+  parseSignUpContext,
+  resolveThemeForPlan,
+  signUpThemeChoiceHref,
+  themeName,
+} from "../../lib/dashboard/state";
 
 export const prerender = false;
 
@@ -19,8 +26,25 @@ if (rawRedirectUrl && !sanitizeAuthRedirectUrl(rawRedirectUrl, origin)) {
   return Astro.redirect(`${cleanUrl.pathname}${cleanUrl.search}`, 302);
 }
 const hasClerk = isClerkConfigured(Astro.locals as unknown as ClerkRuntimeLike);
-const nextUrl = resolvePostAuthRedirect(Astro.url.searchParams, origin);
+const signUpContext = parseSignUpContext(Astro.url.searchParams, origin);
+const nextUrl = signUpContext.redirectUrl || signUpContext.handle || signUpContext.theme
+  ? buildSignUpDestination(signUpContext, resolvePostAuthRedirect(Astro.url.searchParams, origin))
+  : resolvePostAuthRedirect(Astro.url.searchParams, origin);
 const authQuery = Astro.url.search;
+const effectivePlan = signUpContext.plan === "pro" ? "pro" : "free";
+const resolvedTheme = signUpContext.theme
+  ? resolveThemeForPlan(signUpContext.theme, effectivePlan)
+  : null;
+const lockedProTheme =
+  signUpContext.theme && effectivePlan === "free" && resolvedTheme?.pendingProTheme
+    ? signUpContext.theme
+    : null;
+const fieldNotesHref = lockedProTheme
+  ? signUpThemeChoiceHref(Astro.url.searchParams, "field-notes")
+  : null;
+const keepChoiceHref = lockedProTheme
+  ? signUpThemeChoiceHref(Astro.url.searchParams, "keep")
+  : null;
 ---
 <BaseLayout
   title="Create your account — Monogram"
@@ -162,13 +186,52 @@ const authQuery = Astro.url.search;
         </div>
       </header>
 
-      <main class="flex flex-1 items-center justify-center px-4 py-10 sm:px-8 sm:py-14">
+      <main class="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-10 sm:px-8 sm:py-14">
+        {signUpContext.handle && (
+          <p class="w-full max-w-md rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-[13px] font-semibold text-slate-700">
+            Your page address: <span class="font-mono">monogram-cv.pages.dev/p/{signUpContext.handle}</span>
+          </p>
+        )}
+        {signUpContext.unknownTheme && (
+          <p
+            class="w-full max-w-md rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-[13px] text-slate-700"
+            role="status"
+          >
+            That theme is not available. You can choose one after signing up.
+          </p>
+        )}
+        {lockedProTheme && (
+          <div class="w-full max-w-md rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+            <p class="font-semibold">{themeName(lockedProTheme)} is a Pro theme.</p>
+            <p class="mt-1">
+              It is saved for when Pro launches. On the Free plan your page will start on Field Notes.
+            </p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <a
+                href={fieldNotesHref ?? undefined}
+                data-theme-choice="field-notes"
+                class="mk-btn mk-btn--primary mk-btn--sm"
+              >
+                Continue with Field Notes
+              </a>
+              <a
+                href={keepChoiceHref ?? undefined}
+                data-theme-choice="keep"
+                data-pending-theme={lockedProTheme}
+                class="mk-btn mk-btn--secondary mk-btn--sm"
+              >
+                Keep my choice
+              </a>
+            </div>
+          </div>
+        )}
         {
           hasClerk ? (
             <SignUp
               path="/sign-up"
               signInUrl={`/sign-in${authQuery}`}
               fallbackRedirectUrl={nextUrl}
+              initialValues={signUpContext.handle ? { username: signUpContext.handle } : undefined}
             />
           ) : (
             <div class="w-full max-w-md rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-slate-700">
@@ -188,4 +251,20 @@ const authQuery = Astro.url.search;
       </main>
     </div>
   </div>
+
+  <script>
+    import { clearPendingTheme, writePendingTheme } from "../../lib/dashboard/state";
+    import { isNewThemeId } from "../../lib/schema/theme-migration";
+
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-theme-choice]")) {
+      link.addEventListener("click", () => {
+        if (link.dataset.themeChoice === "keep") {
+          const theme = link.dataset.pendingTheme;
+          if (isNewThemeId(theme)) writePendingTheme(theme);
+        } else {
+          clearPendingTheme();
+        }
+      });
+    }
+  </script>
 </BaseLayout>

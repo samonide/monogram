@@ -17,6 +17,8 @@ import { EditorialProfile } from "./EditorialProfile";
 export interface ThemeProps {
   profile: PortfolioSchemaV1;
   showBadge: boolean;
+  /** Heading level for the owner name; dashboard inline preview uses h2. */
+  headingAs?: "h1" | "h2";
   /** Public app host used as the cross-origin inquiry form action host. */
   appHost?: string;
   /** Portfolio identifiers for inquiry form hidden fields. */

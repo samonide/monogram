@@ -29,12 +29,14 @@ const WIPE_DIRECTIONS = ["left", "right", "bottom", "right", "left"] as const;
 export function GalleryRoom({
   profile,
   showBadge,
+  headingAs,
   previewAvatarDataUrl,
   appHost,
   portfolioId,
   portfolioSlug,
   inquiryFormState,
 }: ThemeProps) {
+  const Heading = headingAs ?? "h1";
   const accent = accentOf(profile);
   const identity = profile.identity;
   const availability = availabilityLabel(profile);
@@ -80,9 +82,9 @@ export function GalleryRoom({
         />
         <div class="gallery-cover-overlay">
           <p class="gallery-eyebrow">Gallery Room</p>
-          <h1 class="mt-3 text-4xl leading-[0.98] font-black tracking-[-0.04em] sm:text-6xl">
+          <Heading class="mt-3 text-4xl leading-[0.98] font-black tracking-[-0.04em] sm:text-6xl">
             {identity.fullName}
-          </h1>
+          </Heading>
           <p class="mt-2 max-w-[34rem] text-base font-medium opacity-90 sm:text-lg">{identity.headline}</p>
           <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm opacity-75">
             {identity.location && (
