@@ -294,4 +294,55 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(read("../src/pages/billing/stub-checkout.astro")).not.toContain("Stub checkout");
     expect(read("../src/pages/billing/stub-portal.astro")).not.toContain("Stub billing");
   });
+
+  it("wires sign-up intent into Clerk, the local draft, and the dashboard claim", () => {
+    const signUpSrc = read("../src/pages/sign-up/[...slug].astro");
+    expect(signUpSrc).toContain("initialValues={initialValues}");
+    expect(signUpSrc).toContain("unsafeMetadata={unsafeMetadata}");
+    expect(signUpSrc).toContain("redirectUrl={nextUrl}");
+    const extrasSrc = read("../src/components/auth/SignUpExtras.tsx");
+    expect(extrasSrc).toContain("A preview is saved in this browser");
+    expect(extrasSrc).toContain("That address is taken. Choose another.");
+    expect(extrasSrc).toContain("createInitialWizardForm");
+    const dashboardSrc = read("../src/components/dashboard/DashboardApp.tsx");
+    expect(dashboardSrc).toContain("applySignupIntent()");
+    expect(dashboardSrc).toContain("monogram:signup-intent");
+    expect(dashboardSrc).toContain("monogram:selected-theme");
+  });
+
+  it("starts OAuth through the sign-in/sign-up resources, not the client", () => {
+    const src = read("../src/components/auth/OAuthButtons.tsx");
+    expect(src).toContain("clerk?.client?.signIn");
+    expect(src).toContain("clerk?.client?.signUp");
+    expect(src).not.toContain("client?.authenticateWithRedirect");
+  });
+
+  it("uses the shared MarketingNav and marks theme previews inert", () => {
+    expect(read("../src/pages/index.astro")).toContain("<MarketingNav />");
+    const themesSrc = read("../src/pages/themes.astro");
+    expect(themesSrc).toContain('<MarketingNav active="themes" />');
+    expect(themesSrc).toContain('aria-hidden="true" inert');
+    expect(themesSrc).toContain("role\", \"presentation\"");
+  });
+
+  it("demo pages keep the toolbar contract, closing panel and exact SEO copy", () => {
+    const demoSrc = read("../src/pages/themes/[id].astro");
+    expect(demoSrc).toContain('role="navigation" aria-label="Sample portfolio controls"');
+    expect(demoSrc).toContain("Like this reading experience?");
+    expect(demoSrc).toContain("See the other themes");
+    expect(demoSrc).toContain("theme sample - Monogram");
+    expect(demoSrc).toContain("A complete sample portfolio, not a screenshot.");
+    expect(demoSrc).toContain("This is a sample portfolio. The form does not send.");
+  });
+
+  it("preserves Bricolage Grotesque, the clay tokens, dark tokens and the pricing CTA", () => {
+    expect(read("../src/layouts/BaseLayout.astro")).toContain("Bricolage+Grotesque");
+    const css = read("../src/styles/redesign.css");
+    for (const token of ["--accent-clay:", "--accent-clay-text:", "--surface-2:", "[data-theme=\"dark\"]"]) {
+      expect(css).toContain(token);
+    }
+    const indexSrc = read("../src/pages/index.astro");
+    expect(indexSrc).toContain('href="/sign-up">Get started free');
+    expect(indexSrc).not.toContain('href="#claim">Get started free');
+  });
 });

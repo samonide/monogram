@@ -15,15 +15,28 @@
   --primary-soft: #EAF2ED;
   --primary-wash: #F3F8F5;
   --clay: #B45309;
+  --accent-clay: #B45309;
+  --accent-clay-text: #A34A08;
   --success: #2F6B4F;
   --warning: #8A5A12;
   --danger: #A32B2B;
   --info: #29527A;
-  --display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --display: "Bricolage Grotesque", "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   --sans: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
   --serif: "Instrument Serif", "Cormorant Garamond", Georgia, serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Dark tokens: demo surfaces and future dashboard only; marketing ships light. */
+[data-theme="dark"], .theme-dark {
+  --surface: #12161A;
+  --surface-2: #1A2026;
+  --ink: #F2F1EC;
+  --body: #C3C8CC;
+  --muted: #98A2AB;
+  --primary: #7FBFA3;
+  --primary-soft: #1B2F27;
 }
 
 * { box-sizing: border-box; }

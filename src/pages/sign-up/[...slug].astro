@@ -49,7 +49,18 @@ if (themeId) signInQuery.set("theme", themeId);
 if (handleRaw) signInQuery.set("handle", handleRaw);
 if (plan) signInQuery.set("plan", plan);
 if (cycle) signInQuery.set("cycle", cycle);
-const signInHref = "/sign-in" + (signInQuery.size > 0 ? "?" + signInQuery.toString() : "");
+const authQuery = signInQuery.size > 0 ? "?" + signInQuery.toString() : "";
+const signInHref = "/sign-in" + authQuery;
+// Clerk supports username/email prefill; `handle` rides along for the page-address intent.
+const initialValues = handleRaw
+  ? ({ username: handleRaw, handle: handleRaw } as unknown as Record<string, string>)
+  : undefined;
+const unsafeMetadata = {
+  ...(handleRaw ? { handle: handleRaw } : {}),
+  ...(themeId ? { theme: themeId } : {}),
+  ...(plan ? { plan } : {}),
+  ...(cycle ? { cycle } : {}),
+};
 ---
 <BaseLayout title="Create your account - Monogram" description="Create a free Monogram account, carry your chosen theme, and claim your page address." bodyClass="redesign">
   <div class="auth">
@@ -73,10 +84,10 @@ const signInHref = "/sign-in" + (signInQuery.size > 0 ? "?" + signInQuery.toStri
           {oauthError && <p role="alert" class="field-error" style="margin-bottom:12px">{oauthError}</p>}
           {hasClerk ? (
             <div>
-              <OAuthButtons client:load redirectUrl={nextUrl} />
-              <SignUpExtras client:load initialHandle={handleRaw} themeId={themeId} plan={plan} cycle={cycle} freeThemeId={freeThemeId} freeThemeName="Field Notes" appHost={DEFAULT_APP_HOST} />
+              <OAuthButtons client:load redirectUrl={nextUrl} mode="sign-up" />
+              <SignUpExtras client:load initialHandle={handleRaw} themeId={themeId} plan={plan} cycle={cycle} redirectUrl={nextUrl} freeThemeId={freeThemeId} freeThemeName="Field Notes" appHost={DEFAULT_APP_HOST} />
               <div class="clerk-embed" style="margin-top:16px">
-                <SignUp path="/sign-up" signInUrl={signInHref} fallbackRedirectUrl={nextUrl} />
+                <SignUp path="/sign-up" signInUrl={`/sign-in${authQuery}`} fallbackRedirectUrl={nextUrl} initialValues={initialValues} unsafeMetadata={unsafeMetadata} />
               </div>
             </div>
           ) : (

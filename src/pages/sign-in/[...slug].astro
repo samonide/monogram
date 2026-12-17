@@ -25,7 +25,11 @@ if (rawRedirectUrl && !sanitizeAuthRedirectUrl(rawRedirectUrl, origin)) {
   return Astro.redirect(`${cleanUrl.pathname}${cleanUrl.search}`, 302);
 }
 const hasClerk = isClerkConfigured(Astro.locals as unknown as ClerkRuntimeLike);
-if (hasClerk && !isCallback && Astro.locals.auth?.()?.userId) return Astro.redirect("/dashboard");
+const localAuth = (Astro.locals as unknown as {
+  auth?: (() => { userId?: string | null } | undefined) | { userId?: string | null };
+}).auth;
+const userId = typeof localAuth === "function" ? localAuth()?.userId : localAuth?.userId;
+if (hasClerk && !isCallback && userId) return Astro.redirect("/dashboard");
 const nextUrl = resolvePostAuthRedirect(Astro.url.searchParams, origin);
 const oauthError = mapOAuthError(Astro.url.searchParams.get("error"));
 const linkQuery = new URLSearchParams();
@@ -58,7 +62,7 @@ const authQuery = linkQuery.size > 0 ? "?" + linkQuery.toString() : "";
       {oauthError && <p role="alert" class="field-error" style="margin-bottom:12px">{oauthError}</p>}
       {hasClerk ? (
         <div>
-          <OAuthButtons client:load redirectUrl={nextUrl} />
+          <OAuthButtons client:load redirectUrl={nextUrl} mode="sign-in" />
           <div class="clerk-embed">
             <SignIn path="/sign-in" signUpUrl={`/sign-up${authQuery}`} fallbackRedirectUrl={nextUrl} />
           </div>

@@ -12,7 +12,10 @@ export const prerender = false;
 
 // Server-side protection (middleware also enforces this fail-closed for
 // /dashboard/*; this guards direct rendering when middleware ran).
-const auth = Astro.locals.auth?.();
+const localAuth = (Astro.locals as unknown as {
+  auth?: (() => { userId?: string | null } | undefined) | { userId?: string | null };
+}).auth;
+const auth = typeof localAuth === "function" ? localAuth() : localAuth;
 if (!auth?.userId) {
   return Astro.redirect(
     `/sign-in?redirect_url=${encodeURIComponent("/dashboard")}`,

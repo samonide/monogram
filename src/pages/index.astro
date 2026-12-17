@@ -2,6 +2,7 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import "../styles/redesign.css";
 import "../styles/redesign-pages.css";
+import MarketingNav from "../components/marketing/MarketingNav.astro";
 import { DEFAULT_APP_HOST } from "../lib/routing/host";
 
 export const prerender = false;
@@ -9,28 +10,7 @@ const host = DEFAULT_APP_HOST;
 ---
 <BaseLayout title="Monogram - Build a portfolio that wins trust." description="Four editorial portfolio themes, QR downloads in SVG and PNG, and zero AI rewriting your words." bodyClass="redesign">
   <a class="skip" href="#main">Skip to content</a>
-  <header class="site-header">
-    <div class="wrap site-header__row">
-      <a class="brand" href="/"><span class="brand__mark">M</span>Monogram</a>
-      <nav class="nav" aria-label="Primary">
-        <a href="/themes">Themes</a>
-        <a href="/#features">Features</a>
-        <a href="/#how-it-works">How it works</a>
-        <a href="/#pricing">Pricing</a>
-      </nav>
-      <div class="header-actions">
-        <a class="btn btn--ghost btn--sm" href="/sign-in">Log in</a>
-        <a class="btn btn--primary btn--sm" href="/sign-up">Start free →</a>
-      </div>
-      <details class="menu">
-        <summary aria-label="Open navigation menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></summary>
-        <div class="menu__panel"><nav aria-label="Mobile">
-          <a href="/themes">Themes</a><a href="/#features">Features</a><a href="/#how-it-works">How it works</a><a href="/#pricing">Pricing</a>
-          <a class="btn btn--secondary btn--block" href="/sign-in">Log in</a><a class="btn btn--primary btn--block" href="/sign-up">Start free</a>
-        </nav></div>
-      </details>
-    </div>
-  </header>
+  <MarketingNav />
 
   <main id="main">
     <section class="hero">
@@ -111,7 +91,7 @@ const host = DEFAULT_APP_HOST;
             <p class="plan__price" style="font-size:26px">Free forever. <small>No credit card required.</small></p>
             <p class="muted" style="font-size:14px;margin:6px 0 0">Everything needed to publish a clean, credible dossier today.</p>
             <ul><li>Precision Index and Field Notes themes</li><li>Up to 4 work items</li><li>One portfolio at {host}/p/your-name</li><li>Automatic HTTPS</li><li>QR code download as SVG and PNG</li><li>Built with Monogram footer badge</li></ul>
-            <a class="btn btn--secondary" href="#claim">Get started free →</a>
+            <a class="btn btn--secondary" href="/sign-up">Get started free →</a>
             <p class="plan__note">No credit card required.</p>
           </article>
           <article class="plan plan--pro">
@@ -154,7 +134,7 @@ const host = DEFAULT_APP_HOST;
         <div><h4>Product</h4><ul><li><a href="/themes">Themes</a></li><li><a href="/#features">Features</a></li><li><a href="/#how-it-works">How it works</a></li><li><a href="/#pricing">Pricing</a></li><li><a href="/wizard">Build a preview</a></li></ul></div>
         <div><h4>Account</h4><ul><li><a href="/sign-up">Start free</a></li><li><a href="/sign-in">Log in</a></li></ul></div>
       </div>
-      <div class="footer__bottom"><span>© 2026 Monogram. All rights reserved.</span><span>Set in Plus Jakarta Sans, Instrument Serif, and JetBrains Mono.</span></div>
+      <div class="footer__bottom"><span>© 2026 Monogram. All rights reserved.</span><span>Set in Bricolage Grotesque, Plus Jakarta Sans, and Instrument Serif.</span></div>
     </div>
   </footer>
 

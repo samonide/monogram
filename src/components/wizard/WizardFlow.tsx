@@ -173,6 +173,7 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
     const urlHandleRaw = params?.get("handle") ?? null;
 
     let storageOk = true;
+    let invalidStoredTheme = false;
     try {
       window.localStorage.setItem("__monogram_probe", "1");
       window.localStorage.removeItem("__monogram_probe");
@@ -184,24 +185,45 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
       try {
         const raw = window.localStorage.getItem(WIZARD_DRAFT_STORAGE_KEY);
         if (raw) {
-          const parsed = JSON.parse(raw) as { profile?: { theme?: { id?: string } } };
-          const storedTheme = parsed?.profile?.theme?.id;
-          if (storedTheme && !(ALL_THEME_IDS as readonly string[]).includes(storedTheme)) {
-            window.localStorage.removeItem(WIZARD_DRAFT_STORAGE_KEY);
+          const parsed = JSON.parse(raw) as { form?: { themeId?: string }; profile?: { theme?: { id?: string } } };
+          const storedThemes = [parsed?.form?.themeId, parsed?.profile?.theme?.id];
+          if (storedThemes.some((t) => t && !(ALL_THEME_IDS as readonly string[]).includes(t))) {
+            // Keep the draft: only the theme is reset, once, with an explicit notice.
+            invalidStoredTheme = true;
             setThemeNotice(true);
           }
         }
       } catch { /* corrupt draft handled by loadWizardDraft */ }
     }
-    const draft = storageOk ? loadWizardDraft() : null;
+    const draft = storageOk
+      ? loadWizardDraft(undefined, { keepInvalidProfile: invalidStoredTheme })
+      : null;
     let base: WizardFormState;
     if (draft) {
       setDraftBanner(true);
       setDraftSavedAt(draft.updatedAt);
       base = mergeDraftForm(draft.form);
+      if (invalidStoredTheme) base = { ...base, themeId: "precision-index" };
       if (draft.slug) slugTouchedRef.current = true;
       if (draft.pendingAvatarDataUrl) setPendingAvatarDataUrl(draft.pendingAvatarDataUrl);
-      if (draft.profile) setProfile(draft.profile);
+      const nextProfile = draft.profile
+        ? invalidStoredTheme
+          ? { ...draft.profile, theme: { ...draft.profile.theme, id: "precision-index" as const } }
+          : draft.profile
+        : undefined;
+      if (nextProfile) setProfile(nextProfile);
+      if (invalidStoredTheme) {
+        // Persist the repaired draft immediately so the notice appears once.
+        saveWizardDraft({
+          version: 1,
+          slug: draft.slug,
+          currentStep: draft.currentStep,
+          form: base,
+          ...(nextProfile ? { profile: nextProfile } : {}),
+          ...(draft.pendingAvatarDataUrl ? { pendingAvatarDataUrl: draft.pendingAvatarDataUrl } : {}),
+          updatedAt: draft.updatedAt,
+        });
+      }
     } else {
       base = createInitialWizardForm(urlPreset ?? "general");
     }
@@ -424,7 +446,7 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
       </div>
       {draftBanner && (
         <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
-          <span>Your saved preview from {savedLabel()}.</span>
+          <span>You have a saved preview from {savedLabel()}.</span>
           <span className="flex flex-wrap gap-3">
             <button type="button" className="font-semibold text-emerald-800 underline" onClick={() => setDraftBanner(false)}>Continue</button>
             <button type="button" className="font-semibold text-slate-600 underline" onClick={() => setConfirmReset(true)}>Start over</button>
@@ -433,7 +455,7 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
       )}
       {themeNotice && (
         <p role="status" className="mb-4 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700">
-          That theme is not available. Pick one of the four current themes below.
+          Your saved theme is no longer available. We switched to Precision Index.
         </p>
       )}
       {confirmReset && (

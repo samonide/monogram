@@ -17,7 +17,11 @@ import {
   type WizardDraftLike,
 } from "../console/onboarding-claim";
 import { createOnboardingDeps, fetchJson } from "../console/onboarding-client";
-import { readPendingTheme, clearPendingTheme } from "../../lib/pending-theme";
+import { readPendingTheme, clearPendingTheme, savePendingTheme } from "../../lib/pending-theme";
+import { loadWizardDraft, saveWizardDraft } from "../../lib/wizard/draft-storage";
+import { createInitialWizardForm } from "../../lib/wizard/wizard-state";
+import { THEME_REGISTRY } from "../../themes/registry";
+import type { ThemeId } from "../../lib/schema/portfolio";
 import { BillingSettings, type BillingPeriodEnd } from "../console/BillingSettings";
 import {
   DomainSettings,
@@ -101,6 +105,78 @@ const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900";
 const secondaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
 const primaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 ${focusRing}`;
+
+const SIGNUP_INTENT_KEY = "monogram:signup-intent";
+const SELECTED_THEME_KEY = "monogram:selected-theme";
+
+interface SignupIntent {
+  theme?: string;
+  handle?: string;
+  plan?: string;
+  cycle?: string;
+  redirectUrl?: string;
+}
+
+/**
+ * Apply theme/handle carried through sign-up to the local draft before claiming it.
+ * A Pro choice is kept as a pending theme for later; it is never written onto the
+ * Free draft. Intent keys are consumed once applied.
+ */
+function applySignupIntent(): void {
+  if (typeof window === "undefined") return;
+  let intent: SignupIntent = {};
+  let selectedTheme: string | null = null;
+  try {
+    const raw = window.sessionStorage.getItem(SIGNUP_INTENT_KEY);
+    if (raw) intent = JSON.parse(raw) as SignupIntent;
+  } catch {
+    intent = {};
+  }
+  try {
+    selectedTheme = window.sessionStorage.getItem(SELECTED_THEME_KEY);
+  } catch {
+    selectedTheme = null;
+  }
+  const rawTheme = typeof intent.theme === "string" && intent.theme ? intent.theme : selectedTheme;
+  const themeId = rawTheme && rawTheme in THEME_REGISTRY ? (rawTheme as ThemeId) : null;
+  const handle = (typeof intent.handle === "string" ? intent.handle : "").trim().toLowerCase();
+  if (!themeId && !handle) {
+    try {
+      window.sessionStorage.removeItem(SIGNUP_INTENT_KEY);
+      window.sessionStorage.removeItem(SELECTED_THEME_KEY);
+    } catch {
+      // Storage unavailable: nothing to consume.
+    }
+    return;
+  }
+  const isPro = Boolean(themeId && THEME_REGISTRY[themeId].tier === "pro");
+  const existing = loadWizardDraft();
+  const draft = existing ?? {
+    version: 1 as const,
+    slug: "",
+    currentStep: 1,
+    form: createInitialWizardForm(),
+    updatedAt: new Date().toISOString(),
+  };
+  const nextTheme = themeId && !isPro ? themeId : draft.form.themeId;
+  saveWizardDraft({
+    ...draft,
+    slug: handle || draft.slug,
+    form: { ...draft.form, themeId: nextTheme },
+    updatedAt: new Date().toISOString(),
+  });
+  if (isPro && themeId) {
+    savePendingTheme(themeId);
+  } else if (themeId) {
+    clearPendingTheme();
+  }
+  try {
+    window.sessionStorage.removeItem(SIGNUP_INTENT_KEY);
+    window.sessionStorage.removeItem(SELECTED_THEME_KEY);
+  } catch {
+    // Storage unavailable: the draft still carries the intent.
+  }
+}
 
 export function DashboardApp({
   appHost = DEFAULT_APP_HOST,
@@ -239,6 +315,7 @@ const [pendingNotice, setPendingNotice] = useState<string | null>(null);
   };
 
   useEffect(() => {
+    applySignupIntent();
     let billingSuccess = false;
     if (typeof window !== "undefined") {
       try {

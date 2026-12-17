@@ -183,6 +183,24 @@ describe("draft-storage", () => {
     expect(loadWizardDraft(storage)).toBeNull();
   });
 
+  it("keeps an unknown-theme draft when asked and repairs it to Precision Index", () => {
+    const storage = new MemoryStorage();
+    const draft = makeDraft();
+    storage.setItem(
+      WIZARD_DRAFT_STORAGE_KEY,
+      JSON.stringify({
+        ...draft,
+        profile: { ...draft.profile!, theme: { ...draft.profile!.theme, id: "bogus-theme" } },
+      }),
+    );
+    expect(loadWizardDraft(storage)).toBeNull();
+    const kept = loadWizardDraft(storage, { keepInvalidProfile: true });
+    expect(kept?.slug).toBe("dr-jane-doe");
+    // The draft is preserved; only the invalid profile theme is repaired.
+    expect(kept?.form.themeId).toBe(draft.form.themeId);
+    expect(kept?.profile?.theme.id).toBe("precision-index");
+  });
+
   it("returns null when pendingAvatarDataUrl is not a safe webp data URL", () => {
     for (const bad of [
       "data:image/png;base64,AAAA",
@@ -643,6 +661,15 @@ describe("PreSignupPreview (SSR)", () => {
     // Real theme component rendered live (doctor default = field-notes).
     expect(html).toContain("Dr. Jane Doe");
     expect(html).toContain("Built with Monogram"); // showBadge=true in preview
+  });
+
+  it("asks for confirmation before Start over deletes the draft", () => {
+    const html = render(<PreSignupPreview draft={null} />);
+    expect(html).toContain("Start over");
+    expect(html).not.toContain("Delete preview");
+    expect(
+      readFileSync(new URL("../src/components/wizard/PreSignupPreview.tsx", import.meta.url), "utf8"),
+    ).toContain("This deletes your saved preview.");
   });
 
   it("renders the safe webp preview avatar inside the theme", () => {

@@ -19,6 +19,13 @@ const presets: Record<ThemeId, ProfessionPreset> = {
 };
 const profile = id ? buildDefaultPreviewProfile(presets[id], id) : null;
 const ThemeComponent = meta?.Component;
+const taglines: Record<ThemeId, string> = {
+  "precision-index": "Evidence-first rail, measured work matrix, dated credentials.",
+  "field-notes": "Single-column notes, timeline, dated case notes and FAQ.",
+  "gallery-room": "Image-led cover, asymmetric gallery mosaic and project chapters.",
+  "editorial-profile": "Long-form magazine spread, essays and annotated bibliography.",
+};
+const tagline = id ? taglines[id] : "";
 ---
 {!valid || !meta || !profile || !ThemeComponent ? (
   <BaseLayout title="Theme not found - Monogram" description="We could not find that theme." bodyClass="redesign">
@@ -32,8 +39,8 @@ const ThemeComponent = meta?.Component;
     </main>
   </BaseLayout>
 ) : (
-<BaseLayout title={meta.name + " sample - Monogram"} description={"A full sample portfolio in the " + meta.name + " theme."} canonical={"https://monogram-cv.pages.dev/themes/" + id} noindex={true} bodyClass="redesign">
-  <header class="demo-toolbar">
+<BaseLayout title={meta.name + " theme sample - Monogram"} description={tagline + " A complete sample portfolio, not a screenshot."} canonical={"https://monogram-cv.pages.dev/themes/" + id} noindex={true} bodyClass="redesign">
+  <header class="demo-toolbar" role="navigation" aria-label="Sample portfolio controls">
     <div class="wrap demo-toolbar__row">
       <div class="demo-toolbar__label">
         <span class="demo-toolbar__chip">Sample portfolio</span>
@@ -48,14 +55,38 @@ const ThemeComponent = meta?.Component;
   </header>
   <div class="wrap" style="padding:16px 0 0">
     <nav aria-label="Breadcrumb" style="font-size:12.5px;color:var(--muted)"><a href="/themes" style="color:var(--primary);font-weight:600">Themes</a> / <span aria-current="page">{meta.name}</span></nav>
-    {id === "gallery-room" || id === "editorial-profile" ? <p class="pro-panel" style="margin-top:12px"><b>{meta.name}</b> is a Pro theme. Pro is coming soon; your page still works on the Free plan today.</p> : null}
   </div>
   <main><ThemeComponent profile={profile} showBadge={true} /></main>
+  <section class="section section--wash" aria-label="About this sample">
+    <div class="wrap" style="display:flex;justify-content:space-between;gap:24px;align-items:center;flex-wrap:wrap">
+      <div>
+        <p class="eyebrow">Sample portfolio</p>
+        <h2 style="font-family:var(--display);font-size:30px;letter-spacing:-.03em;margin:8px 0 6px">Like this reading experience?</h2>
+        <p class="muted" style="margin:0;font-size:14px">A complete sample portfolio, not a screenshot. This is a sample portfolio. The form does not send.</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <a class="btn btn--primary" href={"/sign-up?theme=" + id}>Use this theme</a>
+        <a class="btn btn--secondary" href="/themes">See the other themes</a>
+      </div>
+    </div>
+  </section>
   <script is:inline>
-    document.querySelectorAll("main form").forEach(function (form) {
-      form.addEventListener("submit", function (e) { e.preventDefault(); });
-      form.querySelectorAll("button[type=submit], input[type=submit]").forEach(function (b) { b.disabled = true; b.setAttribute("aria-disabled", "true"); });
-    });
+    (function () {
+      var noteText = "This is a sample portfolio. The form does not send.";
+      document.querySelectorAll("main form, main [data-inquiry-form]").forEach(function (form) {
+        var note = document.createElement("p");
+        note.className = "demo-sample-note";
+        note.setAttribute("role", "note");
+        note.textContent = noteText;
+        if (form.parentNode) form.parentNode.insertBefore(note, form);
+        form.addEventListener("submit", function (e) { e.preventDefault(); });
+        form.querySelectorAll("input, textarea, select, button").forEach(function (field) {
+          if (field.type === "hidden") return;
+          field.disabled = true;
+          field.setAttribute("aria-disabled", "true");
+        });
+      });
+    })();
   </script>
 </BaseLayout>
 )}

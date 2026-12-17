@@ -35,6 +35,7 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
     draftProp?.profile?.theme.id ?? fallbackThemeId,
   );
   const [viewport, setViewport] = useState<Viewport>("desktop");
+  const [confirmStartOver, setConfirmStartOver] = useState(false);
   const themeTouchedRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -75,13 +76,36 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
           <p class="mt-4 text-sm text-slate-400">
             Picked up a draft already? It lives in this browser — finish the wizard to see it here.
           </p>
-          <button
-            type="button"
-            class="mt-4 text-sm font-semibold text-slate-600 underline"
-            onClick={() => { clearWizardDraft(); window.location.href = "/wizard"; }}
-          >
-            Start over
-          </button>
+          {confirmStartOver ? (
+            <div role="alertdialog" aria-label="Start over" class="mt-4 rounded-2xl border border-slate-300 bg-slate-50 p-4 text-sm">
+              <p class="m-0 font-semibold text-slate-900">This deletes your saved preview.</p>
+              <p class="mt-1 text-slate-600">The draft is removed from this browser.</p>
+              <div class="mt-3 flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  class="rounded-lg bg-red-700 px-4 py-2 font-semibold text-white"
+                  onClick={() => { clearWizardDraft(); window.location.href = "/wizard"; }}
+                >
+                  Delete preview
+                </button>
+                <button
+                  type="button"
+                  class="rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-700"
+                  onClick={() => setConfirmStartOver(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              class="mt-4 text-sm font-semibold text-slate-600 underline"
+              onClick={() => setConfirmStartOver(true)}
+            >
+              Start over
+            </button>
+          )}
         </div>
       </div>
     );

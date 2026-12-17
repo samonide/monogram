@@ -1,4 +1,8 @@
-import { PortfolioSchemaV1, type PortfolioSchemaV1 as Profile } from "../schema/portfolio";
+import {
+  ALL_THEME_IDS,
+  PortfolioSchemaV1,
+  type PortfolioSchemaV1 as Profile,
+} from "../schema/portfolio";
 import { isSafeWebpDataUrl, MAX_WEBP_DATA_URL_LENGTH } from "../media/webp-data-url";
 import type { WizardFormState } from "./wizard-state";
 
@@ -60,7 +64,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * missing storage, missing/corrupt JSON, wrong version/shape, an
  * invalid `profile`, or an unsafe `pendingAvatarDataUrl`.
  */
-export function loadWizardDraft(storage?: WizardStorageLike): WizardDraft | null {
+export interface LoadWizardDraftOptions {
+  /** Keep the rest of the draft when only `profile` fails schema validation
+   *  (e.g. an unknown theme id is repaired by the caller with a notice). */
+  keepInvalidProfile?: boolean;
+}
+
+export function loadWizardDraft(
+  storage?: WizardStorageLike,
+  options?: LoadWizardDraftOptions,
+): WizardDraft | null {
   const store = resolveStorage(storage);
   if (!store) return null;
 
@@ -86,9 +99,23 @@ export function loadWizardDraft(storage?: WizardStorageLike): WizardDraft | null
 
   let profile: Profile | undefined;
   if (parsed.profile !== undefined && parsed.profile !== null) {
-    const result = PortfolioSchemaV1.safeParse(parsed.profile);
-    if (!result.success) return null;
-    profile = result.data;
+    let result = PortfolioSchemaV1.safeParse(parsed.profile);
+    if (!result.success && options?.keepInvalidProfile && isRecord(parsed.profile)) {
+      // Repair an unknown stored theme id once; the caller surfaces the notice.
+      const rawTheme = isRecord(parsed.profile.theme) ? parsed.profile.theme.id : undefined;
+      if (typeof rawTheme === "string" && !(ALL_THEME_IDS as readonly string[]).includes(rawTheme)) {
+        const repaired = {
+          ...parsed.profile,
+          theme: { ...(parsed.profile.theme as Record<string, unknown>), id: "precision-index" },
+        };
+        result = PortfolioSchemaV1.safeParse(repaired);
+      }
+    }
+    if (!result.success) {
+      if (!options?.keepInvalidProfile) return null;
+    } else {
+      profile = result.data;
+    }
   }
 
   let pendingAvatarDataUrl: string | undefined;
