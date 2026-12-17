@@ -6,8 +6,8 @@
 .auth__aside h1 { font-size:42px; max-width:14ch; margin:40px 0 14px; color:#fff; }
 .auth__aside p { color:#C9D0D6; max-width:40ch; font-size:14.5px; }
 .auth__main { padding:32px 24px 56px; display:flex; justify-content:center; }
-.auth__col { width:min(520px,100%); }
-.auth__top { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:26px; font-size:13px; color:var(--muted); }
+.auth__col { width:min(520px,100%); min-width:0; }
+.auth__top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; margin-bottom:26px; font-size:13px; color:var(--muted); }
 .auth__card { background:#fff; border:1px solid var(--line); border-radius:18px; padding:26px; box-shadow:0 20px 40px -34px rgb(20 24 31 / .4); }
 .auth__card h2 { margin:0; font-family:var(--display); font-size:24px; letter-spacing:-.02em; }
 .auth__card > p { margin:6px 0 18px; color:var(--body); font-size:13.5px; }

@@ -335,6 +335,20 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(demoSrc).toContain("This is a sample portfolio. The form does not send.");
   });
 
+  it("guards the 375px layout against horizontal overflow", () => {
+    // Real scrollWidth checks need a browser; these are the CSS contracts
+    // that keep / and /sign-up from widening past the viewport.
+    const css = read("../src/styles/redesign.css");
+    expect(css).toContain(".hero__grid > * { min-width: 0; }");
+    expect(css).toContain(".cta > * { min-width: 0; }");
+    expect(css).toContain(".specimen__url { flex: 1; min-width: 0;");
+    expect(css).toContain(".cta .actions { flex-wrap: wrap; }");
+    expect(css).toMatch(/@media \(max-width: 480px\) \{[\s\S]*?\.specimen__tag \{ display: none; \}/);
+    const pageCss = read("../src/styles/redesign-pages.css");
+    expect(pageCss).toContain(".auth__col { width:min(520px,100%); min-width:0; }");
+    expect(pageCss).toContain(".auth__top { display:flex; flex-wrap:wrap;");
+  });
+
   it("preserves Bricolage Grotesque, the clay tokens, dark tokens and the pricing CTA", () => {
     expect(read("../src/layouts/BaseLayout.astro")).toContain("Bricolage+Grotesque");
     const css = read("../src/styles/redesign.css");
