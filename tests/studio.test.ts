@@ -55,7 +55,9 @@ describe("studio source contracts", () => {
   it("moves focus into the section detail so Escape works from the keyboard", () => {
     const src = read("../src/components/dashboard/DashboardEditor.tsx");
     expect(src).toContain("pendingDetailFocusRef.current = true");
-    expect(src).toContain("detailRef.current?.focus()");
+    expect(src).toContain("(backRef.current ?? detailRef.current)?.focus()");
+    expect(src).toContain("pendingCloseFocusRef.current");
+    expect(src).toContain("rowRefs.current[previous]?.focus()");
     expect(src).toContain("tabIndex={-1}");
   });
 

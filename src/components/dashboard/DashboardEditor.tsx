@@ -112,7 +112,9 @@ export function DashboardEditor({
   const previewCloseRef = useRef<HTMLButtonElement>(null);
   const rowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const detailRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
   const pendingDetailFocusRef = useRef(false);
+  const pendingCloseFocusRef = useRef<EditorSection | null>(null);
   const modeRefs = useRef<Record<StudioMode, HTMLButtonElement | null>>({ content: null, design: null });
   const busy = saving || publishing;
   const pagePath = `${appHost}${buildPortfolioPath(slug)}`;
@@ -184,18 +186,24 @@ export function DashboardEditor({
   };
 
   // Opening a section unmounts the focused row; move focus into the detail
-  // so Escape works immediately.
+  // so Escape works immediately. Closing remounts the list, so refocus the
+  // row after the render that restores it.
   useEffect(() => {
-    if (!detail || !pendingDetailFocusRef.current) return;
-    pendingDetailFocusRef.current = false;
-    detailRef.current?.focus();
+    if (detail && pendingDetailFocusRef.current) {
+      pendingDetailFocusRef.current = false;
+      (backRef.current ?? detailRef.current)?.focus();
+    }
+    if (!detail && pendingCloseFocusRef.current) {
+      const previous = pendingCloseFocusRef.current;
+      pendingCloseFocusRef.current = null;
+      rowRefs.current[previous]?.focus();
+    }
   }, [detail]);
 
   const closeSection = () => {
-    const previous = detail;
+    pendingCloseFocusRef.current = detail;
     setDetail(null);
     setUrl("content", null);
-    if (previous) rowRefs.current[previous]?.focus();
   };
 
   const moveSection = (section: EditorSection, direction: -1 | 1) => {
@@ -498,7 +506,7 @@ export function DashboardEditor({
                 }}
               >
                 <div class="studio-detail__head">
-                  <button type="button" class="btn btn--ghost btn--sm rail-back" onClick={closeSection}>
+                  <button ref={backRef} type="button" class="btn btn--ghost btn--sm rail-back" onClick={closeSection}>
                     ← All sections
                   </button>
                   <b class="ink-item-title" style="flex:1">{selectedRow.label}</b>
