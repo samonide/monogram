@@ -111,6 +111,8 @@ export function DashboardEditor({
   const previewTriggerRef = useRef<HTMLButtonElement>(null);
   const previewCloseRef = useRef<HTMLButtonElement>(null);
   const rowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const detailRef = useRef<HTMLDivElement>(null);
+  const pendingDetailFocusRef = useRef(false);
   const modeRefs = useRef<Record<StudioMode, HTMLButtonElement | null>>({ content: null, design: null });
   const busy = saving || publishing;
   const pagePath = `${appHost}${buildPortfolioPath(slug)}`;
@@ -133,8 +135,10 @@ export function DashboardEditor({
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      window.localStorage.setItem("__monogram_probe", "1");
-      window.localStorage.removeItem("__monogram_probe");
+      for (const store of [window.localStorage, window.sessionStorage]) {
+        store.setItem("__monogram_probe", "1");
+        store.removeItem("__monogram_probe");
+      }
     } catch {
       setStorageUnavailable(true);
     }
@@ -173,10 +177,19 @@ export function DashboardEditor({
   };
 
   const openSection = (section: EditorSection) => {
+    pendingDetailFocusRef.current = true;
     setDetail(section);
     onSectionChange(section);
     setUrl("content", section);
   };
+
+  // Opening a section unmounts the focused row; move focus into the detail
+  // so Escape works immediately.
+  useEffect(() => {
+    if (!detail || !pendingDetailFocusRef.current) return;
+    pendingDetailFocusRef.current = false;
+    detailRef.current?.focus();
+  }, [detail]);
 
   const closeSection = () => {
     const previous = detail;
@@ -475,6 +488,8 @@ export function DashboardEditor({
 
             {mode === "content" && detail && selectedRow && (
               <div
+                ref={detailRef}
+                tabIndex={-1}
                 onKeyDown={(event) => {
                   if (event.key === "Escape") {
                     event.preventDefault();

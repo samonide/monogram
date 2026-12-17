@@ -76,7 +76,7 @@ button.chip{border:0;cursor:pointer}
 .divider{height:1px;background:var(--line);margin:16px 0;border:0}
 
 /* Chips */
-.chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:600;line-height:1.4;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;font-family:var(--font-mono);font-size:11px;font-weight:600;line-height:1.4;letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .chip--draft{background:var(--surface-2);color:var(--muted)}
 .chip--live{background:var(--success-soft);color:var(--success)}
 .chip--warn{background:var(--warning-soft);color:var(--warning)}
@@ -424,6 +424,9 @@ input[type="checkbox"]:focus-visible{outline:2px solid var(--focus);outline-offs
   .studio{grid-template-columns:1fr}
   .studio__rail{position:static;max-height:none}
   .studio__stage{display:none}
+}
+@media (min-width:768px) and (max-width:1023px){
+  .studio__rail{max-width:720px;margin-inline:auto;width:100%}
 }
 @media (max-width:767px){
   .studio__rail-body{padding:10px}

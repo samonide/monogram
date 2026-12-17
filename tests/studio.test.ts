@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   FOOTER_BADGE_LOCK_NOTICE,
@@ -45,6 +46,29 @@ describe("section reorder", () => {
     expect(moveSectionOrder(order, "about", -1)).toBeNull();
     expect(moveSectionOrder(order, "contact", 1)).toBeNull();
     expect(moveSectionOrder(order, "identity", 1)).toBeNull();
+  });
+});
+
+describe("studio source contracts", () => {
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+
+  it("moves focus into the section detail so Escape works from the keyboard", () => {
+    const src = read("../src/components/dashboard/DashboardEditor.tsx");
+    expect(src).toContain("pendingDetailFocusRef.current = true");
+    expect(src).toContain("detailRef.current?.focus()");
+    expect(src).toContain("tabIndex={-1}");
+  });
+
+  it("probes both local and session storage before hiding failures", () => {
+    const src = read("../src/components/dashboard/DashboardEditor.tsx");
+    expect(src).toContain("[window.localStorage, window.sessionStorage]");
+  });
+
+  it("uses mono tabular chips and caps the tablet rail", () => {
+    const css = read("../src/styles/dashboard.css");
+    expect(css).toMatch(/\.chip\{[^}]*font-family:var\(--font-mono\)/);
+    expect(css).toMatch(/\.chip\{[^}]*font-variant-numeric:tabular-nums/);
+    expect(css).toContain(".studio__rail{max-width:720px");
   });
 });
 
