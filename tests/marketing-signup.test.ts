@@ -256,6 +256,9 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
       "../src/components/admin/AdminOperations.tsx",
       "../src/components/admin/AdminInquiries.tsx",
       "../src/components/admin/AdminClientDrawer.tsx",
+      "../src/components/admin/AdminAccountCard.tsx",
+      "../src/components/admin/AdminSectionNav.tsx",
+      "../src/components/admin/AdminMobileNav.tsx",
       "../src/lib/admin/dashboard.ts",
     ];
     for (const rel of sources) {

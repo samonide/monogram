@@ -2,27 +2,22 @@ import { useState } from "preact/hooks";
 import type { AdminDashboardData } from "../../lib/admin/dashboard";
 import { deriveMonogramInitials } from "../../lib/presets/roles";
 import { AdminAnalytics } from "./AdminAnalytics";
+import { AdminAccountCard } from "./AdminAccountCard";
 import { AdminClients } from "./AdminClients";
-import { AdminIcon, type AdminIconName } from "./AdminIcon";
+import { AdminIcon } from "./AdminIcon";
 import { AdminInquiries } from "./AdminInquiries";
+import { AdminMobileNav } from "./AdminMobileNav";
 import { AdminOperations } from "./AdminOperations";
 import { AdminOrders } from "./AdminOrders";
 import { AdminOverview } from "./AdminOverview";
+import { AdminSectionNav } from "./AdminSectionNav";
 import { formatDateTime } from "./admin-format";
-import { parseAdminView, type AdminView } from "./admin-types";
+import { parseAdminView, type AdminNavItem, type AdminView } from "./admin-types";
 
 interface Props {
   dashboard: AdminDashboardData;
   currentUser: { name: string; email: string };
   initialView?: AdminView;
-}
-
-interface NavItem {
-  id: AdminView;
-  label: string;
-  icon: AdminIconName;
-  count?: number;
-  title?: string;
 }
 
 function signOut(): void {
@@ -38,7 +33,7 @@ export function AdminConsoleApp({ dashboard, currentUser, initialView = "overvie
   const displayName = currentUser.name.trim() || currentUser.email.split("@")[0] || "Admin";
   const initials = deriveMonogramInitials(displayName);
 
-  const navItems: NavItem[] = [
+  const navItems: AdminNavItem[] = [
     { id: "overview", label: "Overview", icon: "overview" },
     { id: "clients", label: "Clients", icon: "clients", count: dashboard.kpis.totalClients },
     { id: "orders", label: "Orders & payments", icon: "orders", count: dashboard.payments.length },
@@ -93,39 +88,20 @@ export function AdminConsoleApp({ dashboard, currentUser, initialView = "overvie
         </div>
       </header>
 
+      <AdminMobileNav
+        view={view}
+        items={navItems}
+        displayName={displayName}
+        email={currentUser.email}
+        initials={initials}
+        onNavigate={changeView}
+        onSignOut={signOut}
+      />
+
       <div class="ad-layout">
         <aside class="ad-side">
-          <div class="ad-account-card">
-            <span class="ad-avatar ad-avatar--lg" aria-hidden="true">{initials}</span>
-            <div class="min-w-0">
-              <p class="ad-account-name">{displayName}</p>
-              <p class="ad-account-email">{currentUser.email}</p>
-              <span class="ad-chip ad-chip--accent ad-account-chip">Admin access</span>
-            </div>
-          </div>
-
-          <nav class="ad-nav" aria-label="Admin sections">
-            {navItems.map((item) => {
-              const active = view === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  class={`ad-nav__item ${active ? "is-active" : ""}`}
-                  onClick={() => changeView(item.id)}
-                  aria-current={active ? "page" : undefined}
-                >
-                  <AdminIcon name={item.icon} class="ad-nav__icon" />
-                  <span class="ad-nav__label">{item.label}</span>
-                  {typeof item.count === "number" && item.count > 0 && (
-                    <span class={`ad-nav__count ${item.id === "inquiries" ? "ad-nav__count--accent" : ""}`} title={item.title}>
-                      {item.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+          <AdminAccountCard displayName={displayName} email={currentUser.email} initials={initials} />
+          <AdminSectionNav items={navItems} view={view} onNavigate={changeView} />
 
           <div class="ad-side-note">
             <p>Read-only operations view.</p>
@@ -147,6 +123,7 @@ export function AdminConsoleApp({ dashboard, currentUser, initialView = "overvie
           </footer>
         </main>
       </div>
+
     </div>
   );
 }

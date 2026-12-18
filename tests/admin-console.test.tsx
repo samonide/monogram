@@ -55,6 +55,8 @@ describe("admin console rendering", () => {
       expect(html, view).toContain(heading);
       expect(html, view).not.toContain("Demo data");
       expect(html, view).toContain("Admin access");
+      expect(html, view).toContain('aria-label="Open admin navigation"');
+      expect(html, view).toContain('aria-controls="admin-mobile-panel"');
     }
   });
 

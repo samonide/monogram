@@ -10,7 +10,8 @@ export type AdminIconName =
   | "search"
   | "close"
   | "dashboard"
-  | "signout";
+  | "signout"
+  | "menu";
 
 const PATHS: Record<AdminIconName, string> = {
   overview: "M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z",
@@ -25,6 +26,7 @@ const PATHS: Record<AdminIconName, string> = {
   close: "M5 5l10 10M15 5L5 15",
   dashboard: "M3 8.5L10 3l7 5.5V16a1 1 0 01-1 1h-4v-5H8v5H4a1 1 0 01-1-1z",
   signout: "M8 3H4a1 1 0 00-1 1v12a1 1 0 001 1h4M12 6l4 4-4 4M16 10H8",
+  menu: "M3 5h14M3 10h14M3 15h14",
 };
 
 export function AdminIcon({ name, class: className = "h-4 w-4" }: { name: AdminIconName; class?: string }) {
