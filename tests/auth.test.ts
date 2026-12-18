@@ -126,12 +126,33 @@ describe("auth service", () => {
     const user = await repo.findUserByEmail("maya.chen@clinic.org");
     expect(user?.name).toBe("Dr. Maya Chen");
     expect(user?.passwordHash).not.toContain("securepassword123");
+    expect(outcome.user.role).toBe("user");
 
     const resolved = await resolveSessionUser(
       { repo, now: () => new Date(now.getTime() + 60_000) },
       outcome.token,
     );
     expect(resolved?.email).toBe("maya.chen@clinic.org");
+  });
+
+  it("carries the persisted admin role into resolved sessions", async () => {
+    const { repo, now, deps } = makeDeps();
+    const outcome = await signUpUser(deps, {
+      fullName: "Maya Chen",
+      email: "maya@example.com",
+      password: "securepassword123",
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    const user = await repo.findUserByEmail("maya@example.com");
+    expect(user).toBeDefined();
+    if (user) user.role = "admin";
+
+    const resolved = await resolveSessionUser(
+      { repo, now: () => new Date(now.getTime() + 60_000) },
+      outcome.token,
+    );
+    expect(resolved?.role).toBe("admin");
   });
 
   it("rejects a duplicate email on sign-up", async () => {

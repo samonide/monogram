@@ -53,7 +53,7 @@ No blank canvas. No layout maze. No AI. Just your work, well set — in a theme 
 | :--- | :--- |
 | **`/` — Landing** | Anti-slop marketing: hero + sticky nav, an *interactive live 6-theme stage*, selling points & comparison, custom-domain card, pricing with annual toggle, FAQ accordion, closing conversion band. Zero SaaS purple. Every theme deep-links straight into the Studio. |
 | **`/studio` — Customer Studio** | Your creative workspace: Content inspector, Material Finish selector, **Monogram & QR** calling card, Plan & Usage, undo/redo, and a workspace switcher. Switch personas and themes by deep link — e.g. `/studio?theme=archival&persona=elena-vance`. |
-| **`/admin` — Owner Console** | The platform from the other side: overview & MRR, tenant directory, Custom Domains & DNS queue, theme & platform controls — and one-click *impersonate* to open any tenant's Studio exactly as they see it. |
+| **`/admin` — Owner Console** | A role-gated operations surface backed by D1: client ledger, orders & payments state, growth analytics, site and custom-domain records, and inquiries. No demo data. |
 
 ### Why it's different
 

@@ -8,6 +8,7 @@ import {
   isSaasConfigured,
 } from "../../lib/api/runtime";
 import { validateSlug } from "../../lib/schema/portfolio";
+import { isAdminUser } from "../../lib/auth/admin-guard";
 
 export const prerender = false;
 
@@ -49,6 +50,7 @@ const initialHandle = handleResult?.ok ? handleResult.slug : null;
     client:load
     appHost={appHost}
     authenticated={Boolean(user)}
+    isAdmin={isAdminUser(user)}
     initialTab={initialTab}
     initialHandle={initialHandle}
     billingAvailable={billingAvailable}

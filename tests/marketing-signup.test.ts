@@ -240,6 +240,7 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
       "../src/pages/billing/stub-portal.astro",
       "../src/layouts/BaseLayout.astro",
       "../src/pages/dashboard/index.astro",
+      "../src/styles/admin.css",
       "../src/components/marketing/HeroHandleClaim.tsx",
       "../src/components/marketing/PricingAndFaq.tsx",
       "../src/components/marketing/ThemeShowcase.tsx",
@@ -248,7 +249,14 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
       "../src/components/wizard/PreSignupPreview.tsx",
       "../src/components/wizard/WizardFlow.tsx",
       "../src/components/admin/AdminConsoleApp.tsx",
-      "../src/data/adminStore.ts",
+      "../src/components/admin/AdminOverview.tsx",
+      "../src/components/admin/AdminClients.tsx",
+      "../src/components/admin/AdminOrders.tsx",
+      "../src/components/admin/AdminAnalytics.tsx",
+      "../src/components/admin/AdminOperations.tsx",
+      "../src/components/admin/AdminInquiries.tsx",
+      "../src/components/admin/AdminClientDrawer.tsx",
+      "../src/lib/admin/dashboard.ts",
     ];
     for (const rel of sources) {
       expect(read(rel), rel).not.toContain(legacyDomain);

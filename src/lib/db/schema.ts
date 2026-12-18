@@ -14,6 +14,7 @@ import type {
 
 export type SubscriptionStatus = "none" | "active" | "past_due" | "canceled";
 export type BillingProvider = "polar" | "lenden";
+export type UserRole = "user" | "admin";
 export type DomainStatus = "pending" | "verifying" | "active" | "suspended" | "error";
 export type DomainSslStatus = "pending" | "active" | "error";
 
@@ -23,6 +24,8 @@ export const users = sqliteTable("users", {
   email: text("email").notNull().unique(),
   /** PBKDF2-SHA256 hash produced by src/lib/auth/password.ts. */
   passwordHash: text("password_hash").notNull().default(""),
+  /** App-plane authorization. Admin routes fail closed unless this is admin. */
+  role: text("role").$type<UserRole>().notNull().default("user"),
   plan: text("plan").$type<Plan>().notNull().default("free"), // 'free' | 'pro'
   billingProvider: text("billing_provider").$type<BillingProvider>(),
   externalCustomerId: text("external_customer_id"),

@@ -67,6 +67,7 @@ class FakeUserRepo implements UserRepo {
           name: "",
           email: input.email,
           passwordHash: "",
+          role: "user",
           plan: input.plan ?? "free",
           billingProvider: null,
           externalCustomerId: null,

@@ -418,6 +418,9 @@ describe("host-first session auth isolation (Phase 4)", () => {
   it("classifies protected routes segment-aware", () => {
     expect(isProtectedAppRoute("/dashboard")).toBe(true);
     expect(isProtectedAppRoute("/dashboard/onboarding")).toBe(true);
+    expect(isProtectedAppRoute("/admin")).toBe(true);
+    expect(isProtectedAppRoute("/admin/clients")).toBe(true);
+    expect(isProtectedAppRoute("/api/admin")).toBe(true);
     expect(isProtectedAppRoute("/api/portfolio")).toBe(true);
     expect(isProtectedAppRoute("/api/portfolio/publish")).toBe(true);
     expect(isProtectedAppRoute("/api/media/upload-url")).toBe(true);
@@ -431,6 +434,7 @@ describe("host-first session auth isolation (Phase 4)", () => {
     expect(isProtectedAppRoute("/api/health")).toBe(false);
     expect(isProtectedAppRoute("/api/slugs/check")).toBe(false);
     expect(isProtectedAppRoute("/dashboardx")).toBe(false);
+    expect(isProtectedAppRoute("/adminx")).toBe(false);
     expect(isProtectedAppRoute("/api/portfoliox")).toBe(false);
   });
 

@@ -7,12 +7,14 @@ import {
 } from "./credentials";
 import { hashPassword, verifyPassword } from "./password";
 import { SESSION_TTL_SECONDS, createSessionToken, hashSessionToken } from "./session";
+import type { UserRole } from "../db/schema";
 
 export interface AuthUserRecord {
   id: string;
   name: string;
   email: string;
   passwordHash: string;
+  role?: UserRole;
 }
 
 export interface AuthSessionRecord {
@@ -35,6 +37,7 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  role?: UserRole;
 }
 
 export interface AuthServiceDeps {
@@ -58,7 +61,7 @@ export type AuthOutcome =
   | AuthFailure;
 
 function publicUser(user: AuthUserRecord): AuthUser {
-  return { id: user.id, name: user.name, email: user.email };
+  return { id: user.id, name: user.name, email: user.email, role: user.role ?? "user" };
 }
 
 // A real PBKDF2 hash of a random throwaway password. Unknown emails verify

@@ -41,6 +41,7 @@ import { THEME_REGISTRY } from "../../themes/registry";
 export interface DashboardAppProps {
   appHost?: string;
   authenticated?: boolean;
+  isAdmin?: boolean;
   initialTab?: DashboardTab;
   initialHandle?: string | null;
   billingAvailable?: boolean;
@@ -97,6 +98,7 @@ const primaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded
 export function DashboardApp({
   appHost = DEFAULT_APP_HOST,
   authenticated = false,
+  isAdmin = false,
   initialTab = "overview",
   initialHandle = null,
   billingAvailable = true,
@@ -610,6 +612,11 @@ export function DashboardApp({
             <span class="hidden text-[13px] font-semibold text-slate-500 sm:block">Dashboard</span>
           </div>
           <div class="flex items-center gap-2 text-sm font-medium">
+            {isAdmin && (
+              <a href="/admin" class={`${secondaryBtn} hidden sm:inline-flex`}>
+                Admin
+              </a>
+            )}
             {isPublished && liveUrl && (
               <a
                 href={liveUrl}
@@ -1121,6 +1128,11 @@ export function DashboardApp({
           <button type="button" onClick={signOut} class={secondaryBtn}>
             Sign out
           </button>
+          {isAdmin && (
+            <a href="/admin" class={secondaryBtn}>
+              Admin console
+            </a>
+          )}
         </div>
       </section>
 

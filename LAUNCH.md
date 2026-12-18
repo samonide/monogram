@@ -88,12 +88,27 @@ pnpm wrangler r2 bucket create monogram-assets
 
 3. Passwords are hashed with PBKDF2-SHA256 in Web Crypto. Sessions are opaque
    tokens stored in D1 and sent as an HttpOnly, SameSite=Lax cookie.
-   Protected routes (`/dashboard`, `/api/portfolio`, `/api/media`,
-   `/api/domains`, `/api/billing`) resolve that session in middleware;
+   Protected routes (`/dashboard`, `/admin`, `/api/admin`, `/api/portfolio`,
+   `/api/media`, `/api/domains`, `/api/billing`) resolve that session in middleware;
    tenant hosts never load auth code.
 4. Existing Clerk users have empty `password_hash` rows and cannot sign in
    until a password-reset/re-onboarding flow is added. Clear old Clerk vars
    and secrets from the Cloudflare project.
+
+### Owner console access
+
+The `/admin` console is role-gated by `users.role`. Migration `0003` adds the
+column. After an admin account exists, grant or revoke access from the repo:
+
+```bash
+pnpm admin:grant -- you@example.com            # production D1
+pnpm admin:grant -- you@example.com --revoke
+pnpm admin:grant -- you@example.com --local    # local D1
+```
+
+Unauthenticated visitors are redirected to sign-in. Signed-in non-admins get a
+403 access page. Client emails and billing references never render outside the
+role-gated route; the old client-side demo console has been removed.
 
 ## 6. Polar billing
 

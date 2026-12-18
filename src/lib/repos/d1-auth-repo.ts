@@ -15,6 +15,7 @@ function toAuthUser(row: schema.UserRecord): AuthUserRecord {
     name: row.name,
     email: row.email,
     passwordHash: row.passwordHash,
+    role: row.role,
   };
 }
 
@@ -49,6 +50,7 @@ export class D1AuthRepo implements AuthRepo {
         name: input.name,
         email: input.email,
         passwordHash: input.passwordHash,
+        role: input.role ?? "user",
         createdAt: now,
         updatedAt: now,
       })

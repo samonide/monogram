@@ -1,13 +1,85 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import AdminConsoleApp from "../components/admin/AdminConsoleApp";
+import { parseAdminView } from "../components/admin/admin-types";
+import "../styles/marketing.css";
+import "../styles/admin.css";
+import { isAdminUser } from "../lib/auth/admin-guard";
+import { loadAdminDashboard } from "../lib/admin/load";
 
 export const prerender = false;
+
+// Middleware already redirects unauthenticated /admin requests, but keep the
+// page fail-closed too. Role checks happen here, not in the client island.
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect(`/sign-in?redirect_url=${encodeURIComponent("/admin")}`);
+}
+
+const allowed = isAdminUser(user);
+if (!allowed) Astro.response.status = 403;
+
+const runtimeEnv = (
+  Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
+).runtime?.env;
+
+let data = null;
+let loadError: string | null = null;
+if (allowed) {
+  try {
+    data = await loadAdminDashboard(runtimeEnv ?? {});
+    if (!data) loadError = "The database binding is not configured in this environment.";
+  } catch (error) {
+    console.error("Failed to load admin dashboard", error);
+    loadError = "The admin data could not be loaded from D1 right now.";
+  }
+}
+
+Astro.response.headers.set("Cache-Control", "no-store");
+const initialView = parseAdminView(Astro.url.searchParams.get("view"));
 ---
 <BaseLayout
-  title="Owner Console — Monogram"
-  description="Monogram SaaS Owner Operations Console — tenants, custom domains, theme adoption, and edge cache controls."
-  bodyClass="bg-[#0A0B0E] font-sans text-[#F3F2EE] antialiased"
+  title="Admin — Monogram"
+  description="Monogram owner operations: clients, payments, analytics, sites and domains."
+  bodyClass="mk-page bg-[var(--mk-paper)] font-sans text-slate-900 antialiased overflow-x-clip"
+  noindex={true}
+  marketingFonts={false}
 >
-  <AdminConsoleApp client:load />
+  {allowed && data ? (
+    <AdminConsoleApp
+      client:load
+      dashboard={data}
+      currentUser={{ name: user.name, email: user.email }}
+      initialView={initialView}
+    />
+  ) : (
+    <main class="ad-denied">
+      <div class="ad-denied__card">
+        <a href="/" class="ad-brand ad-denied__brand" aria-label="Monogram home">
+          <span class="ad-brand__mark" aria-hidden="true">M</span>
+          <span class="ad-brand__name">Monogram</span>
+        </a>
+        <p class="ad-eyebrow">Admin</p>
+        {allowed ? (
+          <>
+            <h1 class="ad-title">Could not load the console</h1>
+            <p class="ad-lede">{loadError ?? "Something went wrong while reading the admin data."}</p>
+            <a href="/admin" class="ad-btn ad-btn--primary">Try again</a>
+          </>
+        ) : (
+          <>
+            <h1 class="ad-title">Admin access required</h1>
+            <p class="ad-lede">
+              You are signed in as <strong>{user.email}</strong>, but this account does not have admin access.
+              The owner console is limited to Monogram administrators.
+            </p>
+            <div class="ad-head-actions">
+              <a href="/dashboard" class="ad-btn ad-btn--primary">Back to dashboard</a>
+              <a href="/" class="ad-btn ad-btn--secondary">Go to home</a>
+            </div>
+          </>
+        )}
+      </div>
+    </main>
+  )}
 </BaseLayout>

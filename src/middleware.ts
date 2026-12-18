@@ -83,7 +83,15 @@ function isInternalTenantTarget(pathname: string): boolean {
  * listed: provider webhooks are authenticated by signature verification
  * in the handler, not by a session, so they bypass session auth entirely.
  */
-const PROTECTED_PREFIXES = ["/dashboard", "/api/portfolio", "/api/media", "/api/domains", "/api/billing"] as const;
+const PROTECTED_PREFIXES = [
+  "/dashboard",
+  "/admin",
+  "/api/admin",
+  "/api/portfolio",
+  "/api/media",
+  "/api/domains",
+  "/api/billing",
+] as const;
 
 /** `/dashboard(.*)`, `/api/portfolio(.*)`, `/api/media(.*)`, `/api/domains(.*)`, `/api/billing(.*)` — segment-aware. */
 export function isProtectedAppRoute(pathname: string): boolean {
