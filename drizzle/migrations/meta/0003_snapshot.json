@@ -283,7 +283,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'aurelia'"
+          "default": "'clean-swiss'"
         },
         "draft_json": {
           "name": "draft_json",

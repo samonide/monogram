@@ -106,9 +106,11 @@ pnpm admin:grant -- you@example.com --revoke
 pnpm admin:grant -- you@example.com --local    # local D1
 ```
 
-Unauthenticated visitors are redirected to sign-in. Signed-in non-admins get a
-403 access page. Client emails and billing references never render outside the
-role-gated route; the old client-side demo console has been removed.
+Unauthenticated visitors are redirected to sign-in. Middleware redirects
+signed-in non-admins to `/dashboard` and returns `403 FORBIDDEN` JSON for
+`/api/admin/*`; the page keeps its own 403 fallback too. Client emails and
+billing references never render outside the role-gated route, and the old
+client-side demo console has been removed.
 
 ## 6. Polar billing
 

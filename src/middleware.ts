@@ -11,6 +11,7 @@ import { D1PortfolioRepo } from "./lib/repos/d1-portfolio-repo";
 import { KvCacheStore } from "./lib/repos/kv-cache-store";
 import { classifyHost, DEFAULT_APP_HOST } from "./lib/routing/host";
 import type { AuthUser } from "./lib/auth/auth-service";
+import { isAdminUser } from "./lib/auth/admin-guard";
 
 /**
  * Host-first middleware (DESIGN.md §3).
@@ -101,6 +102,17 @@ export function isProtectedAppRoute(pathname: string): boolean {
   );
 }
 
+/** `/admin(.*)` and `/api/admin(.*)` — segment-aware owner-console routes. */
+export function isAdminAppRoute(pathname: string): boolean {
+  const path = normalizePathname(pathname);
+  return (
+    path === "/admin" ||
+    path.startsWith("/admin/") ||
+    path === "/api/admin" ||
+    path.startsWith("/api/admin/")
+  );
+}
+
 /**
  * Owner inbox routes under /api/inquiries. The POST collection endpoint is
  * public (tenant forms post cross-origin), while GET/PATCH/DELETE need the
@@ -145,6 +157,13 @@ export function unauthorizedResponse(): Response {
   return Response.json(
     { error: "Unauthorized", code: "UNAUTHORIZED" },
     { status: 401 },
+  );
+}
+
+export function forbiddenAdminResponse(): Response {
+  return Response.json(
+    { error: "Forbidden", code: "FORBIDDEN" },
+    { status: 403, headers: { "Cache-Control": "no-store" } },
   );
 }
 
@@ -336,6 +355,18 @@ export function createOnRequest(deps: MiddlewareDeps = {}) {
           user = null;
         }
         middlewareContext.locals.user = user;
+        // Authorization is enforced here for every current and future admin
+        // route; the admin page also keeps its own fail-closed check.
+        if (user && isAdminAppRoute(pathname) && !isAdminUser(user)) {
+          if (pathname === "/api/admin" || pathname.startsWith("/api/admin/")) {
+            return withSecurityHeaders(forbiddenAdminResponse(), "app", { allowFraming });
+          }
+          return withSecurityHeaders(
+            Response.redirect(new URL("/dashboard", context.request.url).toString(), 302),
+            "app",
+            { allowFraming },
+          );
+        }
         return withSecurityHeaders(
           await respondProtected(middlewareContext, middlewareNext, user?.id ?? null),
           "app",

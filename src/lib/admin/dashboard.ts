@@ -1,6 +1,7 @@
 import { deriveMonogramInitials } from "../presets/roles";
 import type { BillingProvider, DomainSslStatus, DomainStatus, SubscriptionStatus, UserRole } from "../db/schema";
 import type { Plan, ThemeId } from "../schema/portfolio";
+import { migrateThemeId } from "../schema/portfolio";
 import { DEFAULT_APP_HOST } from "../routing/host";
 import { THEME_LIST } from "../../themes/registry";
 import { percentage } from "./percentage";
@@ -204,6 +205,7 @@ function buildClients(snapshot: AdminSnapshot): AdminClientRecord[] {
       const domain = portfolio ? domainByPortfolio.get(portfolio.id) ?? null : null;
       const counts = portfolio ? inquiryCounts.get(portfolio.id) ?? { total: 0, unread: 0 } : { total: 0, unread: 0 };
       const displayName = clientDisplayName(user.name, user.email);
+      const themeId = portfolio ? migrateThemeId(portfolio.themeId) : null;
       const siteState: AdminSiteState = portfolio ? (portfolio.isPublished ? "live" : "draft") : "none";
       return {
         id: user.id,
@@ -221,12 +223,12 @@ function buildClients(snapshot: AdminSnapshot): AdminClientRecord[] {
         updatedAt: iso(user.updatedAt) ?? new Date(0).toISOString(),
         hasPassword: user.hasPassword,
         siteState,
-        portfolio: portfolio
+        portfolio: portfolio && themeId
           ? {
               id: portfolio.id,
               slug: portfolio.slug,
-              themeId: portfolio.themeId,
-              themeName: THEME_LIST.find((theme) => theme.id === portfolio.themeId)?.name ?? portfolio.themeId,
+              themeId,
+              themeName: THEME_LIST.find((theme) => theme.id === themeId)?.name ?? themeId,
               isPublished: portfolio.isPublished,
               publishedAt: iso(portfolio.publishedAt),
               updatedAt: iso(portfolio.updatedAt) ?? new Date(0).toISOString(),
@@ -342,8 +344,13 @@ function buildSeries(
 }
 
 function buildThemes(portfolios: AdminSnapshot["portfolios"]): AdminThemeAdoption[] {
+  const counts = new Map<ThemeId, number>();
+  for (const portfolio of portfolios) {
+    const themeId = migrateThemeId(portfolio.themeId);
+    counts.set(themeId, (counts.get(themeId) ?? 0) + 1);
+  }
   return THEME_LIST.map((theme) => {
-    const count = portfolios.filter((portfolio) => portfolio.themeId === theme.id).length;
+    const count = counts.get(theme.id) ?? 0;
     return {
       themeId: theme.id,
       name: theme.name,

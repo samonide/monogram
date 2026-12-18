@@ -7,6 +7,7 @@ vi.mock("astro:middleware", () => ({
 import {
   createOnRequest,
   decideProtectedAppAccess,
+  isAdminAppRoute,
   isOwnerInquiryRoute,
   isProtectedAppRoute,
   onRequest,
@@ -44,11 +45,12 @@ type Handler = (c: unknown, n: unknown) => Promise<Response>;
 function fakeSessionResolver(
   userId: string | null,
   counter: { calls: number },
+  role?: AuthUser["role"],
 ): () => Promise<AuthUser | null> {
   return async () => {
     counter.calls += 1;
     return userId
-      ? { id: userId, name: "Test User", email: "test@example.com" }
+      ? { id: userId, name: "Test User", email: "test@example.com", ...(role ? { role } : {}) }
       : null;
   };
 }
@@ -391,6 +393,39 @@ describe("host-first session auth isolation (Phase 4)", () => {
     expect(counter.calls).toBe(2);
   });
 
+  it("enforces owner-console role in middleware for pages and API routes", async () => {
+    const counter = { calls: 0 };
+    const handler = createOnRequest({
+      resolveSessionUser: fakeSessionResolver("user_42", counter),
+    }) as unknown as Handler;
+    const next = vi.fn(async () => new Response("admin-ok"));
+
+    const page = await handler(makeAuthContext("https://monogram-cv.pages.dev/admin"), next);
+    expect(page.status).toBe(302);
+    expect(page.headers.get("location")).toBe("https://monogram-cv.pages.dev/dashboard");
+    expect(next).not.toHaveBeenCalled();
+
+    const api = await handler(makeAuthContext("https://monogram-cv.pages.dev/api/admin/clients"), next);
+    expect(api.status).toBe(403);
+    expect((await api.json()) as { code: string }).toMatchObject({ code: "FORBIDDEN" });
+    expect(next).not.toHaveBeenCalled();
+    expect(counter.calls).toBe(2);
+  });
+
+  it("lets admins through to owner-console pages and APIs", async () => {
+    const counter = { calls: 0 };
+    const handler = createOnRequest({
+      resolveSessionUser: fakeSessionResolver("admin_1", counter, "admin"),
+    }) as unknown as Handler;
+    const next = vi.fn(async () => new Response("admin-ok"));
+
+    const page = await handler(makeAuthContext("https://monogram-cv.pages.dev/admin"), next);
+    expect(page.status).toBe(200);
+    const api = await handler(makeAuthContext("https://monogram-cv.pages.dev/api/admin"), next);
+    expect(api.status).toBe(200);
+    expect(next).toHaveBeenCalledTimes(2);
+  });
+
   it("fails closed with the default resolver when no D1 binding exists (public routes still work)", async () => {
     const handler = createOnRequest() as unknown as Handler;
     const next = vi.fn(async () => new Response("ok", { status: 200 }));
@@ -436,6 +471,16 @@ describe("host-first session auth isolation (Phase 4)", () => {
     expect(isProtectedAppRoute("/dashboardx")).toBe(false);
     expect(isProtectedAppRoute("/adminx")).toBe(false);
     expect(isProtectedAppRoute("/api/portfoliox")).toBe(false);
+  });
+
+  it("classifies owner-console routes segment-aware", () => {
+    expect(isAdminAppRoute("/admin")).toBe(true);
+    expect(isAdminAppRoute("/admin/clients")).toBe(true);
+    expect(isAdminAppRoute("/api/admin")).toBe(true);
+    expect(isAdminAppRoute("/api/admin/clients")).toBe(true);
+    expect(isAdminAppRoute("/adminx")).toBe(false);
+    expect(isAdminAppRoute("/api/adminx")).toBe(false);
+    expect(isAdminAppRoute("/dashboard")).toBe(false);
   });
 
   it("decideProtectedAppAccess: api -> unauthorized, page -> redirect, authed -> allow", () => {

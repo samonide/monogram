@@ -120,7 +120,7 @@ The elegant bit: **KV stores structured JSON, not baked HTML.** Deploy a theme t
 
 ## 🚀 Quick start (this repo)
 
-> The V2 interface ships in this repo: the anti-slop **Landing** (`/`), the **Studio** (`/studio`) with demo personas + live theme switching, and the **Owner Console** (`/admin`) — all in [`MONOGRAM_V2_LOG.md`](MONOGRAM_V2_LOG.md). Runtime is now Node standalone on port 3000; D1/KV/R2 sit behind repository interfaces for the production tenant stack (see [`CODEBASE_AUDIT.md`](CODEBASE_AUDIT.md) and [`LAUNCH.md`](LAUNCH.md)). The Studio runs fully client-side (`localStorage` demo persistence) — no auth/Cloudflare keys needed to explore it.
+> The app runs as an Astro SSR Worker on Cloudflare Pages. Accounts, sessions, portfolios, domains, and inquiries live in D1; published sites are cached in KV. The landing page lives at `/`, the client dashboard at `/dashboard`, and the role-gated owner console at `/admin`. See [`LAUNCH.md`](LAUNCH.md) for provisioning and admin access.
 
 **Prerequisites:** Node.js 22+, [pnpm](https://pnpm.io)
 
@@ -142,9 +142,9 @@ pnpm dev
 
 Then open (dev server binds `0.0.0.0:3000`):
 
-- **Landing:** http://localhost:3000 — live 6-theme stage, pricing, FAQ
-- **Studio:** http://localhost:3000/studio — try `/studio?theme=archival&persona=elena-vance`
-- **Owner Console:** http://localhost:3000/admin
+- **Landing:** http://localhost:3000 — hero specimen, product detail, pricing, FAQ
+- **Client dashboard:** http://localhost:3000/dashboard
+- **Owner Console:** http://localhost:3000/admin — role-gated; run `pnpm admin:grant -- you@example.com --local` after signing up
 - **Demo tenants:** `http://dr-rahman.localhost:3000` · `http://prof-nadia.localhost:3000`
 
 Want a demo in *your* console? Sign in once at `/dashboard`, then claim one:
@@ -195,16 +195,15 @@ src/
 │   ├── schema/portfolio.ts  # PortfolioSchemaV1 (Zod) — the one data contract
 │   ├── presets/roles.ts     # 6 profession presets & role-adaptive defaults
 │   ├── cache/               # KV + D1 read-through tenant resolver
-│   ├── db/schema.ts         # Drizzle D1 schema (users · portfolios · domains)
+│   ├── db/schema.ts         # Drizzle D1 schema (users · sessions · portfolios · domains · inquiries)
+│   ├── admin/               # Owner-console view model and analytics
+│   ├── auth/                # Password hashing, sessions, admin guard
 │   ├── repos/               # Repository adapters (D1 · KV · R2 · billing)
 │   └── cloudflare/saas.ts   # Custom Hostnames API client
-├── schema/                  # Studio + admin schemas (themes catalog, personas, tenants)
-├── themes/
-│   ├── studio/              # 6 V2 themes: Monograph → Archival
-│   └── …                    # V1 tenant themes + shared primitives
-├── components/              # studio/ · admin/ · marketing/ · wizard/ · console/
-├── data/                    # Demo personas & admin store
-└── pages/                   # index (landing) · studio · admin · wizard · dashboard · _tenant · api/
+├── themes/                  # 9 portfolio themes + shared primitives
+├── components/              # admin/ · dashboard/ · marketing/ · wizard/ · auth/ · console/
+├── styles/                  # design tokens, editor, admin, and theme CSS
+└── pages/                   # index · dashboard · admin · wizard · preview · _tenant · sign-in/up · api/
 ```
 
 Deeper reading: [`DESIGN.md`](DESIGN.md) (architecture & product spec) · [`LAUNCH.md`](LAUNCH.md) (production runbook) · [`MONOGRAM_V2_LOG.md`](MONOGRAM_V2_LOG.md) (V2 UI build log) · [`CODEBASE_AUDIT.md`](CODEBASE_AUDIT.md) (audit & port plan) · [`docs/superpowers/`](docs/superpowers/) (plans & specs).

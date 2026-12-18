@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type {
   Plan,
@@ -62,7 +63,10 @@ export const portfolios = sqliteTable(
       .unique()
       .references(() => users.id, { onDelete: "cascade" }),
     slug: text("slug").notNull().unique(), // ^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$
-    themeId: text("theme_id").$type<ThemeId>().notNull().default("aurelia"),
+    // The DB-level default stays aligned with the applied migration chain.
+    // Every insert path passes an explicit ThemeId, and readers normalise
+    // legacy ids, so the raw column default can be the historical id.
+    themeId: text("theme_id").$type<ThemeId>().notNull().default(sql`'clean-swiss'`),
     draftJson: text("draft_json", { mode: "json" }).$type<PortfolioSchemaV1>().notNull(),
     publishedJson: text("published_json", { mode: "json" }).$type<PortfolioSchemaV1>(),
     isPublished: integer("is_published", { mode: "boolean" }).notNull().default(false),

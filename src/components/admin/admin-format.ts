@@ -54,11 +54,14 @@ export function siteUrlFor(client: AdminClientRecord, appHost: string): string |
 }
 
 function csvCell(value: string | number): string {
-  const text = String(value);
+  let text = String(value);
+  // Spreadsheet apps evaluate cells starting with =, +, -, @, tab or CR as
+  // formulas. Prefix those cells with a literal apostrophe before quoting.
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-export function downloadClientCsv(clients: AdminClientRecord[], generatedAt: string): void {
+export function clientsToCsv(clients: AdminClientRecord[]): string {
   const header = [
     "Name",
     "Email",
@@ -83,7 +86,11 @@ export function downloadClientCsv(clients: AdminClientRecord[], generatedAt: str
     formatDate(client.createdAt),
     client.hasPassword ? "yes" : "no",
   ]);
-  const csv = [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+  return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+}
+
+export function downloadClientCsv(clients: AdminClientRecord[], generatedAt: string): void {
+  const csv = clientsToCsv(clients);
   const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

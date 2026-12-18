@@ -4,9 +4,10 @@ import {
   filterAdminClients,
   filterAdminInquiries,
 } from "../src/lib/admin/dashboard";
-import type { AdminSnapshot } from "../src/lib/admin/snapshot";
+import type { AdminPortfolioSnapshot, AdminSnapshot } from "../src/lib/admin/snapshot";
 import { isAdminUser } from "../src/lib/auth/admin-guard";
 import { parseAdminView } from "../src/components/admin/admin-types";
+import { clientsToCsv } from "../src/components/admin/admin-format";
 
 const NOW = new Date("2026-12-18T12:00:00.000Z");
 
@@ -308,6 +309,28 @@ describe("admin dashboard view model", () => {
     ]);
     expect(data.activity[0].at).toBe("2026-12-17T09:00:00.000Z");
     expect(data.activity.at(-1)?.id).toBe("client:u_arif");
+  });
+
+  it("normalises legacy portfolio theme ids before aggregating", () => {
+    const snapshot = makeSnapshot();
+    snapshot.portfolios[0].themeId = "clean-swiss" as unknown as AdminPortfolioSnapshot["themeId"];
+    const data = buildAdminDashboard(snapshot, { now: NOW });
+    expect(data.clients.find((client) => client.id === "u_maya")?.portfolio?.themeId).toBe("meridian");
+    expect(data.themes.find((theme) => theme.themeId === "meridian")).toMatchObject({ count: 2, sharePct: 50 });
+  });
+});
+
+describe("admin exports", () => {
+  it("neutralises spreadsheet formula cells in the client CSV", () => {
+    const { clients } = buildAdminDashboard(makeSnapshot(), { now: NOW });
+    const dangerous = {
+      ...clients[0],
+      displayName: '=HYPERLINK("http://evil")',
+      email: "@evil",
+    };
+    const csv = clientsToCsv([dangerous]);
+    const row = csv.split("\r\n")[1];
+    expect(row.startsWith(`"'=HYPERLINK(""http://evil"")",'@evil,`)).toBe(true);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { AdminDashboardData } from "../../lib/admin/dashboard";
+import type { AdminDashboardData, AdminPaymentRecord } from "../../lib/admin/dashboard";
 import { formatDate, formatDateTime } from "./admin-format";
 import {
   planLabel,
@@ -15,6 +15,12 @@ function providerLabel(provider: string | null): string {
   if (provider === "polar") return "Polar";
   if (provider === "lenden") return "Lenden";
   return provider;
+}
+
+function renewalLabel(payment: AdminPaymentRecord): string {
+  if (!payment.currentPeriodEnd) return "No renewal date";
+  const date = formatDate(payment.currentPeriodEnd);
+  return payment.status === "canceled" ? `Ended ${date}` : `Renews ${date}`;
 }
 
 export function AdminOrders({ dashboard }: Props) {
@@ -119,7 +125,7 @@ export function AdminOrders({ dashboard }: Props) {
                   <span class="ad-mobile-row__meta">
                     <span>{planLabel(payment.plan)}</span>
                     <span>{providerLabel(payment.provider)}</span>
-                    <span>{payment.currentPeriodEnd ? `Renews ${formatDate(payment.currentPeriodEnd)}` : "No renewal date"}</span>
+                    <span>{renewalLabel(payment)}</span>
                   </span>
                   <span class="ad-mobile-row__ref">Updated {formatDateTime(payment.updatedAt)}</span>
                 </article>
