@@ -94,6 +94,10 @@ pnpm wrangler r2 bucket create monogram-assets
 4. Existing Clerk users have empty `password_hash` rows and cannot sign in
    until a password-reset/re-onboarding flow is added. Clear old Clerk vars
    and secrets from the Cloudflare project.
+5. Sign-in and sign-up use KV-backed fixed-window rate limits: 10 sign-in
+   attempts per IP + email and 50 per IP per 15 minutes, and 10 sign-ups per
+   IP per hour. The `KV` binding is required for enforcement to be shared
+   across isolates; without it the app falls back to per-isolate memory.
 
 ### Owner console access
 

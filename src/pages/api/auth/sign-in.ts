@@ -6,9 +6,17 @@ import {
   requestIsSecure,
 } from "../../../lib/auth/session";
 import {
+  authClientIp,
+  clearSignInEmailAttempt,
+  createAuthRateLimiter,
+  rateLimitResponse,
+  takeSignInAttempt,
+} from "../../../lib/auth/rate-limit";
+import {
   buildAuthServiceDeps,
   isRecord,
   readJsonBody,
+  runtimeEnv,
 } from "../../../lib/api/runtime";
 
 export const prerender = false;
@@ -37,9 +45,15 @@ export const POST: APIRoute = async (context) => {
     );
   }
 
+  const limiter = createAuthRateLimiter(runtimeEnv(context.locals).KV);
+  const ip = authClientIp(context.request);
+  const email = typeof parsed.body.email === "string" ? parsed.body.email : "";
+  const attempt = await takeSignInAttempt(limiter, ip, email);
+  if (!attempt.allowed) return rateLimitResponse(attempt);
+
   try {
     const outcome = await signInUser(deps, {
-      email: typeof parsed.body.email === "string" ? parsed.body.email : "",
+      email,
       password: typeof parsed.body.password === "string" ? parsed.body.password : "",
     });
     if (!outcome.ok) {
@@ -48,6 +62,8 @@ export const POST: APIRoute = async (context) => {
         { status: outcome.status, headers: { "Cache-Control": "no-store" } },
       );
     }
+
+    await clearSignInEmailAttempt(limiter, ip, email);
 
     const origin = new URL(context.request.url).origin;
     const redirect = resolvePostAuthRedirect(new URL(context.request.url).searchParams, origin);

@@ -6,9 +6,15 @@ import {
   requestIsSecure,
 } from "../../../lib/auth/session";
 import {
+  authClientIp,
+  createAuthRateLimiter,
+  rateLimitResponse,
+} from "../../../lib/auth/rate-limit";
+import {
   buildAuthServiceDeps,
   isRecord,
   readJsonBody,
+  runtimeEnv,
 } from "../../../lib/api/runtime";
 
 export const prerender = false;
@@ -36,6 +42,10 @@ export const POST: APIRoute = async (context) => {
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }
+
+  const limiter = createAuthRateLimiter(runtimeEnv(context.locals).KV);
+  const attempt = await limiter.hit("sign-up-ip", authClientIp(context.request));
+  if (!attempt.allowed) return rateLimitResponse(attempt);
 
   try {
     const outcome = await signUpUser(deps, {
