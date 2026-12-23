@@ -202,11 +202,7 @@ export function Folio({
         </header>
 
         <main id="folio-main" class="folio-main">
-          {(hasSide || hasChron) && (
-            <div class={`folio-columns${hasSide && hasChron ? " folio-columns--split" : ""}`}>
-              {hasSide && (
-                <aside class="folio-side" aria-label="Profile and details">
-                  <OrderedSections order={profile.sectionOrder}>
+          <OrderedSections order={profile.sectionOrder}>
                   {hasAbout && (
                     <section
                       id="about"
@@ -300,13 +296,7 @@ export function Folio({
                       </ol>
                     </section>
                   )}
-                  </OrderedSections>
-                </aside>
-              )}
 
-              {hasChron && (
-                <div class="folio-chron">
-                  <OrderedSections order={profile.sectionOrder}>
                   {hasWork && (
                     <section
                       id="work"
@@ -596,11 +586,6 @@ export function Folio({
                       </div>
                     </section>
                   )}
-                  </OrderedSections>
-                </div>
-              )}
-            </div>
-          )}
 
           {showContact && (
           <section
@@ -654,6 +639,7 @@ export function Folio({
             </div>
           </section>
           )}
+          </OrderedSections>
 
           <div class="folio-footer">
             <p class="folio-colophon">

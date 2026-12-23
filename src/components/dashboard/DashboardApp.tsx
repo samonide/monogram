@@ -32,7 +32,6 @@ import {
   type DraftValidationError,
   type EditorSection,
 } from "../console/portfolio-draft";
-import { DashboardEditor } from "./DashboardEditor";
 import { DashboardInquiries } from "./DashboardInquiries";
 import { OnboardingFlow } from "./OnboardingFlow";
 import { MonogramAvatar } from "../../themes/components/MonogramAvatar";
@@ -321,6 +320,12 @@ export function DashboardApp({
   };
 
   const changeTab = (nextTab: DashboardTab) => {
+    if (nextTab === "editor") {
+      if (typeof window !== "undefined") {
+        window.location.href = "/dashboard/editor";
+      }
+      return;
+    }
     if (nextTab === tab) return;
     if (dirty) {
       if (
@@ -462,22 +467,6 @@ export function DashboardApp({
           : "Page address updated.",
       );
     });
-
-  const openBillingCheckout = async (): Promise<void> => {
-    if (!billingAvailable) {
-      setNotice("Paid plans are coming soon. Your Free page works now.");
-      return;
-    }
-    const returnUrl = `${window.location.origin}/dashboard?billing=success`;
-    const { status: code, body } = await fetchJson("/api/billing/checkout", {
-      method: "POST",
-      body: JSON.stringify({ returnUrl }),
-    });
-    if (code !== 200 || typeof body.url !== "string") {
-      throw new Error(typeof body.error === "string" ? body.error : "Could not start checkout.");
-    }
-    window.location.href = body.url;
-  };
 
   const claimWithRetrySlug = () =>
     runAction(async () => {
@@ -906,32 +895,6 @@ export function DashboardApp({
     </div>
   );
 
-  const editorTab = (
-    <DashboardEditor
-      profile={profile}
-      plan={plan}
-      appHost={appHost}
-      slug={slug}
-      liveUrl={liveUrl}
-      billingAvailable={billingAvailable}
-      isPublished={isPublished}
-      dirty={dirty}
-      saving={saving}
-      publishing={publishing}
-      saved={savedFlash}
-      activeSection={activeSection}
-      fieldErrors={fieldErrors}
-      onSectionChange={setActiveSection}
-      onProfileChange={handleProfileChange}
-      onSave={() => void saveDraft()}
-      onDiscard={discardDraft}
-      onPublish={() => void publish()}
-      onUnpublish={unpublish}
-      onOpenQr={() => setShowQr(true)}
-      onUpgrade={() => runAction(openBillingCheckout)}
-    />
-  );
-
   const inquiriesTab = <DashboardInquiries enabled={Boolean(profile?.inquiry?.enabled)} />;
 
   const domainsTab = (
@@ -945,7 +908,6 @@ export function DashboardApp({
         isPublished={isPublished}
         onDomainChange={(next) => setDomain(next as DomainRecord | null)}
         onNotice={setNotice}
-        onUpgrade={openBillingCheckout}
       />
     </div>
   );
@@ -1045,7 +1007,6 @@ export function DashboardApp({
   return shell(
     <>
       {tab === "overview" && overview}
-      {tab === "editor" && editorTab}
       {tab === "inquiries" && inquiriesTab}
       {tab === "domains" && domainsTab}
       {tab === "account" && accountTab}

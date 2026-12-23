@@ -158,33 +158,33 @@ export function Signal({
         </header>
 
         <main class="signal-main">
-          {highlights.length > 0 && (
-            <section class="signal-metrics-wrap" aria-labelledby="signal-metrics-heading" data-editor-section="highlights">
-              <h2 id="signal-metrics-heading" class="signal-visually-hidden">
-                {profile.highlights.titleOverride?.trim() || "Key metrics"}
-              </h2>
-              <dl class="signal-metrics">
-                {highlights.map((item, i) => (
-                  <div
-                    key={item.id}
-                    class="signal-metric"
-                    data-reveal="metric"
-                    style={{ "--reveal-delay": `${Math.min(i, 6) * 60}ms` } as CSSProperties}
-                  >
-                    <dt>{item.label}</dt>
-                    <dd>
-                      <span data-count-value aria-label={item.value}>
-                        {item.value}
-                      </span>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
-
           <div class="signal-track">
             <OrderedSections order={profile.sectionOrder}>
+            {highlights.length > 0 && (
+              <section class="signal-metrics-wrap" aria-labelledby="signal-metrics-heading" data-editor-section="highlights">
+                <h2 id="signal-metrics-heading" class="signal-visually-hidden">
+                  {profile.highlights.titleOverride?.trim() || "Key metrics"}
+                </h2>
+                <dl class="signal-metrics">
+                  {highlights.map((item, i) => (
+                    <div
+                      key={item.id}
+                      class="signal-metric"
+                      data-reveal="metric"
+                      style={{ "--reveal-delay": `${Math.min(i, 6) * 60}ms` } as CSSProperties}
+                    >
+                      <dt>{item.label}</dt>
+                      <dd>
+                        <span data-count-value aria-label={item.value}>
+                          {item.value}
+                        </span>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+
             {bio.length > 0 && (
               <section
                 id="about"

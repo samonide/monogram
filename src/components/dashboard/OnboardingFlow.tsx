@@ -74,20 +74,14 @@ interface DraftInput {
   email: string;
 }
 
-function firstFreeTheme(): ThemeId {
-  return THEME_LIST.find((theme) => theme.tier === "free")?.id ?? DEFAULT_THEME_ID;
-}
-
-function recommendedThemeFor(preset: ProfessionPreset, plan: Plan): ThemeId {
+function recommendedThemeFor(preset: ProfessionPreset, _plan: Plan): ThemeId {
   const preferred = ROLE_PRESETS[preset].defaultTheme;
   const meta = THEME_REGISTRY[preferred];
-  if (!meta) return firstFreeTheme();
-  if (plan === "free" && meta.tier === "pro") return firstFreeTheme();
-  return preferred;
+  return meta ? preferred : DEFAULT_THEME_ID;
 }
 
-function defaultThemeForPlan(plan: Plan): ThemeId {
-  return plan === "free" ? firstFreeTheme() : DEFAULT_THEME_ID;
+function defaultThemeForPlan(_plan: Plan): ThemeId {
+  return DEFAULT_THEME_ID;
 }
 
 function normalizeHandle(raw: string | null | undefined): string | null {
@@ -797,13 +791,6 @@ function OnboardingDialog({
                 >
                   <div class="ob-recommend__head">
                     <span class="ob-eyebrow">Recommended</span>
-                    <span
-                      class={`ob-badge${
-                        recommendedTheme.tier === "pro" ? " ob-badge--pro" : ""
-                      }`}
-                    >
-                      {recommendedTheme.tier === "pro" ? "Pro" : "Free"}
-                    </span>
                   </div>
                   <div class="ob-recommend__body">
                     <span
@@ -823,24 +810,20 @@ function OnboardingDialog({
                   </div>
                 </section>
                 <div class="ob-themes-head">
-                  <h3 class="ob-subhead">All themes</h3>
+                  <h3 class="ob-subhead">All 9 themes</h3>
                   <p class="ob-themes-note">
-                    {plan === "free"
-                      ? "Free themes are ready now. Pro themes are coming soon."
-                      : "Every theme is included in your Pro plan."}
+                    Every editorial theme is included. Switch anytime in the Visual Editor.
                   </p>
                 </div>
                 <div class="ob-theme-grid" role="group" aria-label="Themes">
                   {THEME_LIST.map((theme) => {
-                    const locked = plan === "free" && theme.tier === "pro";
-                    const selected = !locked && theme.id === selectedThemeId;
+                    const selected = theme.id === selectedThemeId;
                     return (
                       <button
                         key={theme.id}
                         type="button"
                         class="ob-theme-card"
                         aria-pressed={selected}
-                        disabled={locked}
                         onClick={() => selectTheme(theme.id)}
                       >
                         <span class="ob-theme-card__top">
@@ -850,13 +833,6 @@ function OnboardingDialog({
                             aria-hidden="true"
                           />
                           <span class="ob-theme-card__badges">
-                            <span
-                              class={`ob-badge${
-                                theme.tier === "pro" ? " ob-badge--pro" : ""
-                              }`}
-                            >
-                              {theme.tier === "pro" ? "Pro" : "Free"}
-                            </span>
                             {selected && (
                               <span class="ob-badge ob-badge--selected">Selected</span>
                             )}
@@ -865,9 +841,6 @@ function OnboardingDialog({
                         <span class="ob-theme-card__name">{theme.name}</span>
                         <span class="ob-theme-card__tagline">{theme.tagline}</span>
                         <ThemeSpecimen className="ob-theme-card__specimen" />
-                        {locked && (
-                          <span class="ob-theme-card__note">Pro — coming soon</span>
-                        )}
                       </button>
                     );
                   })}

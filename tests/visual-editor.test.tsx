@@ -498,16 +498,30 @@ describe("Slice 1 Trust Pyramid — all 9 themes section hooks, visibility, and 
       expect(hiddenHtml, `${theme.id} should hide work`).not.toContain('data-editor-section="work"');
       expect(hiddenHtml, `${theme.id} should hide highlights`).not.toContain('data-editor-section="highlights"');
 
-      // 3. Custom sectionOrder visibly reorders rendered sections in DOM
+      // 3. Full 6-section custom permutation visibly reorders ALL 6 sections in exact DOM order
+      const permutation = [
+        "contact",
+        "credentials",
+        "services",
+        "work",
+        "highlights",
+        "about",
+      ] as const;
       const reordered = fullProfile();
       reordered.theme.id = theme.id;
-      reordered.sectionOrder = ["about", "highlights", "credentials", "services", "work", "contact"];
+      reordered.sectionOrder = [...permutation];
       const reorderedHtml = render(<ThemeComponent profile={reordered} showBadge={true} />);
-      const credIdx = reorderedHtml.indexOf('data-editor-section="credentials"');
-      const workIdx = reorderedHtml.indexOf('data-editor-section="work"');
-      expect(credIdx, `${theme.id} credentials hook missing`).toBeGreaterThan(-1);
-      expect(workIdx, `${theme.id} work hook missing`).toBeGreaterThan(-1);
-      expect(credIdx, `${theme.id} did not reorder credentials before work`).toBeLessThan(workIdx);
+      const positions = permutation.map((key) => {
+        const idx = reorderedHtml.indexOf(`data-editor-section="${key}"`);
+        expect(idx, `${theme.id} missing data-editor-section="${key}" after reorder`).toBeGreaterThan(-1);
+        return idx;
+      });
+      for (let i = 1; i < positions.length; i++) {
+        expect(
+          positions[i - 1],
+          `${theme.id} expected ${permutation[i - 1]} before ${permutation[i]}`,
+        ).toBeLessThan(positions[i]);
+      }
     }
   });
 });

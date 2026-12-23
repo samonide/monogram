@@ -184,42 +184,44 @@ export function Meridian({
           </header>
 
           <OrderedSections order={profile.sectionOrder}>
-          {hasOverview && (
+          {bio.length > 0 && (
             <section id="overview" class="mer-section" aria-labelledby="mer-overview-heading" data-reveal="section" data-editor-section="about" data-editor-field="bio">
               <div class="mer-section-head">
                 <span class="mer-section-no">{nOverview}</span>
                 <h2 id="mer-overview-heading" class="mer-section-title">
-                  {bio.length > 0
-                    ? profile.about.titleOverride?.trim() || "Overview"
-                    : "At a glance"}
+                  {profile.about.titleOverride?.trim() || "Overview"}
                 </h2>
                 <span class="mer-section-rule" aria-hidden="true" />
               </div>
-              {bio.length > 0 && (
-                <div class="mer-about" data-reveal="about">
-                  {bio.map((para, i) => (
-                    <p key={i}>{para}</p>
-                  ))}
-                </div>
-              )}
-              {highlights.length > 0 && (
-                <dl
-                  class={"mer-figures" + (bio.length > 0 ? " mer-figures--spaced" : "")}
-                  data-reveal="figures"
-                  data-editor-section="highlights"
-                >
-                  {highlights.map((item) => (
-                    <div class="mer-figure" key={item.id}>
-                      <dt>{item.label}</dt>
-                      <dd>
-                        <span data-count-value aria-label={item.value}>
-                          {item.value}
-                        </span>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
+              <div class="mer-about" data-reveal="about">
+                {bio.map((para, i) => (
+                  <p key={i}>{para}</p>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {highlights.length > 0 && (
+            <section id="figures" class="mer-section" aria-labelledby="mer-figures-heading" data-reveal="section" data-editor-section="highlights">
+              <div class="mer-section-head">
+                <span class="mer-section-no">{nOverview}</span>
+                <h2 id="mer-figures-heading" class="mer-section-title">
+                  {profile.highlights.titleOverride?.trim() || "At a glance"}
+                </h2>
+                <span class="mer-section-rule" aria-hidden="true" />
+              </div>
+              <dl class="mer-figures" data-reveal="figures">
+                {highlights.map((item) => (
+                  <div class="mer-figure" key={item.id}>
+                    <dt>{item.label}</dt>
+                    <dd>
+                      <span data-count-value aria-label={item.value}>
+                        {item.value}
+                      </span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </section>
           )}
 

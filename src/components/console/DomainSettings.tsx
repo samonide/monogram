@@ -3,12 +3,9 @@ import { DEFAULT_APP_HOST, buildPortfolioPath } from "../../lib/routing/host";
 import type { Plan } from "../../lib/schema/portfolio";
 
 /**
- * Custom-domain console panel (Phase 5). Free users see the Pro
- * upgrade callout; Pro users get the connect form, DNS instructions
- * (CNAME → `fallback.<appHost>`), live status/SSL pills, a
- * "Verify DNS & SSL" poll, and Disconnect. A connected domain is shown
- * with its status even on Free (disconnect stays available after a
- * downgrade).
+ * Custom-domain console panel (Phase 5). Shows the connect form, DNS
+ * instructions (CNAME -> `fallback.<appHost>`), live status/SSL pills, a
+ * "Verify DNS & SSL" poll, and Disconnect.
  */
 
 export interface DomainSettingsDomain {
@@ -29,7 +26,6 @@ export interface DomainSettingsProps {
   isPublished?: boolean;
   onDomainChange?: (domain: DomainSettingsDomain | null) => void;
   onNotice?: (message: string) => void;
-  onUpgrade?: () => void | Promise<void | string>;
 }
 
 interface DomainApiBody {
@@ -89,7 +85,6 @@ export function DomainSettings({
   const cnameTarget = `fallback.${appHost}`;
   const pageAddress = slug ? `${appHost}${buildPortfolioPath(slug)}` : `${appHost}/p/your-name`;
   const isActive = domain?.status === "active" && domain?.sslStatus === "active";
-  const isPro = plan === "pro";
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -174,12 +169,10 @@ export function DomainSettings({
 
           {domain.status === "suspended" && (
             <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              Suspended (Free plan) — this domain is paused until you upgrade to Pro again.{" "}
+              This domain is currently paused.{" "}
               {!domainsAvailable
                 ? "Custom domain management is coming soon."
-                : !isPro
-                  ? "Upgrade below, then choose Verify DNS & SSL to reactivate it."
-                  : "Choose Verify DNS & SSL below to reactivate it."}
+                : "Choose Verify DNS & SSL below to reactivate it."}
             </p>
           )}
 

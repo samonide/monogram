@@ -140,13 +140,14 @@ describe("Dashboard editor wiring", () => {
     expect(source).not.toContain(legacyStudioPath);
   });
 
-  it("DashboardApp owns the editor tab and never mounts StudioApp", () => {
+  it("DashboardApp routes the editor tab directly to /dashboard/editor with no StudioApp or billing checkout", () => {
     const source = readFileSync(
       new URL("../src/components/dashboard/DashboardApp.tsx", import.meta.url),
       "utf8",
     );
-    expect(source).toContain("<DashboardEditor");
-    expect(source).toContain('tab === "editor"');
+    expect(source).toContain('window.location.href = "/dashboard/editor"');
+    expect(source).not.toContain("<DashboardEditor");
+    expect(source).not.toContain("openBillingCheckout");
     expect(source).toContain("signOut");
     expect(source).toContain("Sign out");
     expect(source).not.toContain("StudioApp");

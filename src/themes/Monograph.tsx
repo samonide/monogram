@@ -112,23 +112,7 @@ export function Monograph({
                 {availability}
               </p>
             )}
-            {bio.length > 0 ? (
-              <div class="mono-frontmatter">
-                {portrait}
-                <div class="mono-abstract" data-editor-section="about" data-editor-field="bio">
-                  <h2 class="mono-abstract-label">
-                    {profile.about.titleOverride?.trim() || "Abstract"}
-                  </h2>
-                  {bio.map((para, i) => (
-                    <p key={i} class={i === 0 ? "mono-abstract-lede" : undefined}>
-                      {para}
-                    </p>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div class="mono-frontmatter mono-frontmatter--solo">{portrait}</div>
-            )}
+            <div class="mono-frontmatter mono-frontmatter--solo">{portrait}</div>
             <div class="mono-hero-actions">
               <SafeLink href={actionHref} class="mono-button" ariaLabel={contact.primaryAction.label}>
                 <ThemeIcon name={contact.primaryAction.type} size={16} />
@@ -138,6 +122,21 @@ export function Monograph({
           </header>
 
           <OrderedSections order={profile.sectionOrder}>
+          {bio.length > 0 && (
+            <section id="about" class="mono-section" aria-labelledby="mono-about-heading" data-reveal="section" data-editor-section="about" data-editor-field="bio">
+              <div class="mono-abstract">
+                <h2 id="mono-about-heading" class="mono-abstract-label">
+                  {profile.about.titleOverride?.trim() || "Abstract"}
+                </h2>
+                {bio.map((para, i) => (
+                  <p key={i} class={i === 0 ? "mono-abstract-lede" : undefined}>
+                    {para}
+                  </p>
+                ))}
+              </div>
+            </section>
+          )}
+
           {highlights.length > 0 && (
             <section
               id="figures"

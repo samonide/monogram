@@ -102,15 +102,6 @@ export function Aurelia({
               <p class="aur-eyebrow">Portrait</p>
               <h1 class="aur-name" data-editor-field="fullName">{identity.fullName}</h1>
               <p class="aur-headline" data-editor-field="headline">{identity.headline}</p>
-              {bio.length > 0 && (
-                <div class="aur-biograph" data-editor-section="about" data-editor-field="bio">
-                  {bio.map((para, i) => (
-                    <p key={i} class={i === 0 ? "aur-lede" : undefined}>
-                      {para}
-                    </p>
-                  ))}
-                </div>
-              )}
               {availability && (
                 <p class="aur-availability" data-availability={profile.availability?.status}>
                   {availability}
@@ -142,23 +133,39 @@ export function Aurelia({
               </figcaption>
             </figure>
           </div>
-          {highlights.length > 0 && (
-            <dl class="aur-highlights" data-reveal="highlights" data-editor-section="highlights">
-              {highlights.map((item) => (
-                <div class="aur-stat" key={item.id}>
-                  <dt>{item.label}</dt>
-                  <dd>
-                    <span data-count-value aria-label={item.value}>
-                      {item.value}
-                    </span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
         </header>
 
         <OrderedSections order={profile.sectionOrder}>
+        {bio.length > 0 && (
+          <section id="about" class="aur-section" aria-labelledby="aur-about-heading" data-reveal="section" data-editor-section="about" data-editor-field="bio">
+            <h2 id="aur-about-heading" class="aur-section-title" style={{ marginBottom: "1rem" }}>
+              {profile.about.titleOverride?.trim() || "About"}
+            </h2>
+            <div class="aur-biograph">
+              {bio.map((para, i) => (
+                <p key={i} class={i === 0 ? "aur-lede" : undefined}>
+                  {para}
+                </p>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {highlights.length > 0 && (
+          <dl class="aur-highlights" data-reveal="highlights" data-editor-section="highlights">
+            {highlights.map((item) => (
+              <div class="aur-stat" key={item.id}>
+                <dt>{item.label}</dt>
+                <dd>
+                  <span data-count-value aria-label={item.value}>
+                    {item.value}
+                  </span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+
         {workItems.length > 0 && (
           <section id="work" class="aur-section" aria-labelledby="aur-work-heading" data-reveal="section" data-editor-section="work">
             <div class="aur-section-head">
