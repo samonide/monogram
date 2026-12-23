@@ -8,6 +8,7 @@ import {
 } from "../src/themes/tenant-interactive";
 import { QrModal } from "../src/components/console/QrModal";
 import { DashboardInquiries } from "../src/components/dashboard/DashboardInquiries";
+import { AnalyticsSeoPanel } from "../src/components/dashboard/AnalyticsSeoPanel";
 import { EditorLeftRail } from "../src/components/editor/EditorLeftRail";
 import { THEME_LIST, buildDefaultPreviewProfile } from "../src/themes/registry";
 import { makeValidProfile } from "./fixtures";
@@ -38,6 +39,8 @@ class MockNode {
   innerHTML = "";
   hidden = false;
   onclick: unknown = null;
+  oninput: unknown = null;
+  onchange: unknown = null;
   _doc: MockDocument;
 
   constructor(tagName: string, doc: MockDocument) {
@@ -620,5 +623,211 @@ describe("Wave 3 static craft checks", () => {
       );
       expect(html, `${theme.id} missing skip link`).toContain("Skip to content");
     }
+  });
+
+  it("DashboardInquiries: ignores stale out-of-order refresh, aborts on unmount, and dedupes focus+visibilitychange", async () => {
+    const { doc, win, mount } = installDom();
+    const docListeners = new Map<string, Array<(e: unknown) => void>>();
+    const origDocAdd = doc.addEventListener.bind(doc);
+    const origDocRemove = doc.removeEventListener.bind(doc);
+    (doc as unknown as Record<string, unknown>).visibilityState = "visible";
+    doc.addEventListener = (type: string, fn: (e: unknown) => void) => {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type)!.push(fn);
+      origDocAdd(type, fn);
+    };
+    doc.removeEventListener = (type: string, fn: (e: unknown) => void) => {
+      const list = docListeners.get(type);
+      if (list) docListeners.set(type, list.filter((f) => f !== fn));
+      origDocRemove(type, fn);
+    };
+
+    const signals: Array<AbortSignal | undefined> = [];
+    const resolvers: Array<(v: unknown) => void> = [];
+    const fetchSpy = vi.fn((_url: string, init?: RequestInit) => {
+      signals.push(init?.signal as AbortSignal | undefined);
+      return new Promise((resolve) => {
+        resolvers.push(resolve);
+      });
+    });
+    (globalThis as unknown as Record<string, unknown>).fetch = fetchSpy;
+    const onUnreadChange = vi.fn();
+
+    // 1. Initial load (request #0 — stays pending)
+    preactRender(
+      <DashboardInquiries enabled={true} refreshTick={0} onUnreadChange={onUnreadChange} />,
+      mount as unknown as Element,
+    );
+    await flushEffects();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // 2. Refresh tick triggers request #1 and aborts request #0
+    preactRender(
+      <DashboardInquiries enabled={true} refreshTick={1} onUnreadChange={onUnreadChange} />,
+      mount as unknown as Element,
+    );
+    await flushEffects();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(signals[0]?.aborted).toBe(true);
+
+    // Resolve newer request #1 first (1 unread, name "Newer")
+    resolvers[1]({
+      ok: true,
+      json: async () => ({
+        inquiries: [{
+          id: "inq_new",
+          name: "Newer Sender",
+          email: "new@example.com",
+          organisation: null,
+          phone: null,
+          topic: null,
+          message: "Fresh",
+          status: "unread",
+          createdAt: "2026-12-23T12:00:00Z",
+        }],
+      }),
+    });
+    await flushEffects();
+    expect(onUnreadChange).toHaveBeenLastCalledWith(1);
+    expect(mount.textContent).toContain("Newer Sender");
+
+    // Now resolve stale request #0 (0 unread, name "Stale") — must be ignored!
+    resolvers[0]({
+      ok: true,
+      json: async () => ({
+        inquiries: [{
+          id: "inq_old",
+          name: "Stale Sender",
+          email: "old@example.com",
+          organisation: null,
+          phone: null,
+          topic: null,
+          message: "Old",
+          status: "read",
+          createdAt: "2026-12-23T09:00:00Z",
+        }],
+      }),
+    });
+    await flushEffects();
+    expect(onUnreadChange).toHaveBeenCalledTimes(1);
+    expect(mount.textContent).toContain("Newer Sender");
+    expect(mount.textContent).not.toContain("Stale Sender");
+
+    // 3. Wait past 500ms dedupe window, then fire back-to-back visibilitychange + focus -> only 1 fetch
+    await new Promise((r) => setTimeout(r, 520));
+    for (const fn of docListeners.get("visibilitychange") ?? []) fn({ type: "visibilitychange" });
+    win.dispatchEvent("focus");
+    await flushEffects();
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+
+    // 4. Unmount aborts in-flight request #2
+    expect(signals[2]?.aborted).toBe(false);
+    preactRender(null, mount as unknown as Element);
+    await flushEffects();
+    expect(signals[2]?.aborted).toBe(true);
+  });
+
+  it("AnalyticsSeoPanel: emits onDirtyChange true on edit, false on save, and false on unmount; DashboardApp wires discard modal trap", async () => {
+    const { mount } = installDom();
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        range: "30d",
+        totalViews: 0,
+        viewsDeltaPct: null,
+        totalInquiries: 0,
+        unreadInquiries: 0,
+        dailySeries: [],
+        topReferrers: [],
+      }),
+    }));
+    (globalThis as unknown as Record<string, unknown>).fetch = fetchSpy;
+    const onDirtyChange = vi.fn();
+    const onSaveSeo = vi.fn(async () => undefined);
+
+    preactRender(
+      <AnalyticsSeoPanel
+        profile={makeValidProfile({ seo: { title: "Initial Title" } })}
+        slug="jane-doe"
+        appHost="monogram-cv.pages.dev"
+        isPublished={true}
+        onSaveSeo={onSaveSeo}
+        onDirtyChange={onDirtyChange}
+      />,
+      mount as unknown as Element,
+    );
+    await flushEffects();
+
+    const titleInput = mount.querySelector('input[type="text"]');
+    expect(titleInput).not.toBeNull();
+    titleInput!.value = "Edited Title";
+    titleInput!.dispatch("input");
+    await flushEffects();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    const saveBtn = findButtonByText(mount, "Save SEO settings");
+    expect(saveBtn).toBeDefined();
+    saveBtn!.dispatch("click");
+    await flushEffects();
+    expect(onSaveSeo).toHaveBeenCalledTimes(1);
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    // Edit again and unmount -> resets dirty to false
+    titleInput!.value = "Unsaved Title";
+    titleInput!.dispatch("input");
+    await flushEffects();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    preactRender(null, mount as unknown as Element);
+    await flushEffects();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    // Verify DashboardApp & VisualEditorApp wire Keep editing focus, Tab trap, Escape restore, and dirty state
+    const dashSrc = readFileSync(new URL("../src/components/dashboard/DashboardApp.tsx", import.meta.url), "utf8");
+    expect(dashSrc).toContain("onDirtyChange={setDirty}");
+    expect(dashSrc).toContain("keepEditingBtnRef.current?.focus()");
+    expect(dashSrc).toContain("discardTriggerRef.current?.focus?.()");
+    expect(dashSrc).toContain('event.key === "Tab" && discardDialogRef.current');
+
+    const veSrc = readFileSync(new URL("../src/components/editor/VisualEditorApp.tsx", import.meta.url), "utf8");
+    expect(veSrc).toContain("leaveKeepBtnRef.current?.focus()");
+    expect(veSrc).toContain("leaveTriggerRef.current?.focus?.()");
+    expect(veSrc).toContain('event.key === "Tab" && leaveDialogRef.current');
+  });
+
+  it("Aurelia & Monograph render real <main> landmarks after header; Folio, Nocturne & Salon omit skip links when disableIds=true", () => {
+    for (const [id, mainId] of [
+      ["aurelia", "aur-main"],
+      ["monograph", "mono-main"],
+    ] as const) {
+      const meta = THEME_LIST.find((t) => t.id === id)!;
+      const ThemeComponent = meta.Component;
+      const html = renderToString(
+        <ThemeComponent profile={buildDefaultPreviewProfile("doctor", id)} showBadge={true} />,
+      );
+      const headerClose = html.indexOf("</header>");
+      const mainOpen = html.indexOf(`<main id="${mainId}">`);
+      expect(mainOpen, `${id} missing <main id="${mainId}">`).toBeGreaterThan(-1);
+      expect(mainOpen, `${id} <main> must come after </header>`).toBeGreaterThan(headerClose);
+    }
+
+    for (const id of ["folio", "nocturne", "salon"] as const) {
+      const meta = THEME_LIST.find((t) => t.id === id)!;
+      const ThemeComponent = meta.Component;
+      const previewHtml = renderToString(
+        <ThemeComponent
+          profile={buildDefaultPreviewProfile("doctor", id)}
+          showBadge={true}
+          disableIds={true}
+        />,
+      );
+      expect(previewHtml, `${id} must omit skip link when disableIds=true`).not.toContain("Skip to content");
+    }
+
+    const editorSrc = readFileSync(
+      new URL("../src/components/dashboard/DashboardEditor.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(editorSrc).not.toContain("billingAvailable");
+    expect(editorSrc).not.toContain("onUpgrade");
   });
 });

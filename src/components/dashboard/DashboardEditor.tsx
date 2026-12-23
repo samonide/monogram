@@ -19,7 +19,6 @@ export interface DashboardEditorProps {
   appHost: string;
   slug: string;
   liveUrl: string;
-  billingAvailable?: boolean;
   isPublished: boolean;
   dirty: boolean;
   saving: boolean;
@@ -34,7 +33,6 @@ export interface DashboardEditorProps {
   onPublish: () => void | Promise<void>;
   onUnpublish: () => void | Promise<void>;
   onOpenQr: () => void;
-  onUpgrade: () => void | Promise<void>;
 }
 
 export function DashboardEditor({

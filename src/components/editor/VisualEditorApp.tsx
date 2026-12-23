@@ -97,6 +97,10 @@ export function VisualEditorApp({
   const [announcement, setAnnouncement] = useState("");
   const [mobileDrawer, setMobileDrawer] = useState<MobileDrawer>("none");
   const [leaveModalOpen, setLeaveModalOpen] = useState(false);
+  const leaveDialogRef = useRef<HTMLDivElement>(null);
+  const leaveKeepBtnRef = useRef<HTMLButtonElement>(null);
+  const leaveTriggerRef = useRef<HTMLElement | null>(null);
+  const prevLeaveOpenRef = useRef(false);
 
   const lastEditTimeRef = useRef<number>(0);
   const initialDraftRef = useRef<PortfolioProfile | null>(null);
@@ -118,11 +122,39 @@ export function VisualEditorApp({
   const liveUrl = buildPortfolioUrl(slug || "draft", appHost, devPort);
 
   useEffect(() => {
-    if (!leaveModalOpen || typeof window === "undefined") return;
+    const wasOpen = prevLeaveOpenRef.current;
+    prevLeaveOpenRef.current = leaveModalOpen;
+    if (!leaveModalOpen) {
+      if (wasOpen) {
+        leaveTriggerRef.current?.focus?.();
+      }
+      return;
+    }
+    leaveKeepBtnRef.current?.focus();
+    if (typeof window === "undefined") return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
         setLeaveModalOpen(false);
+        return;
+      }
+      if (event.key === "Tab" && leaveDialogRef.current) {
+        const items = Array.prototype.slice.call(
+          leaveDialogRef.current.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ) as HTMLElement[];
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const active = document.activeElement;
+        if (event.shiftKey && (active === first || !leaveDialogRef.current.contains(active))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (active === last || !leaveDialogRef.current.contains(active))) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -575,6 +607,8 @@ export function VisualEditorApp({
         onOpenPublishModal={() => setPublishModalOpen(true)}
         onBackToDashboard={() => {
           if (dirty) {
+            leaveTriggerRef.current =
+              typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
             setLeaveModalOpen(true);
             return;
           }
@@ -744,6 +778,7 @@ export function VisualEditorApp({
           }}
         >
           <div
+            ref={leaveDialogRef}
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="ve-leave-title"
@@ -765,6 +800,7 @@ export function VisualEditorApp({
             </p>
             <div style={{ marginTop: "16px", display: "flex", justifyContent: "flex-end", gap: "8px" }}>
               <button
+                ref={leaveKeepBtnRef}
                 type="button"
                 class="ve-btn ve-btn--surface"
                 onClick={() => setLeaveModalOpen(false)}

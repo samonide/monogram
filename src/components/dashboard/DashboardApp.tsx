@@ -310,6 +310,11 @@ export function DashboardApp({
   const [unreadInquiries, setUnreadInquiries] = useState(0);
   const [inquiriesRefreshTick, setInquiriesRefreshTick] = useState(0);
   const [pendingTab, setPendingTab] = useState<DashboardTab | null>(null);
+  const discardDialogRef = useRef<HTMLDivElement>(null);
+  const keepEditingBtnRef = useRef<HTMLButtonElement>(null);
+  const discardTriggerRef = useRef<HTMLElement | null>(null);
+  const prevPendingTabRef = useRef<DashboardTab | null>(null);
+  const discardedRef = useRef(false);
   const unreadEpochRef = useRef(0);
   const unreadCountRef = useRef(0);
   const tabRef = useRef<DashboardTab>(initialTab);
@@ -520,6 +525,9 @@ export function DashboardApp({
     }
     if (nextTab === tab) return;
     if (dirty) {
+      discardTriggerRef.current =
+        typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+      discardedRef.current = false;
       setPendingTab(nextTab);
       return;
     }
@@ -528,11 +536,40 @@ export function DashboardApp({
   };
 
   useEffect(() => {
-    if (!pendingTab || typeof window === "undefined") return;
+    const prev = prevPendingTabRef.current;
+    prevPendingTabRef.current = pendingTab;
+    if (!pendingTab) {
+      if (prev && !discardedRef.current) {
+        discardTriggerRef.current?.focus?.();
+      }
+      discardedRef.current = false;
+      return;
+    }
+    keepEditingBtnRef.current?.focus();
+    if (typeof window === "undefined") return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
         setPendingTab(null);
+        return;
+      }
+      if (event.key === "Tab" && discardDialogRef.current) {
+        const items = Array.prototype.slice.call(
+          discardDialogRef.current.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ) as HTMLElement[];
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const active = document.activeElement;
+        if (event.shiftKey && (active === first || !discardDialogRef.current.contains(active))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (active === last || !discardDialogRef.current.contains(active))) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -542,6 +579,7 @@ export function DashboardApp({
   const confirmDiscardTabChange = () => {
     if (!pendingTab) return;
     const target = pendingTab;
+    discardedRef.current = true;
     setPendingTab(null);
     discardDraft();
     setTab(target);
@@ -1035,6 +1073,7 @@ export function DashboardApp({
       appHost={appHost}
       isPublished={isPublished}
       onSaveSeo={saveSeoFromPanel}
+      onDirtyChange={setDirty}
     />
   ) : null;
 
@@ -1237,6 +1276,7 @@ export function DashboardApp({
           }}
         >
           <div
+            ref={discardDialogRef}
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="db-discard-title"
@@ -1250,6 +1290,7 @@ export function DashboardApp({
             </p>
             <div class="mt-4 flex flex-wrap justify-end gap-2">
               <button
+                ref={keepEditingBtnRef}
                 type="button"
                 class="db-btn-secondary"
                 onClick={() => setPendingTab(null)}

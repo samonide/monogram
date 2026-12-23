@@ -113,7 +113,7 @@ export function Nocturne({
   return (
     <ThemeFrame profile={profile}>
     <div id={tid("top")} class="theme-nocturne" style={style}>
-      <a class="noct-skip" href="#noct-main">Skip to content</a>
+      {!disableIds && <a class="noct-skip" href="#noct-main">Skip to content</a>}
       <header class="noct-hero" data-editor-section="identity">
         <div class="noct-hero-top" data-reveal="hero-top">
           <p class="noct-wordmark">

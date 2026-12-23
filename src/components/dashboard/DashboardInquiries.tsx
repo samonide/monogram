@@ -45,26 +45,56 @@ export function DashboardInquiries({
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
   const deleteBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const prevConfirmIdRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+  const abortRef = useRef<AbortController | null>(null);
+  const reqSeqRef = useRef(0);
+  const lastRefreshAtRef = useRef(0);
 
-  const load = useCallback(async (opts?: { silent?: boolean }) => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
+  }, []);
+
+  const load = useCallback(async (opts?: { silent?: boolean; dedupe?: boolean }) => {
     const silent = opts?.silent === true;
+    const now = Date.now();
+    if (opts?.dedupe && lastRefreshAtRef.current > 0 && now - lastRefreshAtRef.current < 500) {
+      return;
+    }
+    lastRefreshAtRef.current = now;
+    abortRef.current?.abort();
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    abortRef.current = controller;
+    const seq = ++reqSeqRef.current;
+
     if (!silent) {
       setStatus("loading");
       setError(null);
     }
     try {
-      const response = await fetch("/api/inquiries", { headers: { Accept: "application/json" } });
+      const response = await fetch("/api/inquiries", {
+        headers: { Accept: "application/json" },
+        signal: controller?.signal,
+      });
       const body = (await response.json()) as { inquiries?: InquiryRow[]; error?: string };
+      if (!mountedRef.current || controller?.signal.aborted || reqSeqRef.current !== seq) return;
       if (!response.ok) throw new Error(body.error ?? "Could not load inquiries.");
       const nextRows = Array.isArray(body.inquiries) ? body.inquiries : [];
       setRows(nextRows);
       onUnreadChange?.(nextRows.filter((row) => row.status === "unread").length);
       setStatus("ready");
     } catch (err) {
+      if (!mountedRef.current || controller?.signal.aborted || reqSeqRef.current !== seq) return;
       if (!silent) {
         setError(err instanceof Error ? err.message : "Could not load inquiries.");
         setStatus("error");
       }
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
     }
   }, [onUnreadChange]);
 
@@ -79,9 +109,9 @@ export function DashboardInquiries({
 
   useEffect(() => {
     if (!enabled || typeof window === "undefined" || typeof document === "undefined") return;
-    const onFocus = () => void load({ silent: true });
+    const onFocus = () => void load({ silent: true, dedupe: true });
     const onVisibility = () => {
-      if (document.visibilityState === "visible") void load({ silent: true });
+      if (document.visibilityState === "visible") void load({ silent: true, dedupe: true });
     };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibility);

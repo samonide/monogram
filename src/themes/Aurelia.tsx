@@ -94,7 +94,7 @@ export function Aurelia({
     <ThemeFrame profile={profile}>
     <div id={tid("top")} class="theme-aurelia" style={style}>
       <a class="mg-skip-link" href={disableIds ? undefined : "#aur-main"}>Skip to content</a>
-      <div id={tid("aur-main")} class="aur-page">
+      <div class="aur-page">
         <header class="aur-opening" data-reveal="opening" data-editor-section="identity">
           <div class="aur-masthead">
             <p class="aur-masthead-mark">Aurelia</p>
@@ -138,6 +138,7 @@ export function Aurelia({
           </div>
         </header>
 
+        <main id={tid("aur-main")}>
         <OrderedSections order={profile.sectionOrder}>
         {bio.length > 0 && (
           <section id={tid("about")} class="aur-section" aria-labelledby={tid("aur-about-heading")} data-reveal="section" data-editor-section="about" data-editor-field="bio">
@@ -492,6 +493,7 @@ export function Aurelia({
         </section>
         )}
         </OrderedSections>
+        </main>
 
         <div class="aur-colophon" data-reveal="colophon">
           <div class="aur-colophon-id">

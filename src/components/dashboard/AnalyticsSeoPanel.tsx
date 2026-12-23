@@ -11,6 +11,7 @@ export interface AnalyticsSeoPanelProps {
   appHost: string;
   isPublished: boolean;
   onSaveSeo: (seo: PortfolioProfile["seo"]) => Promise<void>;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export function AnalyticsSeoPanel({
@@ -19,6 +20,7 @@ export function AnalyticsSeoPanel({
   appHost,
   isPublished,
   onSaveSeo,
+  onDirtyChange,
 }: AnalyticsSeoPanelProps) {
   const [range, setRange] = useState<AnalyticsRange>("30d");
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
@@ -30,11 +32,33 @@ export function AnalyticsSeoPanel({
   const [seoDesc, setSeoDesc] = useState(profile.seo?.description ?? "");
   const [ogImageUrl, setOgImageUrl] = useState(profile.seo?.ogImageUrl ?? "");
   const [noIndex, setNoIndex] = useState(profile.seo?.noIndex === true);
+  const [savedSeo, setSavedSeo] = useState({
+    title: profile.seo?.title ?? "",
+    desc: profile.seo?.description ?? "",
+    ogImageUrl: profile.seo?.ogImageUrl ?? "",
+    noIndex: profile.seo?.noIndex === true,
+  });
   const [savingSeo, setSavingSeo] = useState(false);
   const [uploadingOg, setUploadingOg] = useState(false);
   const [seoNotice, setSeoNotice] = useState<string | null>(null);
   const [seoError, setSeoError] = useState<string | null>(null);
   const ogFileRef = useRef<HTMLInputElement>(null);
+
+  const seoDirty =
+    seoTitle !== savedSeo.title ||
+    seoDesc !== savedSeo.desc ||
+    ogImageUrl !== savedSeo.ogImageUrl ||
+    noIndex !== savedSeo.noIndex;
+
+  useEffect(() => {
+    onDirtyChange?.(seoDirty);
+  }, [seoDirty, onDirtyChange]);
+
+  useEffect(() => {
+    return () => {
+      onDirtyChange?.(false);
+    };
+  }, [onDirtyChange]);
 
   useEffect(() => {
     let active = true;
@@ -104,6 +128,15 @@ export function AnalyticsSeoPanel({
           ? nextSeo
           : undefined,
       );
+      setSavedSeo({
+        title: seoTitle.trim(),
+        desc: seoDesc.trim(),
+        ogImageUrl: ogImageUrl.trim(),
+        noIndex,
+      });
+      setSeoTitle(seoTitle.trim());
+      setSeoDesc(seoDesc.trim());
+      setOgImageUrl(ogImageUrl.trim());
       setSeoNotice("SEO and social preview settings saved to your draft.");
     } catch (err) {
       setSeoError(err instanceof Error ? err.message : "Could not save SEO settings.");

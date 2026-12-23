@@ -97,7 +97,7 @@ export function Monograph({
     <ThemeFrame profile={profile}>
     <div id={tid("top")} class="theme-monograph" style={style}>
       <a class="mg-skip-link" href={disableIds ? undefined : "#mono-main"}>Skip to content</a>
-      <div id={tid("mono-main")} class="mono-page">
+      <div class="mono-page">
         <header class="mono-runninghead" data-reveal="runninghead">
           <span class="mono-runninghead-title">Monograph</span>
           <span class="mono-runninghead-issue">{identity.fullName} · Portfolio</span>
@@ -124,6 +124,7 @@ export function Monograph({
             </div>
           </header>
 
+          <main id={tid("mono-main")}>
           <OrderedSections order={profile.sectionOrder}>
           {bio.length > 0 && (
             <section id={tid("about")} class="mono-section" aria-labelledby={tid("mono-about-heading")} data-reveal="section" data-editor-section="about" data-editor-field="bio">
@@ -519,6 +520,7 @@ export function Monograph({
           </section>
           )}
           </OrderedSections>
+          </main>
 
           <div class="mono-colophon" data-reveal="colophon">
             <div class="mono-colophon-id">

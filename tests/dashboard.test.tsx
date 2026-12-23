@@ -38,7 +38,6 @@ function renderEditor() {
       onPublish={noop}
       onUnpublish={noop}
       onOpenQr={noop}
-      onUpgrade={noop}
     />,
   );
 }
