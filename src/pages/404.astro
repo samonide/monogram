@@ -1,0 +1,43 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import "../styles/dashboard.css";
+
+export const prerender = false;
+
+Astro.response.status = 404;
+---
+<BaseLayout
+  title="Page not found — Monogram"
+  description="The page you were looking for could not be found."
+  bodyClass="db-shell bg-[#09090B] text-[#FAFAFA] antialiased"
+  noindex={true}
+  marketingFonts={false}
+>
+  <link slot="head" rel="preconnect" href="https://fonts.googleapis.com" />
+  <link slot="head" rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    slot="head"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <main class="flex min-h-screen items-center justify-center px-4 py-16">
+    <div class="w-full max-w-[440px] rounded-[12px] border border-white/[0.08] bg-[#131316] p-7 text-center">
+      <div class="mx-auto flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#FAFAFA] text-[13px] font-bold text-[#09090B]">
+        M
+      </div>
+      <div class="db-mono mt-4 inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#0C0C0F] px-2.5 py-0.5 text-[11px] text-[#8E8E98]">
+        404 · Not found
+      </div>
+      <h1 class="mt-4 text-[22px] font-semibold tracking-[-0.02em] text-[#FAFAFA]">
+        This page doesn&rsquo;t exist.
+      </h1>
+      <p class="mt-2 text-[13.5px] leading-relaxed text-[#A1A1AA]">
+        The link may be broken or the page may have moved.
+      </p>
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+        <a href="/" class="db-btn-primary">Go home</a>
+        <a href="/wizard" class="db-btn-secondary">Try the wizard</a>
+      </div>
+    </div>
+  </main>
+</BaseLayout>

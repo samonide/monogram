@@ -14,6 +14,7 @@ import {
   buildPortfolioUrl,
   buildTenantBaseUrl,
 } from "../../lib/routing/host";
+import { safeRedirectPath } from "../../lib/auth-flow";
 import {
   claimDraftWithSlug,
   reconcileOnboardingClaim,
@@ -168,6 +169,7 @@ export function subscribeUnreadInquiriesRefresh({
   let disposed = false;
   let activeController: AbortController | null = null;
   let timer: number | null = null;
+  let lastTriggerAt = 0;
 
   const isVisible = () => !doc || doc.visibilityState !== "hidden";
 
@@ -185,8 +187,11 @@ export function subscribeUnreadInquiriesRefresh({
     }
   };
 
-  const refresh = () => {
+  const refresh = (dedupe = false) => {
     if (disposed || !isVisible()) return;
+    const now = Date.now();
+    if (dedupe && lastTriggerAt > 0 && now - lastTriggerAt < 500) return;
+    lastTriggerAt = now;
     abortInFlight();
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     activeController = controller;
@@ -235,13 +240,13 @@ export function subscribeUnreadInquiriesRefresh({
   const onFocus = () => {
     if (!isVisible()) return;
     syncPolling();
-    refresh();
+    refresh(true);
   };
 
   const onVisibilityChange = () => {
     if (isVisible()) {
       syncPolling();
-      refresh();
+      refresh(true);
     } else {
       stopPolling();
       abortInFlight();
@@ -334,11 +339,23 @@ export function DashboardApp({
     setStatus("ready");
   };
 
+  const getNextEditorTarget = (): string | null => {
+    if (typeof window === "undefined") return null;
+    const raw = new URLSearchParams(window.location.search).get("next");
+    if (!raw) return null;
+    return safeRedirectPath(raw, "") === "/dashboard/editor" ? "/dashboard/editor" : null;
+  };
+
   const load = async () => {
     setStatus("loading");
     setError(null);
+    const nextEditor = getNextEditorTarget();
     const result = await reconcileOnboardingClaim(createOnboardingDeps());
     if (result.kind === "existing") {
+      if (nextEditor && typeof window !== "undefined") {
+        window.location.replace(nextEditor);
+        return;
+      }
       applyPortfolio(
         result.portfolio as PortfolioRecord,
         result.user as UserRecord | null,
@@ -347,6 +364,10 @@ export function DashboardApp({
       return;
     }
     if (result.kind === "claimed") {
+      if (nextEditor && typeof window !== "undefined") {
+        window.location.replace(nextEditor);
+        return;
+      }
       try {
         const current = await fetchJson("/api/portfolio");
         if (current.body.portfolio) {
@@ -403,6 +424,10 @@ export function DashboardApp({
     const nextPortfolio = payload.portfolio as PortfolioRecord | null;
     if (!nextPortfolio) return;
     setOnboardingOpen(false);
+    if (getNextEditorTarget() && typeof window !== "undefined") {
+      window.location.replace("/dashboard/editor");
+      return;
+    }
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       url.searchParams.delete("onboarding");

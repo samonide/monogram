@@ -381,6 +381,7 @@ export function EditorInspector({
               <span style={{ fontSize: "12px", color: "var(--text-2)" }}>Hide from search engines (noindex)</span>
               <input
                 type="checkbox"
+                class="ve-switch"
                 checked={profile.seo?.noIndex === true}
                 onChange={(e) => {
                   const checked = (e.currentTarget as HTMLInputElement).checked;
@@ -1092,6 +1093,7 @@ export function EditorInspector({
               <input
                 id="field-inquiry-enabled"
                 type="checkbox"
+                class="ve-switch"
                 checked={profile.inquiry?.enabled === true}
                 onChange={(e) => {
                   const checked = (e.currentTarget as HTMLInputElement).checked;
@@ -1189,6 +1191,7 @@ export function EditorInspector({
                   <input
                     id="field-inquiry-allowPhone"
                     type="checkbox"
+                    class="ve-switch"
                     checked={profile.inquiry?.allowPhone === true}
                     onChange={(e) => {
                       const checked = (e.currentTarget as HTMLInputElement).checked;
@@ -1218,6 +1221,7 @@ export function EditorInspector({
                   <input
                     id="field-inquiry-allowOrganisation"
                     type="checkbox"
+                    class="ve-switch"
                     checked={profile.inquiry?.allowOrganisation === true}
                     onChange={(e) => {
                       const checked = (e.currentTarget as HTMLInputElement).checked;

@@ -31,7 +31,9 @@ export function Kinetic({
   portfolioId,
   portfolioSlug,
   inquiryFormState,
+  disableIds = false,
 }: ThemeProps) {
+  const tid = (id: string) => (disableIds ? undefined : id);
   const accent = themeAccent(profile);
   const identity = profile.identity;
   const availability = availabilityLabel(profile);
@@ -88,7 +90,7 @@ export function Kinetic({
 
   return (
     <ThemeFrame profile={profile}>
-    <div id="top" class="theme-kinetic min-h-screen" style={style}>
+    <div id={tid("top")} class="theme-kinetic min-h-screen" style={style}>
       <header class="kinetic-hero" data-editor-section="identity">
         <div class="kinetic-topline">
           <div class="kinetic-brand">
@@ -167,12 +169,12 @@ export function Kinetic({
         <OrderedSections order={profile.sectionOrder}>
         {highlights.length > 0 && (
           <section
-            id="figures"
+            id={tid("figures")}
             class="kinetic-band"
-            aria-labelledby="kinetic-figures-heading"
+            aria-labelledby={tid("kinetic-figures-heading")}
             data-editor-section="highlights"
           >
-            <h2 id="kinetic-figures-heading" class="kinetic-visually-hidden">
+            <h2 id={tid("kinetic-figures-heading")} class="kinetic-visually-hidden">
               {profile.highlights.titleOverride?.trim() || "Key figures"}
             </h2>
             <dl class="kinetic-metrics">
@@ -197,9 +199,9 @@ export function Kinetic({
 
         {bio.length > 0 && (
           <section
-            id="about"
+            id={tid("about")}
             data-section
-            aria-labelledby="kinetic-about-heading"
+            aria-labelledby={tid("kinetic-about-heading")}
             class="kinetic-section kinetic-about"
             data-editor-section="about"
             data-editor-field="bio"
@@ -210,7 +212,7 @@ export function Kinetic({
               </span>
               <div>
                 <p class="kinetic-section-kicker">Profile</p>
-                <h2 id="kinetic-about-heading" class="kinetic-h2">
+                <h2 id={tid("kinetic-about-heading")} class="kinetic-h2">
                   {profile.about.titleOverride?.trim() || "About"}
                 </h2>
               </div>
@@ -232,9 +234,9 @@ export function Kinetic({
 
         {workItems.length > 0 && (
           <section
-            id="work"
+            id={tid("work")}
             data-section
-            aria-labelledby="kinetic-work-heading"
+            aria-labelledby={tid("kinetic-work-heading")}
             class="kinetic-section kinetic-work"
             data-editor-section="work"
           >
@@ -244,7 +246,7 @@ export function Kinetic({
               </span>
               <div>
                 <p class="kinetic-section-kicker">Selected work</p>
-                <h2 id="kinetic-work-heading" class="kinetic-h2">
+                <h2 id={tid("kinetic-work-heading")} class="kinetic-h2">
                   {profile.work.titleOverride?.trim() || "The work"}
                 </h2>
               </div>
@@ -362,9 +364,9 @@ export function Kinetic({
 
         {services.length > 0 && (
           <section
-            id="services"
+            id={tid("services")}
             data-section
-            aria-labelledby="kinetic-services-heading"
+            aria-labelledby={tid("kinetic-services-heading")}
             class="kinetic-section kinetic-services-section"
             data-editor-section="services"
           >
@@ -374,7 +376,7 @@ export function Kinetic({
               </span>
               <div>
                 <p class="kinetic-section-kicker">Capabilities</p>
-                <h2 id="kinetic-services-heading" class="kinetic-h2">
+                <h2 id={tid("kinetic-services-heading")} class="kinetic-h2">
                   {profile.services.titleOverride?.trim() || "Services"}
                 </h2>
               </div>
@@ -401,9 +403,9 @@ export function Kinetic({
 
         {hasRecord && (
           <section
-            id="record"
+            id={tid("record")}
             data-section
-            aria-labelledby="kinetic-record-heading"
+            aria-labelledby={tid("kinetic-record-heading")}
             class="kinetic-section kinetic-record-section"
             data-editor-section="credentials"
           >
@@ -413,7 +415,7 @@ export function Kinetic({
               </span>
               <div>
                 <p class="kinetic-section-kicker">Record</p>
-                <h2 id="kinetic-record-heading" class="kinetic-h2">
+                <h2 id={tid("kinetic-record-heading")} class="kinetic-h2">
                   {profile.credentials.titleOverride?.trim() || "Experience & publications"}
                 </h2>
               </div>
@@ -489,9 +491,9 @@ export function Kinetic({
 
         {testimonials.length > 0 && (
           <section
-            id="testimonials"
+            id={tid("testimonials")}
             data-section
-            aria-labelledby="kinetic-testimonials-heading"
+            aria-labelledby={tid("kinetic-testimonials-heading")}
             class="kinetic-section kinetic-testimonials-section"
           >
             <header class="kinetic-section-head" data-reveal="section-head">
@@ -500,7 +502,7 @@ export function Kinetic({
               </span>
               <div>
                 <p class="kinetic-section-kicker">Testimonials</p>
-                <h2 id="kinetic-testimonials-heading" class="kinetic-h2">
+                <h2 id={tid("kinetic-testimonials-heading")} class="kinetic-h2">
                   In their words
                 </h2>
               </div>
@@ -526,9 +528,9 @@ export function Kinetic({
 
         {faq.length > 0 && (
           <section
-            id="questions"
+            id={tid("questions")}
             data-section
-            aria-labelledby="kinetic-faq-heading"
+            aria-labelledby={tid("kinetic-faq-heading")}
             class="kinetic-section kinetic-faq-section"
           >
             <header class="kinetic-section-head" data-reveal="section-head">
@@ -537,7 +539,7 @@ export function Kinetic({
               </span>
               <div>
                 <p class="kinetic-section-kicker">Questions</p>
-                <h2 id="kinetic-faq-heading" class="kinetic-h2">
+                <h2 id={tid("kinetic-faq-heading")} class="kinetic-h2">
                   Common questions
                 </h2>
               </div>
@@ -560,9 +562,9 @@ export function Kinetic({
 
         {showContact && (
         <section
-          id="contact"
+          id={tid("contact")}
           data-section
-          aria-labelledby="kinetic-contact-heading"
+          aria-labelledby={tid("kinetic-contact-heading")}
           class="kinetic-contact"
           data-editor-section="contact"
         >
@@ -572,7 +574,7 @@ export function Kinetic({
             </span>
             <div>
               <p class="kinetic-contact-kicker">Next step</p>
-              <h2 id="kinetic-contact-heading" class="kinetic-contact-title">
+              <h2 id={tid("kinetic-contact-heading")} class="kinetic-contact-title">
                 {contactHeading}
               </h2>
             </div>

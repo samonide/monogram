@@ -92,7 +92,7 @@ export function AuthForm({ mode, nextUrl, initialHandle = null, switchHref }: Au
 
   const fieldError = (field: keyof FieldErrors) =>
     errors[field] ? (
-      <p id={`auth-${field}-error`} class="mt-1.5 text-[12.5px] font-medium leading-[1.4] text-red-600">
+      <p id={`auth-${field}-error`} class="mt-1.5 text-[12px] font-medium leading-[1.4] text-[#FCA5A5]">
         {errors[field]}
       </p>
     ) : null;
@@ -106,9 +106,9 @@ export function AuthForm({ mode, nextUrl, initialHandle = null, switchHref }: Au
       class="flex flex-col gap-5"
     >
       {isSignUp && initialHandle && (
-        <div class="rounded-xl bg-[var(--mk-accent-soft)] px-4 py-3.5 text-[13px] leading-[1.5] text-slate-700">
-          <span class="font-semibold text-[var(--mk-accent-strong)]">Your page address</span>
-          <div class="mt-0.5 break-all font-mono text-[12.5px] text-slate-800">
+        <div class="rounded-[10px] border border-[#3B82F6]/30 bg-[#3B82F6]/10 px-4 py-3 text-[13px] leading-[1.5] text-[#93C5FD]">
+          <span class="font-medium text-[#FAFAFA]">Your page address</span>
+          <div class="db-mono mt-0.5 break-all text-[12.5px] text-[#FAFAFA]">
             {DEFAULT_APP_HOST}/p/{initialHandle}
           </div>
         </div>
@@ -117,7 +117,7 @@ export function AuthForm({ mode, nextUrl, initialHandle = null, switchHref }: Au
       {generalError && (
         <div
           role="alert"
-          class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13.5px] font-medium leading-[1.5] text-red-800"
+          class="rounded-[10px] border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-[13px] font-medium leading-[1.5] text-[#FCA5A5]"
         >
           {generalError}
         </div>
@@ -125,7 +125,7 @@ export function AuthForm({ mode, nextUrl, initialHandle = null, switchHref }: Au
 
       {isSignUp && (
         <div>
-          <label for="auth-full-name" class="block text-[13px] font-semibold text-slate-700">
+          <label for="auth-full-name" class="block text-[13px] font-medium text-[#A1A1AA]">
             Full name
           </label>
           <input
@@ -142,14 +142,14 @@ export function AuthForm({ mode, nextUrl, initialHandle = null, switchHref }: Au
             required
             aria-invalid={errors.fullName ? "true" : undefined}
             aria-describedby={errors.fullName ? "auth-fullName-error" : undefined}
-            class="mk-input mt-2"
+            class="db-input mt-1.5 h-10 w-full px-3.5 text-[14px]"
           />
           {fieldError("fullName")}
         </div>
       )}
 
       <div>
-        <label for="auth-email" class="block text-[13px] font-semibold text-slate-700">
+        <label for="auth-email" class="block text-[13px] font-medium text-[#A1A1AA]">
           Email address
         </label>
         <input
@@ -169,21 +169,21 @@ export function AuthForm({ mode, nextUrl, initialHandle = null, switchHref }: Au
           required
           aria-invalid={errors.email ? "true" : undefined}
           aria-describedby={errors.email ? "auth-email-error" : undefined}
-          class="mk-input mt-2"
+          class="db-input mt-1.5 h-10 w-full px-3.5 text-[14px]"
         />
         {fieldError("email")}
       </div>
 
       <div>
         <div class="flex items-baseline justify-between gap-3">
-          <label for="auth-password" class="text-[13px] font-semibold text-slate-700">
+          <label for="auth-password" class="text-[13px] font-medium text-[#A1A1AA]">
             Password
           </label>
           {isSignUp && (
-            <span class="text-[12px] text-slate-500">At least 8 characters</span>
+            <span class="text-[12px] text-[#8E8E98]">At least 8 characters</span>
           )}
         </div>
-        <div class="relative mt-2">
+        <div class="relative mt-1.5">
           <input
             id="auth-password"
             name="password"
@@ -199,14 +199,14 @@ export function AuthForm({ mode, nextUrl, initialHandle = null, switchHref }: Au
             minlength={isSignUp ? 8 : 1}
             aria-invalid={errors.password ? "true" : undefined}
             aria-describedby={errors.password ? "auth-password-error" : undefined}
-            class="mk-input pr-20"
+            class="db-input h-10 w-full px-3.5 pr-16 text-[14px]"
           />
           <button
             type="button"
             onClick={() => setShowPassword((visible) => !visible)}
             aria-label={showPassword ? "Hide password" : "Show password"}
             aria-pressed={showPassword}
-            class="absolute inset-y-0 right-0 flex min-w-[44px] items-center justify-center px-3 text-[12.5px] font-semibold text-slate-500 transition-colors hover:text-slate-900"
+            class="absolute inset-y-0 right-0 flex min-w-[44px] items-center justify-center px-3 text-[12px] font-medium text-[#A1A1AA] transition-colors hover:text-[#FAFAFA]"
           >
             {showPassword ? "Hide" : "Show"}
           </button>
@@ -218,19 +218,19 @@ export function AuthForm({ mode, nextUrl, initialHandle = null, switchHref }: Au
         type="submit"
         disabled={submitting}
         aria-busy={submitting}
-        class="mk-btn mk-btn--primary mk-btn--lg mk-btn--block disabled:cursor-wait disabled:opacity-70"
+        class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[8px] bg-[#FAFAFA] px-4 text-[13.5px] font-semibold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:cursor-wait disabled:opacity-45"
       >
         {submitting
           ? isSignUp ? "Creating account…" : "Signing in…"
           : isSignUp ? "Create free account" : "Sign in"}
-        {!submitting && <span class="mk-btn__arrow" aria-hidden="true">→</span>}
+        {!submitting && <span aria-hidden="true">→</span>}
       </button>
 
-      <p class="text-center text-[13.5px] leading-[1.5] text-slate-600">
+      <p class="text-center text-[13px] leading-[1.5] text-[#8E8E98]">
         {isSignUp ? "Already have an account?" : "New to Monogram?"}{" "}
         <a
           href={switchHref}
-          class="font-semibold text-[var(--mk-accent-strong)] underline decoration-[var(--mk-accent)]/40 underline-offset-4 transition-colors hover:text-slate-900"
+          class="font-medium text-[#FAFAFA] underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white"
         >
           {isSignUp ? "Log in" : "Create an account"}
         </a>

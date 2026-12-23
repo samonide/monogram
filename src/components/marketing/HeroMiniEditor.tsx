@@ -17,7 +17,7 @@ const HERO_ROLES: ReadonlyArray<{ id: ProfessionPreset; label: string }> = [
   { id: "researcher", label: "Researcher" },
 ];
 
-const HERO_ACCENTS = ["#9F1D2C", "#1D4ED8", "#047857", "#18181B"] as const;
+const HERO_ACCENTS = ["#9F1D2C", "#1D4ED8", "#047857", "#3F3F46"] as const;
 
 type HeroSectionId = "identity" | SectionKey;
 
@@ -302,7 +302,7 @@ export function HeroMiniEditor() {
               class={`h-4 w-4 rounded-full transition ${
                 activeAccent.toLowerCase() === hex.toLowerCase()
                   ? "ring-2 ring-[#0099FF] ring-offset-2 ring-offset-[#18181B]"
-                  : "opacity-80 hover:opacity-100"
+                  : "ring-1 ring-white/30 opacity-90 hover:opacity-100"
               }`}
               style={{ backgroundColor: hex }}
             />
@@ -422,7 +422,7 @@ export function HeroMiniEditor() {
                 transform: `scale(${scale})`,
               }}
             >
-              <ThemeComponent profile={profile} showBadge={true} />
+              <ThemeComponent profile={profile} showBadge={true} disableIds={true} />
             </div>
           </div>
         </div>

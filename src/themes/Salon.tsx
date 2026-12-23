@@ -39,7 +39,9 @@ export function Salon({
   portfolioSlug,
   inquiryFormState,
   previewAvatarDataUrl,
+  disableIds = false,
 }: ThemeProps) {
+  const tid = (id: string) => (disableIds ? undefined : id);
   const accent = accentOf(profile);
   const identity = profile.identity;
   const availability = availabilityLabel(profile);
@@ -121,7 +123,7 @@ export function Salon({
 
   return (
     <ThemeFrame profile={profile}>
-    <div id="top" class="theme-salon" style={style}>
+    <div id={tid("top")} class="theme-salon" style={style}>
       <a class="salon-skip" href="#salon-main">Skip to content</a>
       <header class="salon-cover" data-editor-section="identity">
         <div class="salon-cover-bar" data-reveal="salon-rise">
@@ -208,16 +210,16 @@ export function Salon({
         </div>
       </header>
 
-      <main id="salon-main" class="salon-main">
+      <main id={tid("salon-main")} class="salon-main">
         <OrderedSections order={profile.sectionOrder}>
         {hasAbout && (
-          <section id="about" data-section aria-labelledby="salon-about-heading" data-editor-section="about" data-editor-field="bio">
+          <section id={tid("about")} data-section aria-labelledby={tid("salon-about-heading")} data-editor-section="about" data-editor-field="bio">
             <div class="salon-about-grid">
               <div class="salon-about-head" data-reveal="salon-rise">
                 <p class="salon-eyebrow">
                   <span class="salon-index">{numberOf("about")}</span> / Profile
                 </p>
-                <h2 id="salon-about-heading" class="salon-about-title">
+                <h2 id={tid("salon-about-heading")} class="salon-about-title">
                   {profile.about.titleOverride?.trim() || "About"}
                 </h2>
               </div>
@@ -238,9 +240,9 @@ export function Salon({
 
         {hasHighlights && (
           <section
-            id="figures"
+            id={tid("figures")}
             data-section
-            aria-labelledby="salon-figures-heading"
+            aria-labelledby={tid("salon-figures-heading")}
             data-editor-section="highlights"
           >
             <div class="salon-section-head" data-reveal="salon-rise">
@@ -248,7 +250,7 @@ export function Salon({
                 <span class="salon-index">{numberOf("figures")}</span> / Figures
               </p>
               <h2
-                id="salon-figures-heading"
+                id={tid("salon-figures-heading")}
                 class="salon-display-heading salon-display-heading--small"
               >
                 {profile.highlights.titleOverride?.trim() || "In numbers"}
@@ -275,12 +277,12 @@ export function Salon({
         )}
 
         {hasWork && (
-          <section id="work" data-section aria-labelledby="salon-work-heading" data-editor-section="work">
+          <section id={tid("work")} data-section aria-labelledby={tid("salon-work-heading")} data-editor-section="work">
             <div class="salon-section-head" data-reveal="salon-rise">
               <p class="salon-eyebrow">
                 <span class="salon-index">{numberOf("work")}</span> / Selected work
               </p>
-              <h2 id="salon-work-heading" class="salon-display-heading">
+              <h2 id={tid("salon-work-heading")} class="salon-display-heading">
                 {profile.work.titleOverride?.trim() || "Works"}
               </h2>
             </div>
@@ -329,7 +331,7 @@ export function Salon({
                 return (
                   <article
                     key={item.id}
-                    id={`salon-project-${i + 1}`}
+                    id={tid(`salon-project-${i + 1}`)}
                     class="salon-project"
                     data-work-card
                   >
@@ -432,12 +434,12 @@ export function Salon({
         )}
 
         {hasServices && (
-          <section id="services" data-section aria-labelledby="salon-services-heading" data-editor-section="services">
+          <section id={tid("services")} data-section aria-labelledby={tid("salon-services-heading")} data-editor-section="services">
             <div class="salon-section-head" data-reveal="salon-rise">
               <p class="salon-eyebrow">
                 <span class="salon-index">{numberOf("services")}</span> / Services
               </p>
-              <h2 id="salon-services-heading" class="salon-display-heading">
+              <h2 id={tid("salon-services-heading")} class="salon-display-heading">
                 {profile.services.titleOverride?.trim() || "Services"}
               </h2>
             </div>
@@ -466,12 +468,12 @@ export function Salon({
         )}
 
         {hasRecord && (
-          <section id="record" data-section aria-labelledby="salon-record-heading" data-editor-section="credentials">
+          <section id={tid("record")} data-section aria-labelledby={tid("salon-record-heading")} data-editor-section="credentials">
             <div class="salon-section-head" data-reveal="salon-rise">
               <p class="salon-eyebrow">
                 <span class="salon-index">{numberOf("record")}</span> / Record
               </p>
-              <h2 id="salon-record-heading" class="salon-display-heading">Record</h2>
+              <h2 id={tid("salon-record-heading")} class="salon-display-heading">Record</h2>
             </div>
             <div class="salon-record-grid">
               {credentials.length > 0 && (
@@ -545,12 +547,12 @@ export function Salon({
         )}
 
         {hasVoices && (
-          <section id="voices" data-section aria-labelledby="salon-voices-heading">
+          <section id={tid("voices")} data-section aria-labelledby={tid("salon-voices-heading")}>
             <div class="salon-section-head" data-reveal="salon-rise">
               <p class="salon-eyebrow">
                 <span class="salon-index">{numberOf("voices")}</span> / Voices
               </p>
-              <h2 id="salon-voices-heading" class="salon-display-heading">
+              <h2 id={tid("salon-voices-heading")} class="salon-display-heading">
                 In their words
               </h2>
             </div>
@@ -576,12 +578,12 @@ export function Salon({
         )}
 
         {hasQuestions && (
-          <section id="questions" data-section aria-labelledby="salon-questions-heading">
+          <section id={tid("questions")} data-section aria-labelledby={tid("salon-questions-heading")}>
             <div class="salon-section-head" data-reveal="salon-rise">
               <p class="salon-eyebrow">
                 <span class="salon-index">{numberOf("questions")}</span> / Questions
               </p>
-              <h2 id="salon-questions-heading" class="salon-display-heading">
+              <h2 id={tid("salon-questions-heading")} class="salon-display-heading">
                 Common questions
               </h2>
             </div>
@@ -602,12 +604,12 @@ export function Salon({
         )}
 
         {showContact && (
-        <section id="contact" data-section aria-labelledby="salon-contact-heading" data-editor-section="contact">
+        <section id={tid("contact")} data-section aria-labelledby={tid("salon-contact-heading")} data-editor-section="contact">
           <div class="salon-section-head" data-reveal="salon-rise">
             <p class="salon-eyebrow">
               <span class="salon-index">{numberOf("contact")}</span> / Contact
             </p>
-            <h2 id="salon-contact-heading" class="salon-display-heading">
+            <h2 id={tid("salon-contact-heading")} class="salon-display-heading">
               {contactHeading}
             </h2>
           </div>

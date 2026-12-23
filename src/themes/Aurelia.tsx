@@ -33,7 +33,9 @@ export function Aurelia({
   portfolioId,
   portfolioSlug,
   inquiryFormState,
+  disableIds = false,
 }: ThemeProps) {
+  const tid = (id: string) => (disableIds ? undefined : id);
   const accent = accentOf(profile);
   const identity = profile.identity;
   const contact = profile.contact;
@@ -90,7 +92,7 @@ export function Aurelia({
 
   return (
     <ThemeFrame profile={profile}>
-    <div id="top" class="theme-aurelia" style={style}>
+    <div id={tid("top")} class="theme-aurelia" style={style}>
       <div class="aur-page">
         <header class="aur-opening" data-reveal="opening" data-editor-section="identity">
           <div class="aur-masthead">
@@ -137,8 +139,8 @@ export function Aurelia({
 
         <OrderedSections order={profile.sectionOrder}>
         {bio.length > 0 && (
-          <section id="about" class="aur-section" aria-labelledby="aur-about-heading" data-reveal="section" data-editor-section="about" data-editor-field="bio">
-            <h2 id="aur-about-heading" class="aur-section-title" style={{ marginBottom: "1rem" }}>
+          <section id={tid("about")} class="aur-section" aria-labelledby={tid("aur-about-heading")} data-reveal="section" data-editor-section="about" data-editor-field="bio">
+            <h2 id={tid("aur-about-heading")} class="aur-section-title" style={{ marginBottom: "1rem" }}>
               {profile.about.titleOverride?.trim() || "About"}
             </h2>
             <div class="aur-biograph">
@@ -167,10 +169,10 @@ export function Aurelia({
         )}
 
         {workItems.length > 0 && (
-          <section id="work" class="aur-section" aria-labelledby="aur-work-heading" data-reveal="section" data-editor-section="work">
+          <section id={tid("work")} class="aur-section" aria-labelledby={tid("aur-work-heading")} data-reveal="section" data-editor-section="work">
             <div class="aur-section-head">
               <span class="aur-section-no">{pad(nWork)}</span>
-              <h2 id="aur-work-heading" class="aur-section-title">
+              <h2 id={tid("aur-work-heading")} class="aur-section-title">
                 {profile.work.titleOverride?.trim() || "Selected work"}
               </h2>
             </div>
@@ -279,10 +281,10 @@ export function Aurelia({
         )}
 
         {services.length > 0 && (
-          <section id="services" class="aur-section" aria-labelledby="aur-services-heading" data-reveal="section" data-editor-section="services">
+          <section id={tid("services")} class="aur-section" aria-labelledby={tid("aur-services-heading")} data-reveal="section" data-editor-section="services">
             <div class="aur-section-head">
               <span class="aur-section-no">{pad(nServices)}</span>
-              <h2 id="aur-services-heading" class="aur-section-title">
+              <h2 id={tid("aur-services-heading")} class="aur-section-title">
                 {profile.services.titleOverride?.trim() || "Services"}
               </h2>
             </div>
@@ -307,10 +309,10 @@ export function Aurelia({
         )}
 
         {hasCredentials && (
-          <section id="credentials" class="aur-section" aria-labelledby="aur-credentials-heading" data-reveal="section" data-editor-section="credentials">
+          <section id={tid("credentials")} class="aur-section" aria-labelledby={tid("aur-credentials-heading")} data-reveal="section" data-editor-section="credentials">
             <div class="aur-section-head">
               <span class="aur-section-no">{pad(nRecords)}</span>
-              <h2 id="aur-credentials-heading" class="aur-section-title">
+              <h2 id={tid("aur-credentials-heading")} class="aur-section-title">
                 {recordsHeading}
               </h2>
             </div>
@@ -379,10 +381,10 @@ export function Aurelia({
         )}
 
         {testimonials.length > 0 && (
-          <section id="voices" class="aur-section" aria-labelledby="aur-voices-heading" data-reveal="section">
+          <section id={tid("voices")} class="aur-section" aria-labelledby={tid("aur-voices-heading")} data-reveal="section">
             <div class="aur-section-head">
               <span class="aur-section-no">{pad(nVoices)}</span>
-              <h2 id="aur-voices-heading" class="aur-section-title">
+              <h2 id={tid("aur-voices-heading")} class="aur-section-title">
                 In their words
               </h2>
             </div>
@@ -408,10 +410,10 @@ export function Aurelia({
         )}
 
         {faq.length > 0 && (
-          <section id="questions" class="aur-section" aria-labelledby="aur-faq-heading" data-reveal="section">
+          <section id={tid("questions")} class="aur-section" aria-labelledby={tid("aur-faq-heading")} data-reveal="section">
             <div class="aur-section-head">
               <span class="aur-section-no">{pad(nFaq)}</span>
-              <h2 id="aur-faq-heading" class="aur-section-title">
+              <h2 id={tid("aur-faq-heading")} class="aur-section-title">
                 Common questions
               </h2>
             </div>
@@ -432,10 +434,10 @@ export function Aurelia({
         )}
 
         {showContact && (
-        <section id="contact" class="aur-section aur-contact" aria-labelledby="aur-contact-heading" data-reveal="contact" data-editor-section="contact">
+        <section id={tid("contact")} class="aur-section aur-contact" aria-labelledby={tid("aur-contact-heading")} data-reveal="contact" data-editor-section="contact">
           <div class="aur-section-head">
             <span class="aur-section-no">{pad(nContact)}</span>
-            <h2 id="aur-contact-heading" class="aur-section-title">
+            <h2 id={tid("aur-contact-heading")} class="aur-section-title">
               {contactHeading}
             </h2>
           </div>

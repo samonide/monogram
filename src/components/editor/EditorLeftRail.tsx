@@ -1,4 +1,4 @@
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import {
   isSectionVisible,
   type DensityScale,
@@ -101,6 +101,10 @@ export function EditorLeftRail({
   const [uploadedAssets, setUploadedAssets] = useState<string[]>([]);
   const [activeAssetUrl, setActiveAssetUrl] = useState<string | null>(null);
   const [accentInput, setAccentInput] = useState(profile.theme.accentColor);
+
+  useEffect(() => {
+    setAccentInput(profile.theme.accentColor.toUpperCase());
+  }, [profile.theme.accentColor]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const orderedSections: SectionKey[] =
@@ -414,9 +418,16 @@ export function EditorLeftRail({
                         }}
                       />
                     </div>
-                    <div style={{ fontSize: "12px", fontWeight: 600 }}>{theme.name}</div>
-                    <div style={{ fontSize: "10.5px", color: "var(--text-3)", textTransform: "capitalize" }}>
-                      {theme.recommendedPresets[0] ?? "general"}
+                    <div
+                      style={{
+                        fontSize: "11px",
+                        fontWeight: 600,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {theme.name}
                     </div>
                   </button>
                 );
@@ -538,6 +549,7 @@ export function EditorLeftRail({
               </span>
               <input
                 type="checkbox"
+                class="ve-switch"
                 checked={profile.theme.hideFooterBadge}
                 onChange={(e) => onToggleFooterBadge((e.currentTarget as HTMLInputElement).checked)}
               />
@@ -575,7 +587,7 @@ export function EditorLeftRail({
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
             >
-              {uploading ? "Compressing & uploading..." : "Upload WebP Image"}
+              {uploading ? "Compressing & uploading..." : "Upload image"}
             </button>
             {uploadError && <div class="ve-field-error" style={{ marginTop: "6px" }}>{uploadError}</div>}
 

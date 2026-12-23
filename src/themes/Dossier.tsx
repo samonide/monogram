@@ -30,7 +30,9 @@ export function Dossier({
   portfolioId,
   portfolioSlug,
   inquiryFormState,
+  disableIds = false,
 }: ThemeProps) {
+  const tid = (id: string) => (disableIds ? undefined : id);
   const accent = themeAccent(profile);
   const identity = profile.identity;
   const availability = availabilityLabel(profile);
@@ -76,7 +78,7 @@ export function Dossier({
 
   return (
     <ThemeFrame profile={profile}>
-    <div id="top" class="theme-dossier min-h-screen" style={style}>
+    <div id={tid("top")} class="theme-dossier min-h-screen" style={style}>
       <div class="dossier-shell">
         <aside class="dossier-rail" aria-label="Profile summary" data-reveal="rail" data-editor-section="identity">
           <div class="dossier-rail-card">
@@ -150,10 +152,10 @@ export function Dossier({
         <main class="dossier-main">
           <OrderedSections order={profile.sectionOrder}>
           {highlights.length > 0 && (
-            <section id="metrics" data-section aria-labelledby="dossier-metrics-heading" class="dossier-band" data-editor-section="highlights">
+            <section id={tid("metrics")} data-section aria-labelledby={tid("dossier-metrics-heading")} class="dossier-band" data-editor-section="highlights">
               <header class="dossier-head">
                 <p class="dossier-kicker">Metrics band</p>
-                <h2 id="dossier-metrics-heading" class="dossier-h2">
+                <h2 id={tid("dossier-metrics-heading")} class="dossier-h2">
                   {profile.highlights.titleOverride?.trim() || "Key metrics"}
                 </h2>
               </header>
@@ -178,10 +180,10 @@ export function Dossier({
           )}
 
           {bio.length > 0 && (
-            <section id="brief" data-section aria-labelledby="dossier-brief-heading" class="dossier-section" data-editor-section="about" data-editor-field="bio">
+            <section id={tid("brief")} data-section aria-labelledby={tid("dossier-brief-heading")} class="dossier-section" data-editor-section="about" data-editor-field="bio">
               <header class="dossier-head">
                 <p class="dossier-kicker">Executive brief</p>
-                <h2 id="dossier-brief-heading" class="dossier-h2">
+                <h2 id={tid("dossier-brief-heading")} class="dossier-h2">
                   {profile.about.titleOverride?.trim() || "Brief"}
                 </h2>
               </header>
@@ -194,10 +196,10 @@ export function Dossier({
           )}
 
           {workItems.length > 0 && (
-            <section id="cases" data-section aria-labelledby="dossier-work-heading" class="dossier-section" data-editor-section="work">
+            <section id={tid("cases")} data-section aria-labelledby={tid("dossier-work-heading")} class="dossier-section" data-editor-section="work">
               <header class="dossier-head">
                 <p class="dossier-kicker">Case study matrix</p>
-                <h2 id="dossier-work-heading" class="dossier-h2">
+                <h2 id={tid("dossier-work-heading")} class="dossier-h2">
                   {profile.work.titleOverride?.trim() || "Selected case studies"}
                 </h2>
               </header>
@@ -314,10 +316,10 @@ export function Dossier({
           )}
 
           {services.length > 0 && (
-            <section id="capabilities" data-section aria-labelledby="dossier-services-heading" class="dossier-section" data-editor-section="services">
+            <section id={tid("capabilities")} data-section aria-labelledby={tid("dossier-services-heading")} class="dossier-section" data-editor-section="services">
               <header class="dossier-head">
                 <p class="dossier-kicker">Capabilities</p>
-                <h2 id="dossier-services-heading" class="dossier-h2">
+                <h2 id={tid("dossier-services-heading")} class="dossier-h2">
                   {profile.services.titleOverride?.trim() || "Capabilities"}
                 </h2>
               </header>
@@ -344,10 +346,10 @@ export function Dossier({
           )}
 
           {hasLedger && (
-            <section id="ledger" data-section aria-labelledby="dossier-ledger-heading" class="dossier-section" data-editor-section="credentials">
+            <section id={tid("ledger")} data-section aria-labelledby={tid("dossier-ledger-heading")} class="dossier-section" data-editor-section="credentials">
               <header class="dossier-head">
                 <p class="dossier-kicker">Evidence ledger</p>
-                <h2 id="dossier-ledger-heading" class="dossier-h2">
+                <h2 id={tid("dossier-ledger-heading")} class="dossier-h2">
                   {profile.credentials.titleOverride?.trim() || "Credentials & publications"}
                 </h2>
               </header>
@@ -416,10 +418,10 @@ export function Dossier({
           )}
 
           {testimonials.length > 0 && (
-            <section id="testimony" data-section aria-labelledby="dossier-testimony-heading" class="dossier-section">
+            <section id={tid("testimony")} data-section aria-labelledby={tid("dossier-testimony-heading")} class="dossier-section">
               <header class="dossier-head">
                 <p class="dossier-kicker">Field notes</p>
-                <h2 id="dossier-testimony-heading" class="dossier-h2">
+                <h2 id={tid("dossier-testimony-heading")} class="dossier-h2">
                   Testimony
                 </h2>
               </header>
@@ -443,10 +445,10 @@ export function Dossier({
           )}
 
           {faq.length > 0 && (
-            <section id="questions" data-section aria-labelledby="dossier-faq-heading" class="dossier-section">
+            <section id={tid("questions")} data-section aria-labelledby={tid("dossier-faq-heading")} class="dossier-section">
               <header class="dossier-head">
                 <p class="dossier-kicker">Questions</p>
-                <h2 id="dossier-faq-heading" class="dossier-h2">Common questions</h2>
+                <h2 id={tid("dossier-faq-heading")} class="dossier-h2">Common questions</h2>
               </header>
               <div class="dossier-faq">
                 {faq.map((entry, i) => (
@@ -466,15 +468,15 @@ export function Dossier({
 
           {showContact && (
           <section
-            id="contact"
+            id={tid("contact")}
             data-section
-            aria-labelledby="dossier-contact-heading"
+            aria-labelledby={tid("dossier-contact-heading")}
             class="dossier-contact"
             data-editor-section="contact"
           >
             <header class="dossier-head">
               <p class="dossier-kicker">Agenda</p>
-              <h2 id="dossier-contact-heading" class="dossier-h2">{contactHeading}</h2>
+              <h2 id={tid("dossier-contact-heading")} class="dossier-h2">{contactHeading}</h2>
             </header>
             <div class={`dossier-agenda${inquiryEnabled ? "" : " dossier-agenda--solo"}`}>
               <div class="dossier-agenda-brief" data-reveal="contact">

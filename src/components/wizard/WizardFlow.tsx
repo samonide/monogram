@@ -56,8 +56,20 @@ const LINK_PLATFORMS = [
   "website",
 ] as const;
 
+const THEME_PREVIEW_CANVAS_BG: Record<ThemeId, string> = {
+  aurelia: "#F7F1E8",
+  meridian: "#F2F3F0",
+  monograph: "#FAF8F5",
+  nocturne: "#0E0D0C",
+  folio: "#F9F7F3",
+  salon: "#F6F3EE",
+  dossier: "#F4F5F7",
+  kinetic: "#F5F5F4",
+  signal: "#F8F9FA",
+};
+
 const inputCls =
-  "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none";
+  "mt-1.5 w-full min-w-0 max-w-full box-border rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none";
 const labelCls = "block text-sm font-semibold text-slate-800";
 const hintCls = "mt-1 text-sm text-slate-500";
 const errorCls = "mt-1.5 text-sm font-medium text-red-600";
@@ -365,13 +377,32 @@ export function WizardFlow({
     };
   }, [form.slug]);
 
+  const [dragOverPhoto, setDragOverPhoto] = useState(false);
+
+  const clearError = (keys: string | string[]) => {
+    const list = Array.isArray(keys) ? keys : [keys];
+    setErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const k of list) {
+        if (k in next) {
+          delete next[k];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  };
+
   const update = (patch: Partial<WizardFormState>) => {
     setProfile(null);
+    clearError(Object.keys(patch));
     setForm((prev) => ({ ...prev, ...patch }));
   };
 
   const updateName = (value: string) => {
     setProfile(null);
+    clearError(slugTouchedRef.current ? "fullName" : ["fullName", "slug"]);
     setForm((prev) => ({
       ...prev,
       fullName: value,
@@ -435,10 +466,7 @@ export function WizardFlow({
     setShowReveal(true);
   };
 
-  const onPhotoChange = async (event: Event) => {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
+  const processPhotoFile = async (file: File) => {
     const check = validateImageFile(file);
     if (!check.valid) {
       setAvatarError(check.error);
@@ -454,8 +482,15 @@ export function WizardFlow({
       setAvatarError(err instanceof Error ? err.message : "Could not process that image");
     } finally {
       setAvatarBusy(false);
-      input.value = "";
     }
+  };
+
+  const onPhotoChange = async (event: Event) => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    await processPhotoFile(file);
+    input.value = "";
   };
 
   const stepHeading = useMemo(() => WIZARD_STEP_LABELS[currentStep - 1] ?? "", [currentStep]);
@@ -693,8 +728,8 @@ export function WizardFlow({
 
       {currentStep === 2 && (
         <section aria-label="Your identity">
-          <div class="mt-6 grid gap-8 sm:grid-cols-[1fr_220px]">
-            <div class="space-y-5">
+          <div class="mt-6 grid grid-cols-1 gap-8 sm:grid-cols-[minmax(0,1fr)_220px]">
+            <div class="min-w-0 space-y-5">
               <div>
                 <label class={labelCls} htmlFor="wz-fullName">Full name</label>
                 <input
@@ -734,31 +769,75 @@ export function WizardFlow({
               </div>
               <div>
                 <label class={labelCls} htmlFor="wz-photo">Photo <span class="font-normal text-slate-400">(optional)</span></label>
-                <div class="mt-1.5 flex flex-wrap items-center gap-3">
-                  <input
-                    id="wz-photo"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    class="text-sm text-slate-600"
-                    disabled={avatarBusy}
-                    onChange={onPhotoChange}
-                  />
-                  {pendingAvatarDataUrl && (
-                    <button
-                      type="button"
-                      class="text-sm font-semibold text-slate-700 underline"
-                      onClick={() => {
-                        setPendingAvatarDataUrl(undefined);
-                        setAvatarError(null);
-                        setProfile(null);
-                      }}
+                <input
+                  id="wz-photo"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  class="sr-only"
+                  disabled={avatarBusy}
+                  onChange={onPhotoChange}
+                />
+                <label
+                  htmlFor="wz-photo"
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragOverPhoto(true);
+                  }}
+                  onDragLeave={() => setDragOverPhoto(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOverPhoto(false);
+                    const file = e.dataTransfer?.files?.[0];
+                    if (file && !avatarBusy) void processPhotoFile(file);
+                  }}
+                  class={`mt-1.5 flex cursor-pointer items-center gap-3.5 rounded-xl border border-dashed px-4 py-3.5 transition focus-within:ring-2 focus-within:ring-slate-900 ${
+                    dragOverPhoto
+                      ? "border-slate-900 bg-slate-100"
+                      : "border-slate-300 bg-slate-50/70 hover:border-slate-500 hover:bg-slate-50"
+                  }`}
+                >
+                  {pendingAvatarDataUrl ? (
+                    <img
+                      src={pendingAvatarDataUrl}
+                      alt=""
+                      class="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-slate-200"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600"
                     >
-                      Remove photo — use monogram
-                    </button>
+                      <svg viewBox="0 0 20 20" fill="none" class="h-4 w-4">
+                        <path d="M10 13V4m0 0L6.5 7.5M10 4l3.5 3.5M4 13.5v1A1.5 1.5 0 0 0 5.5 16h9a1.5 1.5 0 0 0 1.5-1.5v-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </span>
                   )}
-                </div>
-                <p class={hintCls}>JPEG, PNG, or WebP under 5 MB. It is compressed in your browser; nothing is uploaded yet.</p>
-                {avatarBusy && <p class={hintCls}>Compressing photo…</p>}
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-semibold text-slate-800">
+                      {avatarBusy
+                        ? "Compressing photo..."
+                        : pendingAvatarDataUrl
+                          ? "Photo ready · Click or drop to replace"
+                          : "Click to upload or drag a photo here"}
+                    </span>
+                    <span class="block text-xs text-slate-500">
+                      JPEG, PNG, or WebP up to 5 MB
+                    </span>
+                  </span>
+                </label>
+                {pendingAvatarDataUrl && (
+                  <button
+                    type="button"
+                    class="mt-2 text-xs font-semibold text-red-700 hover:underline"
+                    onClick={() => {
+                      setPendingAvatarDataUrl(undefined);
+                      setAvatarError(null);
+                      setProfile(null);
+                    }}
+                  >
+                    Remove photo
+                  </button>
+                )}
                 <FieldError message={avatarError ?? undefined} />
               </div>
             </div>
@@ -1197,8 +1276,8 @@ export function WizardFlow({
               <h2 class="text-lg font-bold">Links <span class="text-sm font-normal text-slate-400">(optional, up to 4)</span></h2>
               <div class="mt-4 space-y-3">
                 {form.links.map((row, i) => (
-                  <div key={row.id} class="grid gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-[160px_1fr_1fr_auto]">
-                    <div>
+                  <div key={row.id} class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-[160px_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                    <div class="min-w-0">
                       <label class={labelCls} htmlFor={`wz-link-${i}-platform`}>Platform</label>
                       <select
                         id={`wz-link-${i}-platform`}
@@ -1217,7 +1296,7 @@ export function WizardFlow({
                         ))}
                       </select>
                     </div>
-                    <div>
+                    <div class="min-w-0">
                       <label class={labelCls} htmlFor={`wz-link-${i}-label`}>Label <span class="font-normal text-slate-400">(optional)</span></label>
                       <input
                         id={`wz-link-${i}-label`}
@@ -1233,7 +1312,7 @@ export function WizardFlow({
                       />
                       <FieldError message={errors[`link-${i}-label`]} />
                     </div>
-                    <div>
+                    <div class="min-w-0">
                       <label class={labelCls} htmlFor={`wz-link-${i}-url`}>URL (https://)</label>
                       <input
                         id={`wz-link-${i}-url`}
@@ -1429,20 +1508,27 @@ export function WizardFlow({
                 const scale = Math.min(1, boxWidth / contentWidth);
                 return (
                   <div
-                    class="h-[540px] overflow-hidden rounded-xl border border-[#27272A] bg-white shadow-2xl transition-all duration-200"
-                    style={{ width: `${boxWidth}px`, maxWidth: "100%" }}
+                    class="h-[540px] overflow-hidden rounded-xl border border-[#27272A] shadow-2xl transition-all duration-200"
+                    style={{
+                      width: `${boxWidth}px`,
+                      maxWidth: "100%",
+                      backgroundColor: THEME_PREVIEW_CANVAS_BG[livePreviewProfile.theme.id],
+                    }}
                   >
                     <div
                       class="pointer-events-none select-none origin-top-left"
                       style={{
                         width: `${contentWidth}px`,
+                        minHeight: `${Math.ceil(540 / scale)}px`,
                         transform: `scale(${scale})`,
+                        transformOrigin: "top left",
                       }}
                     >
                       <LiveThemeComponent
                         profile={livePreviewProfile}
                         showBadge={true}
                         previewAvatarDataUrl={pendingAvatarDataUrl}
+                        disableIds={true}
                       />
                     </div>
                   </div>
