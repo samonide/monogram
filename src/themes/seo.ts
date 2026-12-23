@@ -6,6 +6,7 @@ export interface SeoMeta {
   description: string;
   canonical: string;
   image: string | null;
+  noIndex: boolean;
   sameAs: string[];
 }
 
@@ -18,14 +19,17 @@ export function buildSeoMeta(
     `${profile.identity.fullName} — ${profile.identity.headline}`;
   const description =
     profile.seo?.description?.trim() || profile.identity.headline;
-  const image =
+  const customOgImage = formatSafeHttpsUrl(profile.seo?.ogImageUrl);
+  const avatarImage =
     profile.identity.avatar.mode === "image"
       ? formatSafeHttpsUrl(profile.identity.avatar.imageUrl)
       : null;
+  const image = customOgImage ?? avatarImage;
+  const noIndex = profile.seo?.noIndex === true;
   const sameAs = profile.contact.links
     .map((link) => formatSafeHttpsUrl(link.url))
     .filter((url): url is string => Boolean(url));
-  return { title, description, canonical, image, sameAs };
+  return { title, description, canonical, image, noIndex, sameAs };
 }
 
 /** Schema.org Person JSON-LD, XSS-safe to inline in a <script> tag. */

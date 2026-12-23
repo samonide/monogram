@@ -1,5 +1,7 @@
 import type { CSSProperties } from "preact";
+import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
+import { ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -42,11 +44,12 @@ export function Meridian({
       ? identity.avatar.imageUrl ?? null
       : previewAvatarDataUrl ?? null;
   const avatarMonogram = identity.avatar.initials || initialsOf(identity.fullName);
-  const bio = profile.about.enabled ? bioParagraphs(profile.about.bio) : [];
-  const highlights = profile.highlights.enabled ? profile.highlights.items : [];
-  const workItems = profile.work.enabled ? profile.work.items : [];
-  const services = profile.services.enabled ? profile.services.items : [];
-  const credentials = profile.credentials.enabled ? profile.credentials.items : [];
+  const bio = isSectionVisible(profile, "about") ? bioParagraphs(profile.about.bio) : [];
+  const highlights = isSectionVisible(profile, "highlights") ? profile.highlights.items : [];
+  const workItems = isSectionVisible(profile, "work") ? profile.work.items : [];
+  const services = isSectionVisible(profile, "services") ? profile.services.items : [];
+  const credentials = isSectionVisible(profile, "credentials") ? profile.credentials.items : [];
+  const showContact = isSectionVisible(profile, "contact");
   const publications = profile.publications ?? [];
   const testimonials = profile.testimonials ?? [];
   const faq = profile.faq ?? [];
@@ -97,6 +100,7 @@ export function Meridian({
   } as CSSProperties;
 
   return (
+    <ThemeFrame profile={profile}>
     <div id="top" class="theme-meridian" style={style}>
       <div class="mer-topline" aria-hidden="true" />
       <div class="mer-shell">
@@ -136,12 +140,12 @@ export function Meridian({
         </aside>
 
         <main class="mer-main">
-          <header class="mer-hero" data-reveal="hero">
+          <header class="mer-hero" data-reveal="hero" data-editor-section="identity">
             <div class="mer-hero-grid">
               <div class="mer-hero-copy">
                 <p class="mer-eyebrow">Portfolio / Index</p>
-                <h1 class="mer-name">{identity.fullName}</h1>
-                <p class="mer-headline">{identity.headline}</p>
+                <h1 class="mer-name" data-editor-field="fullName">{identity.fullName}</h1>
+                <p class="mer-headline" data-editor-field="headline">{identity.headline}</p>
                 {(identity.location || languages.length > 0) && (
                   <p class="mer-loc">
                     {identity.location && (
@@ -180,7 +184,7 @@ export function Meridian({
           </header>
 
           {hasOverview && (
-            <section id="overview" class="mer-section" aria-labelledby="mer-overview-heading" data-reveal="section">
+            <section id="overview" class="mer-section" aria-labelledby="mer-overview-heading" data-reveal="section" data-editor-section="about" data-editor-field="bio">
               <div class="mer-section-head">
                 <span class="mer-section-no">{nOverview}</span>
                 <h2 id="mer-overview-heading" class="mer-section-title">
@@ -218,7 +222,7 @@ export function Meridian({
           )}
 
           {workItems.length > 0 && (
-            <section id="work" class="mer-section" aria-labelledby="mer-work-heading" data-reveal="section">
+            <section id="work" class="mer-section" aria-labelledby="mer-work-heading" data-reveal="section" data-editor-section="work">
               <div class="mer-section-head">
                 <span class="mer-section-no">{nWork}</span>
                 <h2 id="mer-work-heading" class="mer-section-title">
@@ -369,7 +373,7 @@ export function Meridian({
           )}
 
           {services.length > 0 && (
-            <section id="services" class="mer-section" aria-labelledby="mer-services-heading" data-reveal="section">
+            <section id="services" class="mer-section" aria-labelledby="mer-services-heading" data-reveal="section" data-editor-section="services">
               <div class="mer-section-head">
                 <span class="mer-section-no">{nServices}</span>
                 <h2 id="mer-services-heading" class="mer-section-title">
@@ -398,7 +402,7 @@ export function Meridian({
           )}
 
           {hasRecords && (
-            <section id="record" class="mer-section" aria-labelledby="mer-record-heading" data-reveal="section">
+            <section id="record" class="mer-section" aria-labelledby="mer-record-heading" data-reveal="section" data-editor-section="credentials">
               <div class="mer-section-head">
                 <span class="mer-section-no">{nRecords}</span>
                 <h2 id="mer-record-heading" class="mer-section-title">
@@ -532,11 +536,13 @@ export function Meridian({
             </section>
           )}
 
+          {showContact && (
           <section
             id="contact"
             class="mer-section mer-contact"
             aria-labelledby="mer-contact-heading"
             data-reveal="contact"
+            data-editor-section="contact"
           >
             <div class="mer-section-head">
               <span class="mer-section-no">{nContact}</span>
@@ -592,11 +598,13 @@ export function Meridian({
               </aside>
             </div>
           </section>
+          )}
 
           <FooterBadge showBadge={showBadge} class="mer-footer" />
         </main>
       </div>
     </div>
+    </ThemeFrame>
   );
 }
 

@@ -250,6 +250,17 @@ export function cleanPortfolioDraft(profile: PortfolioProfile): PortfolioProfile
     };
   }
 
+  if (next.seo) {
+    const title = trimOptional(next.seo.title);
+    const description = trimOptional(next.seo.description);
+    const ogImageUrl = trimOptional(next.seo.ogImageUrl);
+    const noIndex = next.seo.noIndex === true ? true : undefined;
+    next.seo =
+      title || description || ogImageUrl || noIndex
+        ? { title, description, ogImageUrl, noIndex }
+        : undefined;
+  }
+
   return next;
 }
 
@@ -394,34 +405,58 @@ function sectionForRoot(root: string): EditorSection {
   return "identity";
 }
 
+export interface ValidateDraftOptions {
+  openAccess?: boolean;
+  plan?: portfolioContract.Plan;
+}
+
 /**
  * Validate the draft with PortfolioSchemaV1. Errors are mapped back to the
  * original rendered row index (by row id or normalized row content) so the
  * dashboard focuses the actual invalid input, even when empty rows are dropped
- * during cleaning.
+ * during cleaning. Skips Free-plan tier caps when `openAccess` is `true` (default).
  */
-export function validatePortfolioDraft(profile: PortfolioProfile): DraftValidationError[] {
+export function validatePortfolioDraft(
+  profile: PortfolioProfile,
+  options: ValidateDraftOptions = {},
+): DraftValidationError[] {
   const cleaned = cleanPortfolioDraft(profile);
   const parsed = portfolioContract.PortfolioSchemaV1.safeParse(cleaned);
-  if (parsed.success) return [];
-
-  const seen = new Set<string>();
-  const errors: DraftValidationError[] = [];
-  for (const issue of parsed.error.issues) {
-    const rawPath = issue.path.map((part) =>
-      typeof part === "number" ? part : String(part),
-    );
-    const mapped = mapIssuePath(rawPath, profile, cleaned);
-    const path = mapped.map((part) => String(part));
-    const root = path[0] ?? "identity";
-    const fieldId = `field-${path.join("-")}`;
-    if (seen.has(fieldId)) continue;
-    seen.add(fieldId);
-    errors.push({
-      section: sectionForRoot(root),
-      fieldId,
-      message: issue.message,
-    });
+  if (!parsed.success) {
+    const seen = new Set<string>();
+    const errors: DraftValidationError[] = [];
+    for (const issue of parsed.error.issues) {
+      const rawPath = issue.path.map((part) =>
+        typeof part === "number" ? part : String(part),
+      );
+      const mapped = mapIssuePath(rawPath, profile, cleaned);
+      const path = mapped.map((part) => String(part));
+      const root = path[0] ?? "identity";
+      const fieldId = `field-${path.join("-")}`;
+      if (seen.has(fieldId)) continue;
+      seen.add(fieldId);
+      errors.push({
+        section: sectionForRoot(root),
+        fieldId,
+        message: issue.message,
+      });
+    }
+    return errors;
   }
-  return errors;
+
+  if (options.openAccess === false) {
+    const entitlement = portfolioContract.enforcePlanEntitlements(
+      parsed.data,
+      options.plan ?? "free",
+    );
+    if (!entitlement.ok) {
+      return entitlement.errors.map((message, index) => ({
+        section: "identity",
+        fieldId: `field-plan-${index}`,
+        message,
+      }));
+    }
+  }
+
+  return [];
 }

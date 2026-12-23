@@ -126,12 +126,12 @@ describe("Dashboard editor wiring", () => {
     expect(html).not.toContain("Billing");
   });
 
-  it("editor.astro is a server redirect to /dashboard?tab=editor with no second shell", () => {
+  it("editor.astro renders the full-bleed VisualEditorApp with no second shell", () => {
     const source = readFileSync(
       new URL("../src/pages/dashboard/editor.astro", import.meta.url),
       "utf8",
     );
-    expect(source).toContain('Astro.redirect("/dashboard?tab=editor"');
+    expect(source).toContain("<VisualEditorApp");
     expect(source).not.toContain("StudioApp");
     expect(source).not.toContain("ConsoleApp");
     expect(source).not.toContain("BaseLayout");

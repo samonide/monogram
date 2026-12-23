@@ -29,11 +29,15 @@ const appHost = getAppHost(envForHost);
 const billingAvailable = isBillingConfigured(envForHost);
 const domainsAvailable = isSaasConfigured(envForHost);
 const tabParam = Astro.url.searchParams.get("tab");
+if (tabParam === "editor") {
+  return Astro.redirect("/dashboard/editor", 302);
+}
+if (tabParam === "subscription") {
+  return Astro.redirect("/dashboard?tab=overview", 302);
+}
 const initialTab =
-  tabParam === "editor" ||
   tabParam === "inquiries" ||
   tabParam === "domains" ||
-  tabParam === "subscription" ||
   tabParam === "account"
     ? tabParam
     : "overview";

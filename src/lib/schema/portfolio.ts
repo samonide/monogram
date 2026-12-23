@@ -41,6 +41,22 @@ export const SectionKeySchema = z.enum([
 ]);
 export type SectionKey = z.infer<typeof SectionKeySchema>;
 
+export const FontPairingSchema = z.enum(["editorial", "swiss", "mono", "modern"]);
+export type FontPairing = z.infer<typeof FontPairingSchema>;
+
+export const DensityScaleSchema = z.enum(["compact", "comfortable", "airy"]);
+export type DensityScale = z.infer<typeof DensityScaleSchema>;
+
+export const RadiusScaleSchema = z.enum(["sharp", "soft", "rounded"]);
+export type RadiusScale = z.infer<typeof RadiusScaleSchema>;
+
+export const StyleTokensSchema = z.object({
+  fontPairing: FontPairingSchema.optional(),
+  density: DensityScaleSchema.optional(),
+  radius: RadiusScaleSchema.optional(),
+});
+export type StyleTokens = z.infer<typeof StyleTokensSchema>;
+
 export type Plan = "free" | "pro";
 export const PlanSchema = z.enum(["free", "pro"]);
 
@@ -274,6 +290,14 @@ export const PortfolioSchemaV1 = z
       .refine((keys) => new Set(keys).size === keys.length, {
         message: "sectionOrder must not contain duplicates",
       }),
+    hiddenSections: z
+      .array(SectionKeySchema)
+      .max(6)
+      .refine((keys) => new Set(keys).size === keys.length, {
+        message: "hiddenSections must not contain duplicates",
+      })
+      .optional(),
+    styleTokens: StyleTokensSchema.optional(),
     availability: z
       .object({
         status: z.enum(["available", "limited", "unavailable"]),
@@ -334,6 +358,8 @@ export const PortfolioSchemaV1 = z
       .object({
         title: z.string().trim().max(160).optional(),
         description: z.string().trim().max(320).optional(),
+        ogImageUrl: optionalHttpsUrl,
+        noIndex: z.boolean().optional(),
       })
       .optional(),
   });
@@ -349,6 +375,60 @@ export function parsePortfolio(data: unknown): PortfolioSchemaV1 {
 /** Safe parse with legacy theme migration applied first. */
 export function safeParsePortfolio(data: unknown) {
   return PortfolioSchemaV1.safeParse(migrateProfileTheme(data));
+}
+
+/**
+ * Single canonical section visibility truth:
+ * - Returns `false` if `profile.hiddenSections` includes `key`.
+ * - When `hiddenSections` is absent (legacy profile), falls back to the
+ *   section's `enabled` boolean (for about/highlights/work/services/credentials).
+ */
+export function isSectionVisible(profile: PortfolioSchemaV1, key: SectionKey): boolean {
+  if (profile.hiddenSections) {
+    return !profile.hiddenSections.includes(key);
+  }
+  switch (key) {
+    case "about":
+      return profile.about.enabled;
+    case "highlights":
+      return profile.highlights.enabled;
+    case "work":
+      return profile.work.enabled;
+    case "services":
+      return profile.services.enabled;
+    case "credentials":
+      return profile.credentials.enabled;
+    case "contact":
+      return true;
+  }
+}
+
+/**
+ * Atomically update both `hiddenSections` and the section's `enabled` flag
+ * (never mutating input) so legacy renderers and the visual editor stay in sync.
+ */
+export function setSectionVisibility(
+  profile: PortfolioSchemaV1,
+  key: SectionKey,
+  visible: boolean,
+): PortfolioSchemaV1 {
+  const next = structuredClone(profile);
+  const currentHidden = new Set<SectionKey>(
+    next.hiddenSections ??
+      (["about", "highlights", "work", "services", "credentials"] as const).filter(
+        (k) => !next[k].enabled,
+      ),
+  );
+  if (visible) {
+    currentHidden.delete(key);
+  } else {
+    currentHidden.add(key);
+  }
+  next.hiddenSections = Array.from(currentHidden);
+  if (key !== "contact") {
+    next[key].enabled = visible;
+  }
+  return next;
 }
 
 // ---------------------------------------------------------------------------

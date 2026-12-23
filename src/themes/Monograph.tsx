@@ -1,5 +1,7 @@
 import type { CSSProperties } from "preact";
+import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
+import { ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -38,11 +40,12 @@ export function Monograph({
       ? identity.avatar.imageUrl ?? null
       : previewAvatarDataUrl ?? null;
   const avatarMonogram = identity.avatar.initials || initialsOf(identity.fullName);
-  const bio = profile.about.enabled ? bioParagraphs(profile.about.bio) : [];
-  const highlights = profile.highlights.enabled ? profile.highlights.items : [];
-  const workItems = profile.work.enabled ? profile.work.items : [];
-  const services = profile.services.enabled ? profile.services.items : [];
-  const credentials = profile.credentials.enabled ? profile.credentials.items : [];
+  const bio = isSectionVisible(profile, "about") ? bioParagraphs(profile.about.bio) : [];
+  const highlights = isSectionVisible(profile, "highlights") ? profile.highlights.items : [];
+  const workItems = isSectionVisible(profile, "work") ? profile.work.items : [];
+  const services = isSectionVisible(profile, "services") ? profile.services.items : [];
+  const credentials = isSectionVisible(profile, "credentials") ? profile.credentials.items : [];
+  const showContact = isSectionVisible(profile, "contact");
   const publications = profile.publications ?? [];
   const testimonials = profile.testimonials ?? [];
   const faq = profile.faq ?? [];
@@ -89,6 +92,7 @@ export function Monograph({
   );
 
   return (
+    <ThemeFrame profile={profile}>
     <div id="top" class="theme-monograph" style={style}>
       <div class="mono-page">
         <header class="mono-runninghead" data-reveal="runninghead">
@@ -98,10 +102,10 @@ export function Monograph({
         </header>
 
         <div class="mono-column">
-          <header class="mono-hero" data-reveal="hero">
+          <header class="mono-hero" data-reveal="hero" data-editor-section="identity">
             <p class="mono-kicker">Portfolio</p>
-            <h1 class="mono-title">{identity.fullName}</h1>
-            <p class="mono-subtitle">{identity.headline}</p>
+            <h1 class="mono-title" data-editor-field="fullName">{identity.fullName}</h1>
+            <p class="mono-subtitle" data-editor-field="headline">{identity.headline}</p>
             {byline && <p class="mono-byline">{byline}</p>}
             {availability && (
               <p class="mono-availability" data-availability={profile.availability?.status}>
@@ -111,7 +115,7 @@ export function Monograph({
             {bio.length > 0 ? (
               <div class="mono-frontmatter">
                 {portrait}
-                <div class="mono-abstract">
+                <div class="mono-abstract" data-editor-section="about" data-editor-field="bio">
                   <h2 class="mono-abstract-label">
                     {profile.about.titleOverride?.trim() || "Abstract"}
                   </h2>
@@ -159,7 +163,7 @@ export function Monograph({
           )}
 
           {workItems.length > 0 && (
-            <section id="work" class="mono-section" aria-labelledby="mono-work-heading" data-reveal="section">
+            <section id="work" class="mono-section" aria-labelledby="mono-work-heading" data-reveal="section" data-editor-section="work">
               <div class="mono-section-head">
                 <p class="mono-section-label">Works</p>
                 <h2 id="mono-work-heading" class="mono-section-title">
@@ -274,7 +278,7 @@ export function Monograph({
           )}
 
           {services.length > 0 && (
-            <section id="services" class="mono-section" aria-labelledby="mono-services-heading" data-reveal="section">
+            <section id="services" class="mono-section" aria-labelledby="mono-services-heading" data-reveal="section" data-editor-section="services">
               <div class="mono-section-head">
                 <p class="mono-section-label">Services</p>
                 <h2 id="mono-services-heading" class="mono-section-title">
@@ -304,7 +308,7 @@ export function Monograph({
           )}
 
           {hasRecords && (
-            <section id="notes" class="mono-section" aria-labelledby="mono-notes-heading" data-reveal="section">
+            <section id="notes" class="mono-section" aria-labelledby="mono-notes-heading" data-reveal="section" data-editor-section="credentials">
               <div class="mono-section-head">
                 <p class="mono-section-label">Notes</p>
                 <h2 id="mono-notes-heading" class="mono-section-title">
@@ -448,11 +452,13 @@ export function Monograph({
             </section>
           )}
 
+          {showContact && (
           <section
             id="contact"
             class="mono-section mono-contact"
             aria-labelledby="mono-contact-heading"
             data-reveal="contact"
+            data-editor-section="contact"
           >
             <div class="mono-section-head">
               <p class="mono-section-label">Correspondence</p>
@@ -507,6 +513,7 @@ export function Monograph({
               </aside>
             </div>
           </section>
+          )}
 
           <div class="mono-colophon" data-reveal="colophon">
             <div class="mono-colophon-id">
@@ -527,6 +534,7 @@ export function Monograph({
         </div>
       </div>
     </div>
+    </ThemeFrame>
   );
 }
 

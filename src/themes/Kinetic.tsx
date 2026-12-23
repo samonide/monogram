@@ -1,5 +1,7 @@
 import type { CSSProperties } from "preact";
+import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
+import { ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -40,11 +42,12 @@ export function Kinetic({
       ? identity.avatar.imageUrl ?? null
       : previewAvatarDataUrl ?? null;
   const monogram = identity.avatar.initials || initialsOf(identity.fullName);
-  const bio = profile.about.enabled ? bioParagraphs(profile.about.bio) : [];
-  const highlights = profile.highlights.enabled ? profile.highlights.items : [];
-  const workItems = profile.work.enabled ? profile.work.items : [];
-  const services = profile.services.enabled ? profile.services.items : [];
-  const credentials = profile.credentials.enabled ? profile.credentials.items : [];
+  const bio = isSectionVisible(profile, "about") ? bioParagraphs(profile.about.bio) : [];
+  const highlights = isSectionVisible(profile, "highlights") ? profile.highlights.items : [];
+  const workItems = isSectionVisible(profile, "work") ? profile.work.items : [];
+  const services = isSectionVisible(profile, "services") ? profile.services.items : [];
+  const credentials = isSectionVisible(profile, "credentials") ? profile.credentials.items : [];
+  const showContact = isSectionVisible(profile, "contact");
   const publications = profile.publications ?? [];
   const testimonials = profile.testimonials ?? [];
   const faq = profile.faq ?? [];
@@ -84,8 +87,9 @@ export function Kinetic({
   } as CSSProperties;
 
   return (
+    <ThemeFrame profile={profile}>
     <div id="top" class="theme-kinetic min-h-screen" style={style}>
-      <header class="kinetic-hero">
+      <header class="kinetic-hero" data-editor-section="identity">
         <div class="kinetic-topline">
           <div class="kinetic-brand">
             <MonogramAvatar
@@ -104,14 +108,14 @@ export function Kinetic({
           )}
         </div>
 
-        <h1 class="kinetic-name" data-reveal="hero-name">
+        <h1 class="kinetic-name" data-reveal="hero-name" data-editor-field="fullName">
           {identity.fullName}
         </h1>
 
         <div class="kinetic-hero-grid">
           <div class="kinetic-hero-copy" data-reveal="hero-copy">
             <p class="kinetic-hero-kicker">Selected portfolio</p>
-            <p class="kinetic-hero-headline">{identity.headline}</p>
+            <p class="kinetic-hero-headline" data-editor-field="headline">{identity.headline}</p>
             {bio[0] && <p class="kinetic-hero-bio">{bio[0]}</p>}
             <div class="kinetic-hero-actions">
               <SafeLink
@@ -165,6 +169,7 @@ export function Kinetic({
             id="figures"
             class="kinetic-band"
             aria-labelledby="kinetic-figures-heading"
+            data-editor-section="highlights"
           >
             <h2 id="kinetic-figures-heading" class="kinetic-visually-hidden">
               {profile.highlights.titleOverride?.trim() || "Key figures"}
@@ -195,6 +200,8 @@ export function Kinetic({
             data-section
             aria-labelledby="kinetic-about-heading"
             class="kinetic-section kinetic-about"
+            data-editor-section="about"
+            data-editor-field="bio"
           >
             <header class="kinetic-section-head" data-reveal="section-head">
               <span class="kinetic-section-no" aria-hidden="true">
@@ -228,6 +235,7 @@ export function Kinetic({
             data-section
             aria-labelledby="kinetic-work-heading"
             class="kinetic-section kinetic-work"
+            data-editor-section="work"
           >
             <header class="kinetic-section-head" data-reveal="section-head">
               <span class="kinetic-section-no" aria-hidden="true">
@@ -357,6 +365,7 @@ export function Kinetic({
             data-section
             aria-labelledby="kinetic-services-heading"
             class="kinetic-section kinetic-services-section"
+            data-editor-section="services"
           >
             <header class="kinetic-section-head" data-reveal="section-head">
               <span class="kinetic-section-no" aria-hidden="true">
@@ -395,6 +404,7 @@ export function Kinetic({
             data-section
             aria-labelledby="kinetic-record-heading"
             class="kinetic-section kinetic-record-section"
+            data-editor-section="credentials"
           >
             <header class="kinetic-section-head" data-reveal="section-head">
               <span class="kinetic-section-no" aria-hidden="true">
@@ -547,11 +557,13 @@ export function Kinetic({
           </section>
         )}
 
+        {showContact && (
         <section
           id="contact"
           data-section
           aria-labelledby="kinetic-contact-heading"
           class="kinetic-contact"
+          data-editor-section="contact"
         >
           <div class="kinetic-contact-head" data-reveal="contact-head">
             <span class="kinetic-section-no" aria-hidden="true">
@@ -621,10 +633,12 @@ export function Kinetic({
             )}
           </div>
         </section>
+        )}
 
         <FooterBadge showBadge={showBadge} class="kinetic-footer" />
       </main>
     </div>
+    </ThemeFrame>
   );
 }
 

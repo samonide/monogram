@@ -2,7 +2,6 @@
 import { DEFAULT_THEME_ID, FREE_THEME_IDS } from "../lib/schema/portfolio";
 import type { PortfolioSchemaV1 } from "../lib/schema/portfolio";
 import { THEME_REGISTRY } from "../themes/registry";
-import { formatSafeHttpsUrl } from "../themes/components/SafeLink";
 import { buildPersonJsonLd, buildSeoMeta, serializeJsonLd } from "../themes/seo";
 import { TENANT_INTERACTIVE_SCRIPT } from "../themes/tenant-interactive";
 import { readInquiryFormState, type InquiryFormState } from "../lib/api/inquiry-service";
@@ -21,6 +20,7 @@ const profile: PortfolioSchemaV1 | null =
 
 const inquiryQuery = Astro.url.searchParams.has("inquiry");
 const inquiryEnabled = profile?.inquiry?.enabled === true;
+const isNoIndex = profile?.seo?.noIndex === true;
 // Inquiry-enabled pages render a fill timestamp for spam control; keep them
 // uncached so the timestamp is fresh for no-JS submissions.
 if (profile && !inquiryQuery && !inquiryEnabled) {
@@ -28,12 +28,15 @@ if (profile && !inquiryQuery && !inquiryEnabled) {
     "Cache-Control",
     "public, max-age=60, stale-while-revalidate=300",
   );
-  Astro.response.headers.set("X-Robots-Tag", "index, follow");
+  Astro.response.headers.set(
+    "X-Robots-Tag",
+    isNoIndex ? "noindex, nofollow" : "index, follow",
+  );
 } else if (profile) {
   Astro.response.headers.set("Cache-Control", "no-store");
   Astro.response.headers.set(
     "X-Robots-Tag",
-    inquiryQuery ? "noindex, nofollow" : "index, follow",
+    inquiryQuery || isNoIndex ? "noindex, nofollow" : "index, follow",
   );
 } else {
   Astro.response.status = 404;
@@ -64,10 +67,7 @@ const canonical =
     : `https://${host}/`;
 const seo = profile ? buildSeoMeta(profile, canonical) : null;
 const jsonLd = profile ? serializeJsonLd(buildPersonJsonLd(profile, canonical)) : null;
-const ogImage =
-  profile?.identity.avatar.mode === "image"
-    ? formatSafeHttpsUrl(profile.identity.avatar.imageUrl)
-    : null;
+const ogImage = seo?.image ?? null;
 
 const runtimeEnv = (
   Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
@@ -95,6 +95,7 @@ const inquiryFormState: InquiryFormState = profile
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{seo ? seo.title : `Page not found — ${DEFAULT_APP_HOST}`}</title>
     {seo && <meta name="description" content={seo.description} />}
+    {seo?.noIndex && <meta name="robots" content="noindex, nofollow" />}
     {seo && <link rel="canonical" href={seo.canonical} />}
     {seo && <meta property="og:title" content={seo.title} />}
     {seo && <meta property="og:description" content={seo.description} />}

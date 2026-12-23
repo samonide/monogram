@@ -1,5 +1,7 @@
 import type { CSSProperties } from "preact";
+import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
+import { ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -40,11 +42,12 @@ export function Signal({
       ? identity.avatar.imageUrl ?? null
       : previewAvatarDataUrl ?? null;
   const monogram = identity.avatar.initials || initialsOf(identity.fullName);
-  const bio = profile.about.enabled ? bioParagraphs(profile.about.bio) : [];
-  const highlights = profile.highlights.enabled ? profile.highlights.items : [];
-  const workItems = profile.work.enabled ? profile.work.items : [];
-  const services = profile.services.enabled ? profile.services.items : [];
-  const credentials = profile.credentials.enabled ? profile.credentials.items : [];
+  const bio = isSectionVisible(profile, "about") ? bioParagraphs(profile.about.bio) : [];
+  const highlights = isSectionVisible(profile, "highlights") ? profile.highlights.items : [];
+  const workItems = isSectionVisible(profile, "work") ? profile.work.items : [];
+  const services = isSectionVisible(profile, "services") ? profile.services.items : [];
+  const credentials = isSectionVisible(profile, "credentials") ? profile.credentials.items : [];
+  const showContact = isSectionVisible(profile, "contact");
   const publications = profile.publications ?? [];
   const testimonials = profile.testimonials ?? [];
   const faq = profile.faq ?? [];
@@ -84,9 +87,10 @@ export function Signal({
   } as CSSProperties;
 
   return (
+    <ThemeFrame profile={profile}>
     <div id="top" class="theme-signal min-h-screen" style={style}>
       <div class="signal-shell">
-        <header class="signal-header">
+        <header class="signal-header" data-editor-section="identity">
           <div class="signal-topline">
             <div class="signal-brand">
               <MonogramAvatar
@@ -108,8 +112,8 @@ export function Signal({
           <div class="signal-hero">
             <div class="signal-hero-copy" data-reveal="hero-copy">
               <p class="signal-hero-kicker">Chronology &amp; evidence</p>
-              <h1 class="signal-name">{identity.fullName}</h1>
-              <p class="signal-headline">{identity.headline}</p>
+              <h1 class="signal-name" data-editor-field="fullName">{identity.fullName}</h1>
+              <p class="signal-headline" data-editor-field="headline">{identity.headline}</p>
               {bio[0] && <p class="signal-deck">{bio[0]}</p>}
               <div class="signal-hero-actions">
                 <SafeLink
@@ -155,7 +159,7 @@ export function Signal({
 
         <main class="signal-main">
           {highlights.length > 0 && (
-            <section class="signal-metrics-wrap" aria-labelledby="signal-metrics-heading">
+            <section class="signal-metrics-wrap" aria-labelledby="signal-metrics-heading" data-editor-section="highlights">
               <h2 id="signal-metrics-heading" class="signal-visually-hidden">
                 {profile.highlights.titleOverride?.trim() || "Key metrics"}
               </h2>
@@ -186,6 +190,8 @@ export function Signal({
                 data-section
                 aria-labelledby="signal-about-heading"
                 class="signal-chapter"
+                data-editor-section="about"
+                data-editor-field="bio"
               >
                 <span class="signal-rail" aria-hidden="true">
                   <span class="signal-node" />
@@ -219,6 +225,7 @@ export function Signal({
                 data-section
                 aria-labelledby="signal-work-heading"
                 class="signal-chapter"
+                data-editor-section="work"
               >
                 <span class="signal-rail" aria-hidden="true">
                   <span class="signal-node" />
@@ -351,6 +358,7 @@ export function Signal({
                 data-section
                 aria-labelledby="signal-services-heading"
                 class="signal-chapter"
+                data-editor-section="services"
               >
                 <span class="signal-rail" aria-hidden="true">
                   <span class="signal-node" />
@@ -396,6 +404,7 @@ export function Signal({
                 data-section
                 aria-labelledby="signal-record-heading"
                 class="signal-chapter"
+                data-editor-section="credentials"
               >
                 <span class="signal-rail" aria-hidden="true">
                   <span class="signal-node" />
@@ -563,11 +572,13 @@ export function Signal({
               </section>
             )}
 
+            {showContact && (
             <section
               id="contact"
               data-section
               aria-labelledby="signal-contact-heading"
               class="signal-chapter signal-chapter--contact"
+              data-editor-section="contact"
             >
               <span class="signal-rail" aria-hidden="true">
                 <span class="signal-node" />
@@ -661,12 +672,14 @@ export function Signal({
                 </div>
               </div>
             </section>
+            )}
           </div>
 
           <FooterBadge showBadge={showBadge} class="signal-footer" />
         </main>
       </div>
     </div>
+    </ThemeFrame>
   );
 }
 
