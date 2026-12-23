@@ -1,7 +1,7 @@
 import type { CSSProperties } from "preact";
 import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
-import { ThemeFrame } from "./components/ThemeFrame";
+import { OrderedSections, ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -183,6 +183,7 @@ export function Meridian({
             </div>
           </header>
 
+          <OrderedSections order={profile.sectionOrder}>
           {hasOverview && (
             <section id="overview" class="mer-section" aria-labelledby="mer-overview-heading" data-reveal="section" data-editor-section="about" data-editor-field="bio">
               <div class="mer-section-head">
@@ -205,6 +206,7 @@ export function Meridian({
                 <dl
                   class={"mer-figures" + (bio.length > 0 ? " mer-figures--spaced" : "")}
                   data-reveal="figures"
+                  data-editor-section="highlights"
                 >
                   {highlights.map((item) => (
                     <div class="mer-figure" key={item.id}>
@@ -599,6 +601,7 @@ export function Meridian({
             </div>
           </section>
           )}
+          </OrderedSections>
 
           <FooterBadge showBadge={showBadge} class="mer-footer" />
         </main>

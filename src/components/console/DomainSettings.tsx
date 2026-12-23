@@ -1,7 +1,6 @@
 import { useState } from "preact/hooks";
 import { DEFAULT_APP_HOST, buildPortfolioPath } from "../../lib/routing/host";
 import type { Plan } from "../../lib/schema/portfolio";
-import { redirectToBillingCheckout } from "./BillingSettings";
 
 /**
  * Custom-domain console panel (Phase 5). Free users see the Pro
@@ -82,7 +81,6 @@ export function DomainSettings({
   isPublished = false,
   onDomainChange,
   onNotice,
-  onUpgrade,
 }: DomainSettingsProps) {
   const [hostnameInput, setHostnameInput] = useState(domain?.hostname ?? "");
   const [busy, setBusy] = useState(false);
@@ -136,19 +134,6 @@ export function DomainSettings({
       }
     });
 
-  const upgrade = () => {
-    if (!domainsAvailable) {
-      onNotice?.("Custom domains are coming soon.");
-      return Promise.resolve();
-    }
-    return run(async () => {
-      const result = onUpgrade ? await onUpgrade() : await redirectToBillingCheckout();
-      if (typeof result === "string" && result && typeof window !== "undefined") {
-        window.location.href = result;
-      }
-    });
-  };
-
   const disconnect = () =>
     run(async () => {
       const { status, body } = await fetchDomainJson("/api/domains", { method: "DELETE" });
@@ -170,26 +155,8 @@ export function DomainSettings({
       {!domainsAvailable ? (
         <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
           <strong>Custom domains are coming soon.</strong>{" "}
-          {isPro
-            ? "Custom domain setup will launch later. Your existing page keeps working in the meantime."
-            : "Pro custom domains will launch later. Your Free page works now."}{" "}
-          Your page is available at <span class="font-mono">{pageAddress}</span>.
-        </div>
-      ) : !isPro ? (
-        <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
-          <strong>Custom domains are a Pro feature.</strong> Upgrade to Pro to connect your
-          own domain (e.g. yourdomain.com) with one CNAME record — your page at{" "}
-          <span class="font-mono">{pageAddress}</span> keeps working meanwhile.
-          <span class="mt-2 block">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={upgrade}
-              class="min-h-[44px] rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-            >
-              Upgrade to Pro
-            </button>
-          </span>
+          Custom domain setup is not enabled in this environment yet. Your page keeps working at{" "}
+          <span class="font-mono">{pageAddress}</span>.
         </div>
       ) : null}
 
@@ -248,7 +215,7 @@ export function DomainSettings({
           )}
 
           <div class="flex flex-wrap gap-2">
-            {isPro && domainsAvailable && (
+            {domainsAvailable && (
               <button
                 type="button"
                 disabled={busy}
@@ -269,7 +236,7 @@ export function DomainSettings({
           </div>
         </div>
       ) : (
-        isPro && domainsAvailable && (
+        domainsAvailable && (
           <div class="mt-4 space-y-3">
             <p class="text-sm text-slate-600">
               Use your own domain instead of your free page at{" "}

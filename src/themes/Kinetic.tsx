@@ -1,7 +1,7 @@
 import type { CSSProperties } from "preact";
 import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
-import { ThemeFrame } from "./components/ThemeFrame";
+import { OrderedSections, ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -164,6 +164,7 @@ export function Kinetic({
       </header>
 
       <main class="kinetic-main">
+        <OrderedSections order={profile.sectionOrder}>
         {highlights.length > 0 && (
           <section
             id="figures"
@@ -634,6 +635,7 @@ export function Kinetic({
           </div>
         </section>
         )}
+        </OrderedSections>
 
         <FooterBadge showBadge={showBadge} class="kinetic-footer" />
       </main>

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "preact";
 import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
-import { ThemeFrame } from "./components/ThemeFrame";
+import { OrderedSections, ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -184,6 +184,7 @@ export function Signal({
           )}
 
           <div class="signal-track">
+            <OrderedSections order={profile.sectionOrder}>
             {bio.length > 0 && (
               <section
                 id="about"
@@ -673,6 +674,7 @@ export function Signal({
               </div>
             </section>
             )}
+            </OrderedSections>
           </div>
 
           <FooterBadge showBadge={showBadge} class="signal-footer" />

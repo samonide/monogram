@@ -100,6 +100,7 @@ export function VisualEditorApp({
   const lastEditTimeRef = useRef<number>(0);
   const initialDraftRef = useRef<PortfolioProfile | null>(null);
   const drawerTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const drawerRef = useRef<HTMLDivElement | null>(null);
 
   const profile = history?.present ?? null;
   const dirty = profile ? JSON.stringify(profile) !== savedSnapshot : false;
@@ -281,6 +282,48 @@ export function VisualEditorApp({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleSave, previewMode, mobileDrawer]);
+
+  // Focus trap for mobile bottom-sheet drawer (<1024px)
+  useEffect(() => {
+    if (mobileDrawer === "none") return;
+    const container = drawerRef.current;
+    if (!container) return;
+
+    const getFocusable = () =>
+      Array.from(
+        container.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
+
+    const raf = requestAnimationFrame(() => {
+      const items = getFocusable();
+      items[0]?.focus();
+    });
+
+    const onTrapKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const items = getFocusable();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first || !container.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onTrapKey);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("keydown", onTrapKey);
+    };
+  }, [mobileDrawer]);
 
   const handleReorderSection = (fromIdx: number, toIdx: number) => {
     commitChange((draft) => {
@@ -639,7 +682,7 @@ export function VisualEditorApp({
             }
           }}
         >
-          <div class="ve-drawer">
+          <div ref={drawerRef} class="ve-drawer">
             <div class="ve-inspector-header">
               <strong style={{ textTransform: "capitalize" }}>{mobileDrawer}</strong>
               <button

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "preact";
 import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
-import { ThemeFrame } from "./components/ThemeFrame";
+import { OrderedSections, ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -194,6 +194,7 @@ export function Nocturne({
       </header>
 
       <main id="noct-main" class="noct-main">
+        <OrderedSections order={profile.sectionOrder}>
         {hasHighlights && (
           <section id="measures" data-section aria-labelledby="noct-measures-heading" data-editor-section="highlights">
             <div class="noct-section-head" data-reveal="section-head">
@@ -608,6 +609,7 @@ export function Nocturne({
           </div>
         </section>
         )}
+        </OrderedSections>
 
         <div class="noct-footer">
           <div class="noct-footer-mark" data-reveal="footer">

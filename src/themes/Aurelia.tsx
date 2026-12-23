@@ -1,7 +1,7 @@
 import type { CSSProperties } from "preact";
 import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
-import { ThemeFrame } from "./components/ThemeFrame";
+import { OrderedSections, ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -158,6 +158,7 @@ export function Aurelia({
           )}
         </header>
 
+        <OrderedSections order={profile.sectionOrder}>
         {workItems.length > 0 && (
           <section id="work" class="aur-section" aria-labelledby="aur-work-heading" data-reveal="section" data-editor-section="work">
             <div class="aur-section-head">
@@ -480,6 +481,7 @@ export function Aurelia({
           </div>
         </section>
         )}
+        </OrderedSections>
 
         <div class="aur-colophon" data-reveal="colophon">
           <div class="aur-colophon-id">

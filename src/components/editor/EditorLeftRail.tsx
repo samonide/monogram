@@ -219,9 +219,16 @@ export function EditorLeftRail({
                     class={`ve-layer-row${isSelected ? " ve-layer-row--selected" : ""}${!visible ? " ve-layer-row--hidden" : ""}${dragOverIndex === index ? " ve-layer-row--dragover" : ""}`}
                     style={{ paddingLeft: "14px" }}
                     onClick={() => onSelectNode(key)}
-                    onDragStart={() => setDragIndex(index)}
+                    onDragStart={(e) => {
+                      setDragIndex(index);
+                      if (e.dataTransfer) {
+                        e.dataTransfer.setData("text/plain", key);
+                        e.dataTransfer.effectAllowed = "move";
+                      }
+                    }}
                     onDragOver={(e) => {
                       e.preventDefault();
+                      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
                       setDragOverIndex(index);
                     }}
                     onDragLeave={() => setDragOverIndex(null)}

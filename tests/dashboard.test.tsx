@@ -44,11 +44,12 @@ function renderEditor() {
 }
 
 describe("DashboardApp SSR", () => {
-  it("renders the dashboard tabs in order, without the old Page tab", () => {
+  it("renders the dashboard tabs in order, without Subscription or the old Page tab", () => {
     const html = render(<DashboardApp appHost="monogram-cv.pages.dev" authenticated={true} />);
-    for (const label of ["Overview", "Editor", "Inquiries", "Domains", "Subscription", "Account"]) {
+    for (const label of ["Overview", "Editor", "Inquiries", "Domains", "Account"]) {
       expect(html).toContain(label);
     }
+    expect(html).not.toContain(">Subscription<");
     expect(html).not.toContain(">Page<");
     expect(html).not.toContain(legacyStudioPath);
     expect(DASHBOARD_TABS.map((item) => item.id)).toEqual([
@@ -56,11 +57,11 @@ describe("DashboardApp SSR", () => {
       "editor",
       "inquiries",
       "domains",
-      "subscription",
       "account",
     ]);
     expect(parseDashboardTab("editor")).toBe("editor");
     expect(parseDashboardTab("inquiries")).toBe("inquiries");
+    expect(parseDashboardTab("subscription")).toBe("overview");
     expect(parseDashboardTab("bogus")).toBe("overview");
   });
 
@@ -165,8 +166,8 @@ describe("Pages.dev path URLs and coming-soon states", () => {
     expect(source).toContain("buildPortfolioPath(");
     expect(source).toContain("billingAvailable = true");
     expect(source).toContain("domainsAvailable = true");
-    expect(source).toContain("Paid plans are coming soon. Your Free page works now.");
-    expect(source).toContain("if (!billingAvailable)");
+    expect(source).not.toContain("Upgrade to Pro");
+    expect(source).not.toContain("Manage subscription");
     expect(source).not.toContain(legacyDomain);
     expect(source).not.toContain(".${appHost}");
   });

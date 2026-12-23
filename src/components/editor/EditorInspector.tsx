@@ -55,6 +55,7 @@ export function EditorInspector({
   const avatarFileRef = useRef<HTMLInputElement>(null);
   const ogFileRef = useRef<HTMLInputElement>(null);
   const workFileRef = useRef<HTMLInputElement>(null);
+  const galleryFileRef = useRef<HTMLInputElement>(null);
 
   const isWorkItem = selectedNode.startsWith("work:");
   const workItemId = isWorkItem ? selectedNode.slice(5) : null;
@@ -94,17 +95,18 @@ export function EditorInspector({
 
   const uploadAndSet = async (
     file: File,
-    kind: "avatar" | "project",
+    kind: "avatar" | "project" | "gallery",
     itemId: string | undefined,
     apply: (url: string) => void,
+    imageId?: string,
   ) => {
-    setUploadingKey(itemId ?? kind);
+    setUploadingKey(imageId ?? itemId ?? kind);
     try {
       const { blob } =
         kind === "avatar"
           ? await compressAvatarToWebp(file)
           : await compressThumbnailToWebp(file);
-      const url = await uploadWebpBlob(blob, kind, itemId);
+      const url = await uploadWebpBlob(blob, kind, itemId, imageId);
       apply(url);
     } finally {
       setUploadingKey(null);
@@ -324,6 +326,9 @@ export function EditorInspector({
                   }, true);
                 }}
               />
+              {fieldErrors["field-seo-description"] && (
+                <div class="ve-field-error">{fieldErrors["field-seo-description"]}</div>
+              )}
             </div>
 
             <div class="ve-field">
@@ -367,6 +372,9 @@ export function EditorInspector({
                   {uploadingKey === "og-image" ? "..." : "Upload"}
                 </button>
               </div>
+              {fieldErrors["field-seo-ogImageUrl"] && (
+                <div class="ve-field-error">{fieldErrors["field-seo-ogImageUrl"]}</div>
+              )}
             </div>
 
             <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "14px", cursor: "pointer" }}>
@@ -786,6 +794,86 @@ export function EditorInspector({
             >
               {uploadingKey === activeWorkItem.id ? "Uploading cover..." : "Upload project cover"}
             </button>
+
+            <div class="ve-section-heading">Gallery ({activeWorkItem.gallery?.length ?? 0}/8)</div>
+            {(activeWorkItem.gallery ?? []).map((img, gIdx) => (
+              <div key={`${img.url}-${gIdx}`} class="ve-card-box" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "6px 8px" }}>
+                <img
+                  src={img.url}
+                  alt={img.alt || `Gallery image ${gIdx + 1}`}
+                  style={{ width: "36px", height: "36px", objectFit: "cover", borderRadius: "4px", flexShrink: 0 }}
+                />
+                <input
+                  class="ve-input"
+                  placeholder="Caption or alt text"
+                  value={img.caption ?? img.alt ?? ""}
+                  onInput={(e) => {
+                    const val = (e.currentTarget as HTMLInputElement).value;
+                    onUpdateProfile((d) => {
+                      const list = d.work.items[workItemIndex].gallery;
+                      if (list && list[gIdx]) {
+                        list[gIdx].alt = val || undefined;
+                        list[gIdx].caption = val || undefined;
+                      }
+                    }, true);
+                  }}
+                />
+                <button
+                  type="button"
+                  class="ve-btn ve-btn--danger ve-btn--icon"
+                  aria-label={`Remove gallery image ${gIdx + 1}`}
+                  onClick={() =>
+                    onUpdateProfile((d) => {
+                      const list = d.work.items[workItemIndex].gallery;
+                      if (list) {
+                        list.splice(gIdx, 1);
+                        if (list.length === 0) d.work.items[workItemIndex].gallery = undefined;
+                      }
+                    })
+                  }
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+            {(activeWorkItem.gallery?.length ?? 0) < 8 && (
+              <>
+                <input
+                  ref={galleryFileRef}
+                  type="file"
+                  accept="image/*"
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    const f = (e.currentTarget as HTMLInputElement).files?.[0];
+                    if (f) {
+                      const imgId = `gal-${Date.now()}`;
+                      void uploadAndSet(
+                        f,
+                        "gallery",
+                        activeWorkItem.id,
+                        (url) => {
+                          onUpdateProfile((d) => {
+                            const existing = d.work.items[workItemIndex].gallery ?? [];
+                            d.work.items[workItemIndex].gallery = [...existing, { url }];
+                          });
+                        },
+                        imgId,
+                      );
+                    }
+                    (e.currentTarget as HTMLInputElement).value = "";
+                  }}
+                />
+                <button
+                  type="button"
+                  class="ve-btn ve-btn--surface"
+                  style={{ width: "100%" }}
+                  disabled={Boolean(uploadingKey?.startsWith("gal-"))}
+                  onClick={() => galleryFileRef.current?.click()}
+                >
+                  {uploadingKey?.startsWith("gal-") ? "Uploading gallery image..." : "+ Upload gallery image"}
+                </button>
+              </>
+            )}
           </>
         )}
 

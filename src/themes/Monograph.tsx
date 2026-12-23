@@ -1,7 +1,7 @@
 import type { CSSProperties } from "preact";
 import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
-import { ThemeFrame } from "./components/ThemeFrame";
+import { OrderedSections, ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -137,12 +137,14 @@ export function Monograph({
             </div>
           </header>
 
+          <OrderedSections order={profile.sectionOrder}>
           {highlights.length > 0 && (
             <section
               id="figures"
               class="mono-figures-section"
               aria-labelledby="mono-figures-heading"
               data-reveal="figures"
+              data-editor-section="highlights"
             >
               <h2 id="mono-figures-heading" class="mono-sr-only">
                 Key figures
@@ -514,6 +516,7 @@ export function Monograph({
             </div>
           </section>
           )}
+          </OrderedSections>
 
           <div class="mono-colophon" data-reveal="colophon">
             <div class="mono-colophon-id">

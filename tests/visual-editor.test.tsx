@@ -31,6 +31,7 @@ import { EditorLeftRail } from "../src/components/editor/EditorLeftRail";
 import { EditorInspector } from "../src/components/editor/EditorInspector";
 import { PublishReviewModal } from "../src/components/editor/PublishReviewModal";
 import { styleTokensToCssVars, ThemeFrame } from "../src/themes/components/ThemeFrame";
+import { THEME_LIST } from "../src/themes/registry";
 import { buildSeoMeta } from "../src/themes/seo";
 import { makeValidProfile, makeWorkItems } from "./fixtures";
 import type { PortfolioRecord, UserRecord } from "../src/lib/db/schema";
@@ -442,5 +443,71 @@ describe("Slice 1 Framer-style editor components SSR", () => {
     );
     expect(modalHtml).toContain("Review Changes");
     expect(modalHtml).toContain("Publish live now");
+  });
+});
+
+describe("Slice 1 Trust Pyramid — all 9 themes section hooks, visibility, and sectionOrder", () => {
+  const fullProfile = () =>
+    makeValidProfile({
+      about: { enabled: true, bio: "Principal clinician and researcher." },
+      highlights: {
+        enabled: true,
+        items: [{ id: "h1", label: "Years", value: "12+" }],
+      },
+      work: {
+        enabled: true,
+        items: [{ id: "w1", title: "Clinical Study", description: "Multicenter trial." }],
+      },
+      services: {
+        enabled: true,
+        items: [{ id: "s1", name: "Advisory", description: "Board consulting." }],
+      },
+      credentials: {
+        enabled: true,
+        items: [{ id: "c1", title: "MD", organization: "Oxford", period: "2015" }],
+      },
+    });
+
+  it("renders all 7 data-editor-section hooks, honors hiddenSections, and reorders DOM by sectionOrder across all 9 themes", () => {
+    const allSeven = [
+      "identity",
+      "about",
+      "highlights",
+      "work",
+      "services",
+      "credentials",
+      "contact",
+    ] as const;
+
+    for (const theme of THEME_LIST) {
+      const ThemeComponent = theme.Component;
+      const base = fullProfile();
+      base.theme.id = theme.id;
+
+      // 1. All 7 hooks present
+      const html = render(<ThemeComponent profile={base} showBadge={true} />);
+      for (const hook of allSeven) {
+        expect(html, `${theme.id} missing data-editor-section="${hook}"`).toContain(
+          `data-editor-section="${hook}"`,
+        );
+      }
+
+      // 2. hiddenSections hides sections cleanly
+      const hidden = setSectionVisibility(setSectionVisibility(base, "work", false), "highlights", false);
+      const hiddenHtml = render(<ThemeComponent profile={hidden} showBadge={true} />);
+      expect(hiddenHtml, `${theme.id} should hide work`).not.toContain('data-editor-section="work"');
+      expect(hiddenHtml, `${theme.id} should hide highlights`).not.toContain('data-editor-section="highlights"');
+
+      // 3. Custom sectionOrder visibly reorders rendered sections in DOM
+      const reordered = fullProfile();
+      reordered.theme.id = theme.id;
+      reordered.sectionOrder = ["about", "highlights", "credentials", "services", "work", "contact"];
+      const reorderedHtml = render(<ThemeComponent profile={reordered} showBadge={true} />);
+      const credIdx = reorderedHtml.indexOf('data-editor-section="credentials"');
+      const workIdx = reorderedHtml.indexOf('data-editor-section="work"');
+      expect(credIdx, `${theme.id} credentials hook missing`).toBeGreaterThan(-1);
+      expect(workIdx, `${theme.id} work hook missing`).toBeGreaterThan(-1);
+      expect(credIdx, `${theme.id} did not reorder credentials before work`).toBeLessThan(workIdx);
+    }
   });
 });

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "preact";
 import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
-import { ThemeFrame } from "./components/ThemeFrame";
+import { OrderedSections, ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -206,6 +206,7 @@ export function Folio({
             <div class={`folio-columns${hasSide && hasChron ? " folio-columns--split" : ""}`}>
               {hasSide && (
                 <aside class="folio-side" aria-label="Profile and details">
+                  <OrderedSections order={profile.sectionOrder}>
                   {hasAbout && (
                     <section
                       id="about"
@@ -299,11 +300,13 @@ export function Folio({
                       </ol>
                     </section>
                   )}
+                  </OrderedSections>
                 </aside>
               )}
 
               {hasChron && (
                 <div class="folio-chron">
+                  <OrderedSections order={profile.sectionOrder}>
                   {hasWork && (
                     <section
                       id="work"
@@ -593,6 +596,7 @@ export function Folio({
                       </div>
                     </section>
                   )}
+                  </OrderedSections>
                 </div>
               )}
             </div>

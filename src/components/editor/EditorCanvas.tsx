@@ -74,6 +74,13 @@ export function EditorCanvas({
     field: EditableField;
     rect: RectBox;
     value: string;
+    fontStyle: {
+      fontFamily: string;
+      fontSize: string;
+      fontWeight: string;
+      lineHeight: string;
+      color: string;
+    };
   } | null>(null);
 
   const logicalWidth = BREAKPOINT_WIDTHS[breakpoint];
@@ -192,6 +199,7 @@ export function EditorCanvas({
           ? profile.identity.headline
           : profile.about.bio;
 
+    const computed = window.getComputedStyle(fieldEl);
     setInlineEdit({
       field,
       rect: {
@@ -201,6 +209,13 @@ export function EditorCanvas({
         height: Math.max(36, fieldBounds.height),
       },
       value: initialValue,
+      fontStyle: {
+        fontFamily: computed.fontFamily,
+        fontSize: computed.fontSize,
+        fontWeight: computed.fontWeight,
+        lineHeight: computed.lineHeight,
+        color: computed.color,
+      },
     });
   };
 
@@ -299,10 +314,11 @@ export function EditorCanvas({
 
         {/* Unscaled sibling overlay layer for crisp 1px/2px selection & floating quick bar */}
         {!previewMode && (
-          <div class="ve-overlay-layer" aria-hidden={inlineEdit ? undefined : "true"}>
+          <div class="ve-overlay-layer">
             {hoverRect && (
               <div
                 class="ve-overlay-hover"
+                aria-hidden="true"
                 style={{
                   top: `${hoverRect.top}px`,
                   left: `${hoverRect.left}px`,
@@ -316,6 +332,7 @@ export function EditorCanvas({
               <>
                 <div
                   class="ve-overlay-select"
+                  aria-hidden="true"
                   style={{
                     top: `${selectRect.top}px`,
                     left: `${selectRect.left}px`,
@@ -386,19 +403,94 @@ export function EditorCanvas({
               </>
             )}
 
-            {/* Zoom-aware inline text editor (popover when zoom < 0.85, inline overlay when >= 0.85) */}
-            {inlineEdit && (
+            {/* Zoom-aware inline text editor: borderless in-place when zoom >= 0.85, 100% popover when zoom < 0.85 */}
+            {inlineEdit && effectiveZoom >= 0.85 && (
               <div
-                class={effectiveZoom < 0.85 ? "ve-inline-popover" : "ve-inline-popover"}
+                style={{
+                  position: "absolute",
+                  zIndex: 35,
+                  top: `${Math.max(0, inlineEdit.rect.top)}px`,
+                  left: `${Math.max(0, inlineEdit.rect.left)}px`,
+                  width: `${Math.min(scaledWidth - Math.max(0, inlineEdit.rect.left), Math.max(200, inlineEdit.rect.width))}px`,
+                  pointerEvents: "auto",
+                }}
+              >
+                {inlineEdit.field === "bio" ? (
+                  <textarea
+                    autoFocus
+                    aria-label={`Inline edit ${inlineEdit.field}`}
+                    value={inlineEdit.value}
+                    style={{
+                      width: "100%",
+                      minHeight: `${Math.max(80, inlineEdit.rect.height)}px`,
+                      padding: "2px 4px",
+                      border: "1.5px solid var(--ed-select)",
+                      borderRadius: "4px",
+                      background: "rgba(255, 255, 255, 0.92)",
+                      color: "#111113",
+                      fontFamily: inlineEdit.fontStyle.fontFamily,
+                      fontSize: inlineEdit.fontStyle.fontSize,
+                      fontWeight: inlineEdit.fontStyle.fontWeight,
+                      lineHeight: inlineEdit.fontStyle.lineHeight,
+                      outline: "none",
+                      resize: "vertical",
+                    }}
+                    onInput={(e) => {
+                      const val = (e.currentTarget as HTMLTextAreaElement).value;
+                      setInlineEdit((prev) => (prev ? { ...prev, value: val } : null));
+                      onInlineFieldChange(inlineEdit.field, val);
+                    }}
+                    onBlur={() => setInlineEdit(null)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") setInlineEdit(null);
+                    }}
+                  />
+                ) : (
+                  <input
+                    type="text"
+                    autoFocus
+                    aria-label={`Inline edit ${inlineEdit.field}`}
+                    value={inlineEdit.value}
+                    style={{
+                      width: "100%",
+                      height: `${Math.max(32, inlineEdit.rect.height)}px`,
+                      padding: "0 4px",
+                      border: "1.5px solid var(--ed-select)",
+                      borderRadius: "4px",
+                      background: "rgba(255, 255, 255, 0.92)",
+                      color: "#111113",
+                      fontFamily: inlineEdit.fontStyle.fontFamily,
+                      fontSize: inlineEdit.fontStyle.fontSize,
+                      fontWeight: inlineEdit.fontStyle.fontWeight,
+                      lineHeight: inlineEdit.fontStyle.lineHeight,
+                      outline: "none",
+                    }}
+                    onInput={(e) => {
+                      const val = (e.currentTarget as HTMLInputElement).value;
+                      setInlineEdit((prev) => (prev ? { ...prev, value: val } : null));
+                      onInlineFieldChange(inlineEdit.field, val);
+                    }}
+                    onBlur={() => setInlineEdit(null)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === "Escape") setInlineEdit(null);
+                    }}
+                  />
+                )}
+              </div>
+            )}
+
+            {inlineEdit && effectiveZoom < 0.85 && (
+              <div
+                class="ve-inline-popover"
                 style={{
                   top: `${Math.max(8, inlineEdit.rect.top)}px`,
                   left: `${Math.max(8, Math.min(scaledWidth - 328, inlineEdit.rect.left))}px`,
-                  width: effectiveZoom >= 0.85 ? `${Math.min(scaledWidth - 16, Math.max(280, inlineEdit.rect.width))}px` : "320px",
+                  width: "320px",
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "6px" }}>
                   <span style={{ fontFamily: "var(--font-mono)", fontSize: "10.5px", color: "var(--ed-select)", textTransform: "uppercase" }}>
-                    Editing {inlineEdit.field} {zoomMode !== "100" && effectiveZoom < 0.85 ? "(100% popover)" : ""}
+                    Editing {inlineEdit.field} {zoomMode !== "100" ? "(100% popover)" : ""}
                   </span>
                   <button
                     type="button"

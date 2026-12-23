@@ -792,13 +792,14 @@ describe("domain routes auth", () => {
 });
 
 describe("DomainSettings SSR", () => {
-  it("Free without a domain shows the Pro upgrade callout and no connect form", () => {
+  it("Free without a domain shows the connect form with zero Pro paywall lock", () => {
     const html = render(
       h(DomainSettings, { plan: "free", appHost: "monogram-cv.pages.dev", domain: null, isPublished: false }),
     );
     expect(html).toContain("Custom domain");
-    expect(html).toContain("Custom domains are a Pro feature");
-    expect(html).not.toContain("Connect domain");
+    expect(html).not.toContain("Custom domains are a Pro feature");
+    expect(html).not.toContain("Upgrade to Pro");
+    expect(html).toContain("Connect domain");
   });
 
   it("Pro without a domain shows the connect form and DNS instructions", () => {

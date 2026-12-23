@@ -18,7 +18,7 @@ import {
   type WizardDraftLike,
 } from "../console/onboarding-claim";
 import { createOnboardingDeps, fetchJson } from "../console/onboarding-client";
-import { BillingSettings, type BillingPeriodEnd } from "../console/BillingSettings";
+import type { BillingPeriodEnd } from "../console/BillingSettings";
 import {
   DomainSettings,
   domainStatusLabel,
@@ -54,7 +54,6 @@ export type DashboardTab =
   | "editor"
   | "inquiries"
   | "domains"
-  | "subscription"
   | "account";
 
 export const DASHBOARD_TABS: ReadonlyArray<{
@@ -63,10 +62,9 @@ export const DASHBOARD_TABS: ReadonlyArray<{
   hint: string;
 }> = [
   { id: "overview", label: "Overview", hint: "Status at a glance" },
-  { id: "editor", label: "Editor", hint: "Page content and preview" },
+  { id: "editor", label: "Editor", hint: "Visual editor & preview" },
   { id: "inquiries", label: "Inquiries", hint: "Messages from your page" },
   { id: "domains", label: "Domains", hint: "Custom domain" },
-  { id: "subscription", label: "Subscription", hint: "Plan and billing" },
   { id: "account", label: "Account", hint: "Sign-in and profile" },
 ];
 
@@ -122,17 +120,12 @@ export function DashboardApp({
   const [slugInput, setSlugInput] = useState("");
   const [isPublished, setIsPublished] = useState(false);
   const [domain, setDomain] = useState<DomainRecord | null>(null);
-  const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
-  const [currentPeriodEnd, setCurrentPeriodEnd] = useState<BillingPeriodEnd>(null);
-  const [hasCustomerPortal, setHasCustomerPortal] = useState(false);
-  const [billingProvider, setBillingProvider] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [showAddressEditor, setShowAddressEditor] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [showBillingSuccess, setShowBillingSuccess] = useState(false);
   const [conflict, setConflict] = useState<{
     draft: WizardDraftLike;
     slug: string;
@@ -156,18 +149,6 @@ export function DashboardApp({
     if (user?.plan) setPlan(user.plan);
     if (user) setAccountUser((current) => ({ ...current, ...user }));
     if (user && "email" in user && typeof user.email === "string") setEmail(user.email);
-    if (user && "subscriptionStatus" in user) {
-      setSubscriptionStatus(user.subscriptionStatus ?? null);
-    }
-    if (user && "currentPeriodEnd" in user) {
-      setCurrentPeriodEnd(user.currentPeriodEnd ?? null);
-    }
-    if (user && "hasCustomerPortal" in user) {
-      setHasCustomerPortal(Boolean(user.hasCustomerPortal));
-    }
-    if (user && "billingProvider" in user) {
-      setBillingProvider(user.billingProvider ?? null);
-    }
     // Undefined = keep current domain (save/publish responses don't carry it).
     if (domainArg !== undefined) setDomain(domainArg ?? null);
     if (options?.syncDraft !== false) {
@@ -231,12 +212,6 @@ export function DashboardApp({
       setAccountUser(emptyUser);
       if (emptyUser.plan) setPlan(emptyUser.plan);
       if (typeof emptyUser.email === "string") setEmail(emptyUser.email);
-      if ("subscriptionStatus" in emptyUser) {
-        setSubscriptionStatus(emptyUser.subscriptionStatus ?? null);
-      }
-      if ("billingProvider" in emptyUser) {
-        setBillingProvider(emptyUser.billingProvider ?? null);
-      }
     }
     if (result.domain) setDomain(result.domain as DomainRecord);
     setStatus("empty");
@@ -277,7 +252,6 @@ export function DashboardApp({
   };
 
   useEffect(() => {
-    let billingSuccess = false;
     if (typeof window !== "undefined") {
       try {
         const params = new URLSearchParams(window.location.search);
@@ -285,38 +259,11 @@ export function DashboardApp({
         if (rawTab && DASHBOARD_TABS.some((item) => item.id === rawTab)) {
           setTab(rawTab as DashboardTab);
         }
-        if (params.get("billing") === "success") {
-          billingSuccess = true;
-          setShowBillingSuccess(true);
-          params.delete("billing");
-          const query = params.toString();
-          window.history.replaceState(
-            {},
-            "",
-            `${window.location.pathname}${query ? `?${query}` : ""}`,
-          );
-        }
       } catch {
         // Non-browser environment: skip URL state handling.
       }
     }
-    void (async () => {
-      await load();
-      if (billingSuccess) {
-        try {
-          const current = await fetchJson("/api/portfolio");
-          if (current.body.portfolio) {
-            applyPortfolio(
-              current.body.portfolio as unknown as PortfolioRecord,
-              current.body.user as UserRecord | undefined,
-              (current.body.domain ?? null) as DomainRecord | null,
-            );
-          }
-        } catch {
-          // Keep the loaded state and success banner.
-        }
-      }
-    })();
+    void load();
     // Load once on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -532,22 +479,6 @@ export function DashboardApp({
     window.location.href = body.url;
   };
 
-  const openBillingPortal = async (): Promise<void> => {
-    if (!billingAvailable) {
-      setNotice("Paid plan management is coming soon.");
-      return;
-    }
-    const returnUrl = `${window.location.origin}/dashboard`;
-    const { status: code, body } = await fetchJson("/api/billing/portal", {
-      method: "POST",
-      body: JSON.stringify({ returnUrl }),
-    });
-    if (code !== 200 || typeof body.url !== "string") {
-      throw new Error(typeof body.error === "string" ? body.error : "Could not open billing portal.");
-    }
-    window.location.href = body.url;
-  };
-
   const claimWithRetrySlug = () =>
     runAction(async () => {
       if (!conflict) return;
@@ -693,15 +624,6 @@ export function DashboardApp({
         </nav>
 
         <main class="min-w-0 flex-1">
-          {showBillingSuccess && (
-            <div
-              role="status"
-              class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
-            >
-              Payment successful — welcome to Pro! Your subscription is active and your plan has been
-              updated.
-            </div>
-          )}
           {notice && (
             <div
               role="status"
@@ -860,10 +782,6 @@ export function DashboardApp({
 
   const planLabel = plan === "pro" ? "Pro" : "Free";
   const statusLabel = isPublished ? "Live" : "Draft";
-  const planFact =
-    plan === "pro"
-      ? "All 9 themes, up to 8 work items, custom domains, and badge hiding."
-      : "Aurelia, Meridian, and Monograph themes, up to 4 work items. Pro adds six more themes, custom domains, and badge hiding.";
   const domainSummary = domain
     ? `${domainStatusLabel(domain.status)} · ${domainSslStatusLabel(domain.sslStatus)}`
     : `Using your ${appHost} page address.`;
@@ -957,41 +875,17 @@ export function DashboardApp({
 
       <div class="grid gap-6 md:grid-cols-2">
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Subscription</p>
-          <p class="mt-2 text-lg font-bold text-slate-900">{planLabel} plan</p>
-          <p class="mt-1 text-sm text-slate-600">{planFact}</p>
-          {plan === "free" ? (
-            billingAvailable ? (
-              <button
-                type="button"
-                onClick={() => void runAction(openBillingCheckout)}
-                class={`mt-4 ${primaryBtn}`}
-              >
-                Upgrade to Pro
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  disabled
-                  class={`mt-4 ${primaryBtn} cursor-not-allowed`}
-                >
-                  Upgrade to Pro — coming soon
-                </button>
-                <p class="mt-2 text-sm text-slate-600">
-                  Paid plans are coming soon. Your Free page works now.
-                </p>
-              </>
-            )
-          ) : (
-            <button
-              type="button"
-              onClick={() => changeTab("subscription")}
-              class={`mt-4 ${secondaryBtn}`}
-            >
-              Manage subscription
-            </button>
-          )}
+          <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Visual Editor</p>
+          <p class="mt-2 text-lg font-bold text-slate-900">All 9 editorial themes unlocked</p>
+          <p class="mt-1 text-sm text-slate-600">
+            Reorder sections, switch themes, customize style tokens, and preview live SEO cards.
+          </p>
+          <a
+            href="/dashboard/editor"
+            class={`mt-4 ${primaryBtn}`}
+          >
+            Open Visual Editor
+          </a>
         </section>
 
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -1052,21 +946,6 @@ export function DashboardApp({
         onDomainChange={(next) => setDomain(next as DomainRecord | null)}
         onNotice={setNotice}
         onUpgrade={openBillingCheckout}
-      />
-    </div>
-  );
-
-  const subscriptionTab = (
-    <div>
-      <BillingSettings
-        plan={plan}
-        subscriptionStatus={subscriptionStatus}
-        currentPeriodEnd={currentPeriodEnd}
-        hasCustomerPortal={hasCustomerPortal}
-        billingProvider={billingProvider}
-        billingAvailable={billingAvailable}
-        onUpgrade={openBillingCheckout}
-        onManageSubscription={openBillingPortal}
       />
     </div>
   );
@@ -1169,7 +1048,6 @@ export function DashboardApp({
       {tab === "editor" && editorTab}
       {tab === "inquiries" && inquiriesTab}
       {tab === "domains" && domainsTab}
-      {tab === "subscription" && subscriptionTab}
       {tab === "account" && accountTab}
     </>,
   );

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "preact";
 import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
-import { ThemeFrame } from "./components/ThemeFrame";
+import { OrderedSections, ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -209,6 +209,7 @@ export function Salon({
       </header>
 
       <main id="salon-main" class="salon-main">
+        <OrderedSections order={profile.sectionOrder}>
         {hasAbout && (
           <section id="about" data-section aria-labelledby="salon-about-heading" data-editor-section="about" data-editor-field="bio">
             <div class="salon-about-grid">
@@ -240,6 +241,7 @@ export function Salon({
             id="figures"
             data-section
             aria-labelledby="salon-figures-heading"
+            data-editor-section="highlights"
           >
             <div class="salon-section-head" data-reveal="salon-rise">
               <p class="salon-eyebrow">
@@ -667,6 +669,7 @@ export function Salon({
           </div>
         </section>
         )}
+        </OrderedSections>
 
         <div class="salon-footer">
           <div class="salon-footer-mark" data-reveal="salon-rise">

@@ -12,26 +12,40 @@
 .mg-theme-frame[data-font-pairing]:not([data-font-pairing="editorial"]) [class*="theme-"] {
   --font-display: var(--mg-font-display) !important;
   --font-body: var(--mg-font-body) !important;
+  --font-sans: var(--mg-font-body) !important;
+  --aur-display: var(--mg-font-display) !important;
+  --aur-body: var(--mg-font-body) !important;
+  --mer-display: var(--mg-font-display) !important;
+  --mer-sans: var(--mg-font-body) !important;
+  --mono-display: var(--mg-font-display) !important;
+  --mono-body: var(--mg-font-body) !important;
+  --theme-display: var(--mg-font-display) !important;
+  --theme-body: var(--mg-font-body) !important;
   font-family: var(--mg-font-body) !important;
 }
 .mg-theme-frame[data-font-pairing]:not([data-font-pairing="editorial"]) h1,
-.mg-theme-frame[data-font-pairing]:not([data-font-pairing="editorial"]) h2 {
+.mg-theme-frame[data-font-pairing]:not([data-font-pairing="editorial"]) h2,
+.mg-theme-frame[data-font-pairing]:not([data-font-pairing="editorial"]) h3 {
   font-family: var(--mg-font-display) !important;
 }
 .mg-theme-frame[data-density="compact"] [data-editor-section] {
-  padding-top: calc(2.25rem * var(--mg-space-scale, 0.85));
-  padding-bottom: calc(2.25rem * var(--mg-space-scale, 0.85));
+  padding-top: calc(2rem * var(--mg-space-scale, 0.85));
+  padding-bottom: calc(2rem * var(--mg-space-scale, 0.85));
+  margin-top: calc(1.25rem * var(--mg-space-scale, 0.85));
 }
 .mg-theme-frame[data-density="airy"] [data-editor-section] {
   padding-top: calc(3.75rem * var(--mg-space-scale, 1.2));
   padding-bottom: calc(3.75rem * var(--mg-space-scale, 1.2));
+  margin-top: calc(2.5rem * var(--mg-space-scale, 1.2));
 }
 .mg-theme-frame[data-radius]:not([data-radius="soft"]) .m-media,
 .mg-theme-frame[data-radius]:not([data-radius="soft"]) article,
-.mg-theme-frame[data-radius]:not([data-radius="soft"]) figure {
-  border-radius: var(--mg-radius-card);
+.mg-theme-frame[data-radius]:not([data-radius="soft"]) figure,
+.mg-theme-frame[data-radius]:not([data-radius="soft"]) [data-work-card] {
+  border-radius: var(--mg-radius-card) !important;
 }
 .mg-theme-frame[data-radius]:not([data-radius="soft"]) a[class*="button"],
+.mg-theme-frame[data-radius]:not([data-radius="soft"]) a[class*="btn"],
 .mg-theme-frame[data-radius]:not([data-radius="soft"]) button[type="submit"] {
-  border-radius: var(--mg-radius-btn);
+  border-radius: var(--mg-radius-btn) !important;
 }

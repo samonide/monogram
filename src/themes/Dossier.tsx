@@ -1,7 +1,7 @@
 import type { CSSProperties } from "preact";
 import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
-import { ThemeFrame } from "./components/ThemeFrame";
+import { OrderedSections, ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -148,6 +148,7 @@ export function Dossier({
         </aside>
 
         <main class="dossier-main">
+          <OrderedSections order={profile.sectionOrder}>
           {highlights.length > 0 && (
             <section id="metrics" data-section aria-labelledby="dossier-metrics-heading" class="dossier-band" data-editor-section="highlights">
               <header class="dossier-head">
@@ -534,6 +535,7 @@ export function Dossier({
             )}
           </section>
           )}
+          </OrderedSections>
 
           <FooterBadge showBadge={showBadge} class="dossier-footer" />
         </main>
