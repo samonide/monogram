@@ -95,31 +95,52 @@ export function DashboardOverview({
 }: DashboardOverviewProps) {
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [recentInquiries, setRecentInquiries] = useState<InquiryPreviewItem[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let active = true;
-    void fetch("/api/analytics?range=14d", { credentials: "same-origin" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (active && data) setAnalytics(data as AnalyticsSummary);
-      })
-      .catch(() => undefined);
+    setLoadError(null);
 
-    void fetch("/api/inquiries", { credentials: "same-origin" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (active && data && Array.isArray((data as { inquiries?: unknown }).inquiries)) {
-          setRecentInquiries(
-            ((data as { inquiries: InquiryPreviewItem[] }).inquiries).slice(0, 3),
-          );
-        }
+    const loadAnalytics = fetch("/api/analytics?range=30d", { credentials: "same-origin" })
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`Analytics unavailable (${r.status})`);
+        return (await r.json()) as AnalyticsSummary;
       })
-      .catch(() => undefined);
+      .then((data) => {
+        if (active) setAnalytics(data);
+        return null;
+      })
+      .catch(() => "Could not load recent page views.");
+
+    const loadInquiries = fetch("/api/inquiries", { credentials: "same-origin" })
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`Inquiries unavailable (${r.status})`);
+        return (await r.json()) as { inquiries?: InquiryPreviewItem[] };
+      })
+      .then((data) => {
+        if (active && Array.isArray(data?.inquiries)) {
+          setRecentInquiries(data.inquiries.slice(0, 3));
+        }
+        return null;
+      })
+      .catch(() => "Could not load recent inquiries.");
+
+    void Promise.all([loadAnalytics, loadInquiries]).then(([analyticsErr, inquiriesErr]) => {
+      if (!active) return;
+      if (analyticsErr && inquiriesErr) {
+        setLoadError("Could not load overview metrics and inquiries.");
+      } else if (analyticsErr) {
+        setLoadError(analyticsErr);
+      } else if (inquiriesErr) {
+        setLoadError(inquiriesErr);
+      }
+    });
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadTick]);
 
   const theme = THEME_REGISTRY[profile.theme.id];
   const ThemeComponent = theme.Component;
@@ -129,6 +150,31 @@ export function DashboardOverview({
 
   return (
     <div class="space-y-6">
+      {loadError && (
+        <div
+          role="alert"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"
+        >
+          <span>{loadError}</span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setReloadTick((n) => n + 1)}
+              class="rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-semibold text-[#B91C1C] hover:bg-red-50"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss error"
+              onClick={() => setLoadError(null)}
+              class="rounded-lg px-2 py-1 text-xs font-semibold text-[#B91C1C] hover:bg-red-100"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
       {/* Hero Live Site Card (2-column split) */}
       <section class="rounded-[24px] border border-[#E7E1D8] bg-white p-5 shadow-[0_1px_2px_rgb(26_23_20/0.04)] sm:p-7">
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start">
@@ -267,7 +313,7 @@ export function DashboardOverview({
           onClick={() => onNavigateTab("analytics")}
           class="rounded-2xl border border-[#E7E1D8] bg-white p-5 text-left transition hover:border-[#D6CEC2]"
         >
-          <p class="font-mono text-[11px] uppercase tracking-wider text-[#6F665D]">14-Day Views</p>
+          <p class="font-mono text-[11px] uppercase tracking-wider text-[#6F665D]">30-Day Views</p>
           <p class="mt-2 font-mono text-2xl font-semibold text-[#1A1714]">
             {analytics ? analytics.totalViews.toLocaleString() : "0"}
           </p>

@@ -23,6 +23,8 @@ export function AnalyticsSeoPanel({
   const [range, setRange] = useState<AnalyticsRange>("14d");
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   const [seoTitle, setSeoTitle] = useState(profile.seo?.title ?? "");
   const [seoDesc, setSeoDesc] = useState(profile.seo?.description ?? "");
@@ -37,19 +39,29 @@ export function AnalyticsSeoPanel({
   useEffect(() => {
     let active = true;
     setLoadingAnalytics(true);
+    setAnalyticsError(null);
     void fetch(`/api/analytics?range=${range}`, { credentials: "same-origin" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (active && data) setAnalytics(data as AnalyticsSummary);
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`Could not load analytics (${r.status}).`);
+        return (await r.json()) as AnalyticsSummary;
       })
-      .catch(() => undefined)
+      .then((data) => {
+        if (active) setAnalytics(data);
+      })
+      .catch((err) => {
+        if (active) {
+          setAnalyticsError(
+            err instanceof Error ? err.message : "Could not load analytics data.",
+          );
+        }
+      })
       .finally(() => {
         if (active) setLoadingAnalytics(false);
       });
     return () => {
       active = false;
     };
-  }, [range]);
+  }, [range, reloadTick]);
 
   const series = analytics?.dailySeries ?? [];
   const maxViews = Math.max(1, ...series.map((d) => d.views));
@@ -129,6 +141,32 @@ export function AnalyticsSeoPanel({
             ))}
           </div>
         </div>
+
+        {analyticsError && (
+          <div
+            role="alert"
+            class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"
+          >
+            <span>{analyticsError}</span>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setReloadTick((n) => n + 1)}
+                class="rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-semibold text-[#B91C1C] hover:bg-red-50"
+              >
+                Retry
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss analytics error"
+                onClick={() => setAnalyticsError(null)}
+                class="rounded-lg px-2 py-1 text-xs font-semibold text-[#B91C1C] hover:bg-red-100"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
 
         {!isPublished && (
           <div class="mt-4 rounded-xl border border-[#E7E1D8] bg-[#FAF8F5] px-4 py-3 text-sm text-[#57534E]">

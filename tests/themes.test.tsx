@@ -742,17 +742,18 @@ describe("FooterBadge & plan enforcement", () => {
     expect(render(<FooterBadge showBadge={false} />)).toBe("");
   });
 
-  it("deriveShowBadge: Pro may hide, Free with tampered flag still shows", () => {
+  it("deriveShowBadge: honors hideFooterBadge for both Free and Pro plans (openAccess)", () => {
     const proHidden = makeValidProfile({ theme: { id: "nocturne", accentColor: "#172554", hideFooterBadge: true } });
     expect(deriveShowBadge(proHidden, "pro")).toBe(false);
-    expect(deriveShowBadge(proHidden, "free")).toBe(true);
-    const proShown = makeValidProfile();
-    expect(deriveShowBadge(proShown, "pro")).toBe(true);
+    expect(deriveShowBadge(proHidden, "free")).toBe(false);
+    const shown = makeValidProfile();
+    expect(deriveShowBadge(shown, "pro")).toBe(true);
+    expect(deriveShowBadge(shown, "free")).toBe(true);
   });
 
-  it("deriveEffectiveThemeId clamps Pro themes on Free (downgrade)", () => {
+  it("deriveEffectiveThemeId renders chosen theme directly for both Free and Pro plans (openAccess)", () => {
     const proThemed = makeValidProfile({ theme: { id: "salon", accentColor: "#B45309", hideFooterBadge: false } });
-    expect(deriveEffectiveThemeId(proThemed, "free")).toBe("aurelia");
+    expect(deriveEffectiveThemeId(proThemed, "free")).toBe("salon");
     expect(deriveEffectiveThemeId(proThemed, "pro")).toBe("salon");
   });
 
@@ -847,7 +848,7 @@ describe("tenant resolver plan/showBadge/effectiveThemeId", () => {
     }
   });
 
-  it("D1 hit: Free + tampered hide & Pro theme → badge forced, theme clamped", async () => {
+  it("D1 hit: Free + hideFooterBadge & Pro-tier theme renders as chosen (openAccess)", async () => {
     const cache = new FakeCache();
     const profile = makeValidProfile({ theme: { id: "salon", accentColor: "#B45309", hideFooterBadge: true } });
     const portfolio = makePortfolio({ publishedJson: profile });
@@ -862,8 +863,8 @@ describe("tenant resolver plan/showBadge/effectiveThemeId", () => {
     expect(result.status).toBe("found");
     if (result.status === "found") {
       expect(result.plan).toBe("free");
-      expect(result.showBadge).toBe(true);
-      expect(result.effectiveThemeId).toBe("aurelia");
+      expect(result.showBadge).toBe(false);
+      expect(result.effectiveThemeId).toBe("salon");
     }
   });
 
@@ -923,11 +924,11 @@ describe("_tenant.astro shell contract (source assertions)", () => {
     expect(source).not.toMatch(/client\s*:\s*(load|idle|visible|media|only)/);
   });
 
-  it("derives plan/showBadge, clamps Free themes and passes inquiry form state", () => {
-    expect(source).toContain('tenant.plan ?? "free"');
+  it("renders profile theme directly, honors hideFooterBadge without Free clamping, and passes inquiry form state", () => {
     expect(source).toContain("tenant.showBadge ??");
-    expect(source).toContain("FREE_THEME_IDS");
-    expect(source).toContain("DEFAULT_THEME_ID");
+    expect(source).toContain("!profile.theme.hideFooterBadge");
+    expect(source).toContain("profile?.theme.id ?? DEFAULT_THEME_ID");
+    expect(source).not.toContain("FREE_THEME_IDS");
     expect(source).toContain("readInquiryFormState");
     expect(source).toContain("KvInquiryDraftStore");
     expect(source).toContain("inquiryActionHost");

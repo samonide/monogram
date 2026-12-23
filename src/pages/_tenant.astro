@@ -1,5 +1,5 @@
 ---
-import { DEFAULT_THEME_ID, FREE_THEME_IDS } from "../lib/schema/portfolio";
+import { DEFAULT_THEME_ID } from "../lib/schema/portfolio";
 import type { PortfolioSchemaV1 } from "../lib/schema/portfolio";
 import { THEME_REGISTRY } from "../themes/registry";
 import { buildPersonJsonLd, buildSeoMeta, serializeJsonLd } from "../themes/seo";
@@ -45,19 +45,13 @@ if (profile && !inquiryQuery && !inquiryEnabled) {
   Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 }
 
-// Server-derived plan/badge (resolver-owned; defaults protect legacy
-// payloads). Free tenants never render a Pro theme, even if the stored
-// profile was published while Pro.
-const plan = tenant?.status === "found" ? (tenant.plan ?? "free") : "free";
+// Open-access rendering: all 9 themes and footer badge visibility are
+// honored directly from the published profile for every plan.
 const showBadge =
   tenant?.status === "found"
-    ? (tenant.showBadge ??
-      (plan === "pro" && profile ? !profile.theme.hideFooterBadge : true))
+    ? (tenant.showBadge ?? (profile ? !profile.theme.hideFooterBadge : true))
     : true;
-const effectiveThemeId =
-  profile && plan === "free" && !FREE_THEME_IDS.includes(profile.theme.id)
-    ? DEFAULT_THEME_ID
-    : (profile?.theme.id ?? DEFAULT_THEME_ID);
+const effectiveThemeId = profile?.theme.id ?? DEFAULT_THEME_ID;
 const ThemeComponent = THEME_REGISTRY[effectiveThemeId].Component;
 
 const host =

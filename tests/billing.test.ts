@@ -782,7 +782,8 @@ describe("syncUserEntitlements", () => {
     });
     const before = (await world.cache.get("jane-doe.monogram-cv.pages.dev")) as PublishedSitePayload;
     expect(before.plan).toBe("free");
-    expect(before.showBadge).toBe(true);
+    // Under openAccess=true, hideFooterBadge=true in profile is honored for all plans.
+    expect(before.showBadge).toBe(false);
 
     const updated = await syncUserEntitlements(world.billingDeps, proUpdate());
 

@@ -184,16 +184,16 @@ describe("Pages.dev path URLs and coming-soon states", () => {
     expect(source).not.toContain(".${appHost}");
   });
 
-  it("dashboard/index.astro passes billing and domain availability from runtime helpers", () => {
+  it("dashboard/index.astro passes domain availability and omits billing/subscription copy", () => {
     const source = readFileSync(
       new URL("../src/pages/dashboard/index.astro", import.meta.url),
       "utf8",
     );
     expect(source).toContain("getAppHost");
-    expect(source).toContain("isBillingConfigured");
     expect(source).toContain("isSaasConfigured");
-    expect(source).toContain("billingAvailable={billingAvailable}");
     expect(source).toContain("domainsAvailable={domainsAvailable}");
+    expect(source).not.toContain("billingAvailable");
+    expect(source).not.toContain("subscription, and account");
     expect(source).toContain('encodeURIComponent("/dashboard")');
     expect(source).toContain('redirect_url=\${encodeURIComponent("/dashboard")}');
     expect(source).not.toContain(legacyDomain);

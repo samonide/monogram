@@ -2,10 +2,7 @@ import type { PortfolioRecord } from "../db/schema";
 import { DEFAULT_APP_HOST, normalizeHost } from "../routing/host";
 import { TOMBSTONE_TTL_SECONDS } from "../repos/kv-cache-store";
 import {
-  DEFAULT_THEME_ID,
-  FREE_THEME_IDS,
   PortfolioSchemaV1,
-  enforcePlanEntitlements,
   type Plan,
   type PortfolioSchemaV1 as PortfolioProfile,
   type ThemeId,
@@ -40,9 +37,9 @@ export type TenantResolution =
       payload: PublishedSitePayload;
       /** Server-derived plan (users.plan); "free" when unknown/legacy. */
       plan: Plan;
-      /** Server-derived: Pro may hide, Free with tampered flag still shows. */
+      /** Derived from profile.theme.hideFooterBadge across all plans (openAccess). */
       showBadge: boolean;
-      /** Free plan + Pro theme in profile → clamped to a free theme. */
+      /** Resolved theme id from profile.theme.id across all plans (openAccess). */
       effectiveThemeId: ThemeId;
       /** Canonical public URL when resolved on the path-based Pages host. */
       canonicalUrl?: string;
@@ -67,16 +64,13 @@ export interface ResolveTenantInput {
   waitUntil?: WaitUntilFn;
 }
 
-/** Server-owned badge rule: only Pro may hide via profile flag. */
-export function deriveShowBadge(profile: PortfolioProfile, plan: Plan): boolean {
-  return plan === "pro" ? !profile.theme.hideFooterBadge : true;
+/** Badge rule (openAccess=true): honor profile.theme.hideFooterBadge for all plans. */
+export function deriveShowBadge(profile: PortfolioProfile, _plan: Plan): boolean {
+  return !profile.theme.hideFooterBadge;
 }
 
-/** Defense-in-depth theme clamp for downgraded / tampered Free profiles. */
-export function deriveEffectiveThemeId(profile: PortfolioProfile, plan: Plan): ThemeId {
-  if (plan === "free" && !FREE_THEME_IDS.includes(profile.theme.id)) {
-    return DEFAULT_THEME_ID;
-  }
+/** Theme selection (openAccess=true): render profile.theme.id directly for all plans. */
+export function deriveEffectiveThemeId(profile: PortfolioProfile, _plan: Plan): ThemeId {
   return profile.theme.id;
 }
 
@@ -144,11 +138,8 @@ export async function resolveTenantByHost(
   if (cached?.status === "published") {
     const parsed = PortfolioSchemaV1.safeParse(migrateProfileTheme(cached.profile));
     if (parsed.success) {
-      // Plan is server-derived at publish/sync time and stored on the
-      // payload; recompute badge/theme from it — never trust a cached
-      // `showBadge: false` on a Free payload.
       const plan: Plan = cached.plan ?? "free";
-      const normalizedProfile = enforcePlanEntitlements(parsed.data, plan).profile;
+      const normalizedProfile = parsed.data;
       const showBadge = deriveShowBadge(normalizedProfile, plan);
       const effectiveThemeId = deriveEffectiveThemeId(normalizedProfile, plan);
       const payload: PublishedSitePayload = {
@@ -191,7 +182,7 @@ export async function resolveTenantByHost(
     const parsed = PortfolioSchemaV1.safeParse(migrateProfileTheme(portfolio.publishedJson));
     if (parsed.success) {
       const plan = await fetchPlan(input.userRepo, portfolio.userId);
-      const normalizedProfile = enforcePlanEntitlements(parsed.data, plan).profile;
+      const normalizedProfile = parsed.data;
       const normalizedPortfolio: PortfolioRecord = {
         ...portfolio,
         publishedJson: normalizedProfile,

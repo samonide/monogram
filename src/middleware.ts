@@ -92,9 +92,10 @@ const PROTECTED_PREFIXES = [
   "/api/media",
   "/api/domains",
   "/api/billing",
+  "/api/analytics",
 ] as const;
 
-/** `/dashboard(.*)`, `/api/portfolio(.*)`, `/api/media(.*)`, `/api/domains(.*)`, `/api/billing(.*)` — segment-aware. */
+/** `/dashboard(.*)`, `/api/portfolio(.*)`, `/api/media(.*)`, `/api/domains(.*)`, `/api/billing(.*)`, `/api/analytics(.*)` — segment-aware. */
 export function isProtectedAppRoute(pathname: string): boolean {
   const path = normalizePathname(pathname);
   return PROTECTED_PREFIXES.some(

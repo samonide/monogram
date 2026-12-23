@@ -1,5 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "preact-render-to-string";
+
+vi.mock("astro:middleware", () => ({
+  defineMiddleware: (fn: unknown) => fn,
+}));
+
+import {
+  decideProtectedAppAccess,
+  isProtectedAppRoute,
+} from "../src/middleware";
+import { GET as getAnalyticsRoute } from "../src/pages/api/analytics";
 import {
   aggregateAnalytics,
   extractReferrerHost,
@@ -142,7 +152,7 @@ describe("Slice 2 Dashboard components SSR & zero billing/Pro leaks", () => {
     );
     expect(html).toContain("Open Visual Editor");
     expect(html).toContain("Launch checklist");
-    expect(html).toContain("14-Day Views");
+    expect(html).toContain("30-Day Views");
     expect(html).toContain("Share &amp; QR");
     expect(html).not.toContain("Upgrade to Pro");
     expect(html).not.toContain("Subscription");
@@ -206,5 +216,106 @@ describe("Slice 2 Dashboard components SSR & zero billing/Pro leaks", () => {
     const html = render(<DashboardApp appHost="monogram-cv.pages.dev" authenticated={true} />);
     expect(html).not.toContain("Subscription");
     expect(html).not.toContain("Upgrade to Pro");
+  });
+});
+
+describe("GET /api/analytics auth & user scoping", () => {
+  it("marks /api/analytics as a protected app route in middleware", () => {
+    expect(isProtectedAppRoute("/api/analytics")).toBe(true);
+    expect(
+      decideProtectedAppAccess({ pathname: "/api/analytics", userId: null }),
+    ).toEqual({ kind: "unauthorized" });
+    expect(
+      decideProtectedAppAccess({ pathname: "/api/analytics", userId: "user_1" }),
+    ).toEqual({ kind: "allow" });
+  });
+
+  it("returns 401 when unauthenticated", async () => {
+    const res = await getAnalyticsRoute({
+      url: new URL("https://monogram-cv.pages.dev/api/analytics?range=30d"),
+      locals: {},
+    } as unknown as Parameters<typeof getAnalyticsRoute>[0]);
+    expect(res.status).toBe(401);
+  });
+
+  it("scopes analytics queries strictly to auth.userId portfolio", async () => {
+    const boundQueries: Array<{ sql: string; params: unknown[] }> = [];
+    const fakeD1 = {
+      prepare(sql: string) {
+        return {
+          bind(...params: unknown[]) {
+            boundQueries.push({ sql, params });
+            const isPortfolioLookup = sql.includes("portfolios");
+            const isViewsLookup = sql.includes("portfolio_daily_views");
+            const isInquiriesLookup = sql.includes("inquiries");
+            return {
+              async raw() {
+                if (isPortfolioLookup) {
+                  // Drizzle D1 select() calls .raw() for rows
+                  return [];
+                }
+                return [];
+              },
+              async all() {
+                if (isPortfolioLookup) {
+                  return {
+                    results: [
+                      {
+                        id: "pf_owner_1",
+                        user_id: "user_owner",
+                        slug: "owner-slug",
+                        theme_id: "aurelia",
+                        draft_json: JSON.stringify(makeValidProfile()),
+                        published_json: null,
+                        is_published: 0,
+                        published_at: null,
+                        created_at: 1700000000,
+                        updated_at: 1700000000,
+                      },
+                    ],
+                  };
+                }
+                if (isViewsLookup) {
+                  return {
+                    results: [
+                      { day: new Date().toISOString().slice(0, 10), views: 12, top_referrer: "x.com" },
+                    ],
+                  };
+                }
+                return { results: [] };
+              },
+              async first() {
+                if (isInquiriesLookup) return { total: 3, unread: 1 };
+                return null;
+              },
+              async run() {
+                return { success: true };
+              },
+            };
+          },
+        };
+      },
+    };
+
+    const res = await getAnalyticsRoute({
+      url: new URL("https://monogram-cv.pages.dev/api/analytics?range=30d"),
+      locals: {
+        user: { id: "user_owner", name: "Owner", email: "owner@example.com" },
+        runtime: { env: { DB: fakeD1 } },
+      },
+    } as unknown as Parameters<typeof getAnalyticsRoute>[0]);
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      range: string;
+      totalViews: number;
+      dailySeries: unknown[];
+    };
+    expect(body.range).toBe("30d");
+    expect(body.dailySeries).toHaveLength(30);
+    // Verify the portfolio query was strictly bound to auth.userId ("user_owner")
+    const portfolioQuery = boundQueries.find((q) => q.sql.includes("portfolios"));
+    expect(portfolioQuery).toBeDefined();
+    expect(portfolioQuery?.params).toContain("user_owner");
   });
 });

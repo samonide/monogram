@@ -4,7 +4,6 @@ import "../../styles/marketing.css";
 import DashboardApp from "../../components/dashboard/DashboardApp";
 import {
   getAppHost,
-  isBillingConfigured,
   isSaasConfigured,
 } from "../../lib/api/runtime";
 import { validateSlug } from "../../lib/schema/portfolio";
@@ -26,7 +25,6 @@ const runtimeEnv = (
 ).runtime?.env;
 const envForHost = runtimeEnv ?? {};
 const appHost = getAppHost(envForHost);
-const billingAvailable = isBillingConfigured(envForHost);
 const domainsAvailable = isSaasConfigured(envForHost);
 const tabParam = Astro.url.searchParams.get("tab");
 if (tabParam === "editor") {
@@ -49,7 +47,7 @@ const initialHandle = handleResult?.ok ? handleResult.slug : null;
 ---
 <BaseLayout
   title="Dashboard — Monogram"
-  description="Manage your Monogram page, page address, custom domain, subscription, and account."
+  description="Manage your Monogram page, page address, custom domain, analytics, and account."
   bodyClass="mk-page bg-[var(--mk-paper)] font-sans text-slate-900 antialiased overflow-x-clip"
 >
   <DashboardApp
@@ -59,7 +57,6 @@ const initialHandle = handleResult?.ok ? handleResult.slug : null;
     isAdmin={isAdminUser(user)}
     initialTab={initialTab}
     initialHandle={initialHandle}
-    billingAvailable={billingAvailable}
     domainsAvailable={domainsAvailable}
   />
 </BaseLayout>

@@ -2,10 +2,11 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { DomainRecord, PortfolioRecord, UserRecord } from "../../lib/repos/types";
 import { deriveMonogramInitials } from "../../lib/presets/roles";
-import type {
-  Plan,
-  PortfolioSchemaV1 as PortfolioProfile,
-  ThemeId,
+import {
+  validateSlug,
+  type Plan,
+  type PortfolioSchemaV1 as PortfolioProfile,
+  type ThemeId,
 } from "../../lib/schema/portfolio";
 import {
   DEFAULT_APP_HOST,
@@ -39,7 +40,6 @@ export interface DashboardAppProps {
   isAdmin?: boolean;
   initialTab?: DashboardTab;
   initialHandle?: string | null;
-  billingAvailable?: boolean;
   domainsAvailable?: boolean;
 }
 
@@ -93,7 +93,6 @@ export function DashboardApp({
   isAdmin = false,
   initialTab = "overview",
   initialHandle = null,
-  billingAvailable: _billingAvailable = true,
   domainsAvailable = true,
 }: DashboardAppProps) {
   const [status, setStatus] = useState<DashboardStatus>("loading");
@@ -106,6 +105,12 @@ export function DashboardApp({
   const [dirty, setDirty] = useState(false);
   const [slug, setSlug] = useState("");
   const [slugInput, setSlugInput] = useState("");
+  const [slugCheck, setSlugCheck] = useState<
+    | { status: "idle" }
+    | { status: "checking" }
+    | { status: "available"; slug: string }
+    | { status: "unavailable"; message: string }
+  >({ status: "idle" });
   const [isPublished, setIsPublished] = useState(false);
   const [domain, setDomain] = useState<DomainRecord | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -160,11 +165,6 @@ export function DashboardApp({
       return;
     }
     if (result.kind === "claimed") {
-      if (result.normalizedNotice?.length) {
-        setNotice(
-          `Your preview used a Pro feature, so we adjusted it for the Free plan: ${result.normalizedNotice.join(" ")}`,
-        );
-      }
       try {
         const current = await fetchJson("/api/portfolio");
         if (current.body.portfolio) {
@@ -212,11 +212,6 @@ export function DashboardApp({
   }) => {
     const nextPortfolio = payload.portfolio as PortfolioRecord | null;
     if (!nextPortfolio) return;
-    if (payload.normalizedNotice?.length) {
-      setNotice(
-        `Your first version used a Pro feature, so we adjusted it for the Free plan: ${payload.normalizedNotice.join(" ")}`,
-      );
-    }
     setOnboardingOpen(false);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
@@ -349,6 +344,47 @@ export function DashboardApp({
     applyPortfolio(updated, { plan } as UserRecord, undefined, { syncDraft: true });
   };
 
+  useEffect(() => {
+    const normalized = slugInput.trim().toLowerCase();
+    if (!normalized || normalized === slug) {
+      setSlugCheck({ status: "idle" });
+      return;
+    }
+    const local = validateSlug(normalized);
+    if (!local.ok) {
+      setSlugCheck({ status: "unavailable", message: local.error ?? "Invalid handle." });
+      return;
+    }
+    const controller = new AbortController();
+    setSlugCheck({ status: "checking" });
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/slugs/check?slug=${encodeURIComponent(local.slug)}`,
+          { signal: controller.signal, headers: { accept: "application/json" } },
+        );
+        const data = (await res.json()) as { available?: boolean; error?: string | null };
+        if (controller.signal.aborted) return;
+        if (res.ok && data.available) {
+          setSlugCheck({ status: "available", slug: local.slug });
+        } else {
+          setSlugCheck({
+            status: "unavailable",
+            message: data.error || "That handle is already taken.",
+          });
+        }
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setSlugCheck({ status: "idle" });
+        }
+      }
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [slugInput, slug]);
+
   const renameSlug = () =>
     runAction(async () => {
       const nextSlug = slugInput.trim().toLowerCase();
@@ -373,11 +409,6 @@ export function DashboardApp({
       const result = await claimDraftWithSlug(createOnboardingDeps(), conflict.draft, retrySlug);
       if (result.kind === "claimed") {
         setConflict(null);
-        if (result.normalizedNotice?.length) {
-          setNotice(
-            `Your preview used a Pro feature, so we adjusted it for the Free plan: ${result.normalizedNotice.join(" ")}`,
-          );
-        }
         await load();
         return;
       }
@@ -733,13 +764,38 @@ export function DashboardApp({
           />
           <button
             type="button"
-            disabled={busy || slugInput.trim().toLowerCase() === slug}
+            disabled={
+              busy ||
+              !slugInput.trim() ||
+              slugInput.trim().toLowerCase() === slug ||
+              slugCheck.status === "checking" ||
+              slugCheck.status === "unavailable"
+            }
             onClick={renameSlug}
             class={secondaryBtn}
           >
             Update handle
           </button>
         </div>
+        {slugCheck.status !== "idle" && (
+          <p
+            role="status"
+            aria-live="polite"
+            class={`mt-2 text-xs font-medium ${
+              slugCheck.status === "available"
+                ? "text-[#047857]"
+                : slugCheck.status === "unavailable"
+                  ? "text-[#B91C1C]"
+                  : "text-[#6F665D]"
+            }`}
+          >
+            {slugCheck.status === "checking"
+              ? "Checking handle availability..."
+              : slugCheck.status === "available"
+                ? `${appHost}/p/${slugCheck.slug} is available.`
+                : slugCheck.message}
+          </p>
+        )}
       </section>
 
       <DomainSettings

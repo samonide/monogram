@@ -153,20 +153,27 @@ describe("resolveTenantByHost — KV hits", () => {
     expect(repos.getActiveByHostnameCalls).toBe(0);
   });
 
-  it("KV hit clamps legacy Pro theme and work items for Free plan after migration", async () => {
+  it("KV hit preserves chosen Pro-tier theme, hidden badge, and work items for Free plan (openAccess)", async () => {
     const cache = new FakeCache();
     const repos = new FakeRepos();
     const base = makeValidProfile();
-    const legacy = {
+    const profile = {
       ...base,
-      theme: { ...base.theme, id: "aurelia" },
-      work: { ...base.work, items: Array.from({ length: 6 }, (_, i) => ({ id: `w${i}`, title: `Work ${i}`, description: "x" })) },
+      theme: { ...base.theme, id: "nocturne" as const, hideFooterBadge: true },
+      work: {
+        ...base.work,
+        items: Array.from({ length: 6 }, (_, i) => ({
+          id: `w${i}`,
+          title: `Work ${i}`,
+          description: "x",
+        })),
+      },
     };
     cache.entries.set("jane-doe.monogram-cv.pages.dev", {
       status: "published",
       slug: "jane-doe",
       hostname: "jane-doe.monogram-cv.pages.dev",
-      profile: legacy as never,
+      profile: profile as never,
       publishedAt: "2026-01-01T00:00:00.000Z",
       plan: "free",
     });
@@ -179,9 +186,10 @@ describe("resolveTenantByHost — KV hits", () => {
     });
     expect(result.status).toBe("found");
     if (result.status === "found") {
-      expect(result.profile.theme.id).toBe("aurelia");
-      expect(result.profile.work.items).toHaveLength(4);
-      expect(result.effectiveThemeId).toBe("aurelia");
+      expect(result.profile.theme.id).toBe("nocturne");
+      expect(result.profile.work.items).toHaveLength(6);
+      expect(result.effectiveThemeId).toBe("nocturne");
+      expect(result.showBadge).toBe(false);
     }
   });
 
