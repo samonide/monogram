@@ -227,19 +227,19 @@ export function WhySwitchInteractive() {
           </div>
 
           <h3 class="mk-display mt-5 text-[24px] font-bold leading-[1.15] tracking-[-0.025em] text-slate-900 sm:text-[28px]">
-            Start on a free page address. Custom domains are coming soon.
+            Publish on your Monogram handle or connect a custom domain.
           </h3>
 
           <p class="mt-2.5 text-[15px] leading-[1.6] text-slate-600">
-            Publish immediately at {DEFAULT_APP_HOST}/p/your-name. Custom domains on Pro are coming soon, with a CNAME record and automatic HTTPS when they launch.
+            Publish immediately at {DEFAULT_APP_HOST}/p/your-name, or point your own domain with a single CNAME record and automatic HTTPS.
           </p>
 
           {/* Domain Flow Diagram */}
           <div class="mt-6 space-y-3 rounded-2xl bg-slate-50/90 p-5 shadow-[0_0_0_1px_rgb(15_23_42/0.07)]">
             <div class="flex items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 font-mono text-[12.5px] text-slate-600 shadow-[0_0_0_1px_rgb(15_23_42/0.06)]">
               <span class="truncate">{DEFAULT_APP_HOST}/p/your-name</span>
-              <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 font-sans text-[11px] font-semibold text-slate-600">
-                Free
+              <span class="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 font-sans text-[11px] font-semibold text-emerald-700">
+                Instant
               </span>
             </div>
 
@@ -247,24 +247,24 @@ export function WhySwitchInteractive() {
               <span aria-hidden="true" class="flex h-5 w-5 items-center justify-center rounded-full bg-blue-100 text-[11px]">
                 ↓
               </span>
-              <span>Custom domain on Pro · Coming soon</span>
+              <span>Optional custom domain · Automatic HTTPS</span>
             </div>
 
             <div class="flex items-center justify-between gap-2 rounded-xl bg-[var(--mk-accent-soft)] px-3.5 py-3 font-mono text-[12.5px] text-[var(--mk-ink)] shadow-[0_0_0_1px_color-mix(in_srgb,var(--mk-accent)_25%,transparent)]">
               <span class="truncate font-semibold">yourdomain.com</span>
-              <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-sans text-[11px] font-semibold text-amber-800">
-                Coming soon
+              <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 font-sans text-[11px] font-semibold text-slate-700">
+                CNAME + SSL
               </span>
             </div>
 
             <div class="grid grid-cols-2 gap-3 border-t border-slate-200/80 pt-3.5 text-[13px] studio-tabular">
               <div>
-                <div class="text-[11.5px] font-medium text-slate-500">Free address</div>
+                <div class="text-[11.5px] font-medium text-slate-500">Default address</div>
                 <div class="mt-0.5 font-mono font-semibold text-slate-900">{DEFAULT_APP_HOST}/p/your-name</div>
               </div>
               <div>
                 <div class="text-[11.5px] font-medium text-slate-500">Custom domain</div>
-                <div class="mt-0.5 font-semibold text-slate-900">Coming soon on Pro</div>
+                <div class="mt-0.5 font-semibold text-slate-900">Automatic HTTPS</div>
               </div>
             </div>
           </div>

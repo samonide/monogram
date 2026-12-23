@@ -202,7 +202,7 @@ export const WORKFLOW_STEPS: WorkflowStep[] = [
     index: "03",
     title: "Publish Your Page",
     summary:
-      "Publish at monogram-cv.pages.dev/p/your-name and download your QR code as SVG or PNG. Custom domains on Pro are coming soon with automatic HTTPS.",
+      "Publish at monogram-cv.pages.dev/p/your-name, download your QR code as SVG or PNG, and track privacy-friendly page views.",
   },
 ];
 
@@ -223,7 +223,7 @@ export const MARKETING_FAQS: FaqEntry[] = [
     id: "custom-domain-dns",
     question: "How does connecting a custom domain work?",
     answer:
-      "Your free page lives at monogram-cv.pages.dev/p/your-handle. Custom domains on Pro are coming soon; when they launch you will enter any domain you own and add a CNAME record at your registrar, and Monogram will provision HTTPS automatically.",
+      "Your free page lives at monogram-cv.pages.dev/p/your-handle. You can also connect a custom domain via a single CNAME record at your registrar with automatic HTTPS provisioning.",
   },
   {
     id: "zero-ai-bio",
@@ -235,12 +235,12 @@ export const MARKETING_FAQS: FaqEntry[] = [
     id: "lossless-themes",
     question: "Can I switch themes later without re-entering my work?",
     answer:
-      "Yes. Your credentials, case studies, highlights, and media live in one structured document. Switching between Aurelia, Meridian, Monograph, Nocturne, Folio, Salon, Dossier, Kinetic, and Signal happens instantaneously with zero data loss. Free includes Aurelia, Meridian, and Monograph; Pro adds the other six.",
+      "Yes. Your credentials, case studies, highlights, and media live in one structured document. Switching between all nine editorial themes (Aurelia, Meridian, Monograph, Nocturne, Folio, Salon, Dossier, Kinetic, and Signal) happens instantaneously with zero data loss.",
   },
   {
-    id: "cancel-pro",
-    question: "What happens if I cancel Pro?",
+    id: "free-launch",
+    question: "Is Monogram free to publish?",
     answer:
-      "You can cancel or downgrade anytime with no lock-in. Your site stays published on the Free plan at monogram-cv.pages.dev/p/your-name using Aurelia, Meridian, or Monograph, and your full content archive remains intact if you upgrade again later.",
+      "Yes. All nine editorial themes, the visual studio editor, QR code downloads as SVG & PNG, SEO social previews, and first-party analytics are included free to publish with no credit card required.",
   },
 ];

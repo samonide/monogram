@@ -42,6 +42,94 @@ function CheckIcon({ tone = "muted" }: { tone?: "muted" | "light" }) {
   );
 }
 
+const FREE_LAUNCH_PILLARS = [
+  {
+    eyebrow: "01 · Visual Studio",
+    title: "Edit visually, publish in seconds",
+    summary:
+      "Click directly on sections on a live scaled canvas, drag-reorder layers, undo up to 50 steps, and review a diff before publishing.",
+    items: [
+      "Desktop, tablet & mobile live breakpoints",
+      "Drag-and-drop section reordering & visibility toggles",
+      "Zero-AI structured editing in your own voice",
+    ],
+  },
+  {
+    eyebrow: "02 · 9 Editorial Themes",
+    title: "Every layout unlocked free",
+    summary:
+      "Switch seamlessly across Aurelia, Meridian, Monograph, Nocturne, Folio, Salon, Dossier, Kinetic, and Signal without losing content.",
+    items: [
+      "All 9 editorial themes included at launch",
+      "Curated typography pairings, density & radius tokens",
+      "Role presets for doctors, researchers, consultants & more",
+    ],
+  },
+  {
+    eyebrow: "03 · Publish & Measure",
+    title: "Fast, private, ready to share",
+    summary:
+      "Ship a lightweight server-rendered page with built-in inquiry forms, crisp QR codes, OpenGraph social cards, and first-party views.",
+    items: [
+      "Instant publishing at monogram-cv.pages.dev/p/your-name",
+      "QR code download as SVG & PNG + custom SEO/OG cards",
+      "Cookie-free first-party analytics & direct inquiry inbox",
+    ],
+  },
+] as const;
+
+export function FreeLaunchFeaturesSection() {
+  return (
+    <div>
+      <div class="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <div>
+          <p class="mk-eyebrow">Everything included at launch</p>
+          <h2 class="mk-display mt-3 max-w-[22ch] text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] text-slate-900 [text-wrap:balance] sm:text-[44px]">
+            Full studio access, free to publish.
+          </h2>
+        </div>
+
+        <a
+          href={buildSignUpHref()}
+          class="mk-btn mk-btn--secondary mk-btn--md w-fit shrink-0"
+        >
+          Claim your handle free
+          <span class="mk-btn__arrow" aria-hidden="true">→</span>
+        </a>
+      </div>
+
+      <div class="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {FREE_LAUNCH_PILLARS.map((pillar) => (
+          <article
+            key={pillar.eyebrow}
+            class="mk-card mk-card--lift flex flex-col justify-between p-6 sm:p-7"
+          >
+            <div>
+              <p class="font-mono text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#9F1D2C]">
+                {pillar.eyebrow}
+              </p>
+              <h3 class="mk-display mt-3 text-[22px] font-bold tracking-[-0.02em] text-slate-900">
+                {pillar.title}
+              </h3>
+              <p class="mt-2 text-[14.5px] leading-[1.6] text-slate-600">
+                {pillar.summary}
+              </p>
+              <ul class="mt-5 space-y-2.5 border-t border-slate-100 pt-5 text-[14px] leading-[1.5] text-slate-700">
+                {pillar.items.map((item) => (
+                  <li key={item} class="flex items-start gap-2.5">
+                    <CheckIcon />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function PricingSection() {
   return (
     <div>
@@ -158,7 +246,7 @@ export function FaqSection() {
           Clear answers before you publish.
         </h2>
         <p class="mt-3 max-w-[36ch] text-[15px] leading-[1.6] text-slate-600">
-          Everything you need to know about authoring, custom domains, zero-AI guarantees, and plan portability.
+          Everything you need to know about authoring, custom domains, zero-AI guarantees, and publishing free.
         </p>
       </div>
 

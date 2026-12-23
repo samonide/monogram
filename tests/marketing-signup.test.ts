@@ -154,9 +154,6 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     const pricingSrc = read("../src/components/marketing/PricingAndFaq.tsx");
     const dataSrc = read("../src/components/marketing/marketing-data.ts");
 
-    for (const themeName of ["Aurelia", "Meridian", "Monograph"]) {
-      expect(indexSrc).toContain(themeName);
-    }
     for (const themeName of [
       "Aurelia",
       "Meridian",
@@ -171,8 +168,12 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
       expect(pricingSrc).toContain(themeName);
       expect(dataSrc).toContain(themeName);
     }
+    expect(indexSrc).toContain("HeroMiniEditor");
+    expect(indexSrc).toContain("LandingThemeGallery");
+    expect(indexSrc).toContain('id="themes"');
     expect(indexSrc).not.toContain("<ThemeShowcase");
-    expect(indexSrc).not.toContain('id="themes"');
+    expect(indexSrc).not.toContain("PricingSection");
+    expect(indexSrc).not.toContain('id="pricing"');
     expect(indexSrc).not.toContain("LuxuryShowcase");
     expect(indexSrc).not.toContain("/" + "studio");
     expect(indexSrc).not.toContain("/admin");
@@ -218,13 +219,14 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(authForm).toContain("disabled={submitting}");
   });
 
-  it("marks paid plans and custom domains as coming soon in marketing copy", () => {
+  it("reflects open-access free launch in marketing copy with zero Pro paywalls", () => {
     const indexSrc = read("../src/pages/index.astro");
     const dataSrc = read("../src/components/marketing/marketing-data.ts");
-    expect(indexSrc).toContain("Paid plans and custom domains are coming soon.");
+    expect(indexSrc).toContain("FreeLaunchFeaturesSection");
+    expect(indexSrc).not.toContain("Paid plans and custom domains are coming soon.");
     expect(indexSrc).toContain("{DEFAULT_APP_HOST}/p/your-name");
     expect(indexSrc).toContain("DEFAULT_APP_HOST");
-    expect(dataSrc).toContain("Custom domains on Pro are coming soon");
+    expect(dataSrc).not.toContain("Custom domains on Pro are coming soon");
     expect(dataSrc).toContain("monogram-cv.pages.dev/p/sample-clinician");
   });
 
