@@ -2,6 +2,7 @@
    All selectors are scoped under .theme-folio. */
 
 .theme-folio {
+  position: relative;
   --folio-gutter: clamp(1rem, 3.2vw, 3rem);
   --folio-max: 76rem;
   min-height: 100vh;

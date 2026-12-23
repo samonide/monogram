@@ -2,6 +2,7 @@
    All selectors are scoped under .theme-salon. */
 
 .theme-salon {
+  position: relative;
   --salon-gutter: clamp(1.25rem, 5vw, 5.5rem);
   --salon-max: 92rem;
   --salon-gap: clamp(4.5rem, 10vw, 9rem);

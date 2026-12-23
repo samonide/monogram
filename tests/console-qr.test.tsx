@@ -102,7 +102,7 @@ describe("SectionEditor SSR render", () => {
 });
 
 describe("LivePreview SSR render", () => {
-  it("renders all 9 theme switcher buttons (Pro badged) and the live theme", () => {
+  it("renders all 9 theme switcher buttons unlocked (zero Pro badges) and the live theme", () => {
     const html = render(
       <LivePreview profile={makeValidProfile()} plan="free" onChange={() => undefined} />,
     );
@@ -119,7 +119,8 @@ describe("LivePreview SSR render", () => {
     ]) {
       expect(html).toContain(name);
     }
-    expect(html).toContain("Pro");
+    expect(html).not.toContain("Pro 🔒");
+    expect(html).not.toContain("Upgrade to Pro");
     expect(html).toContain("Jane Doe");
     expect(html).toContain("Desktop");
     expect(html).toContain("Mobile");

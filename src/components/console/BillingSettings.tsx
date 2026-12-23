@@ -96,11 +96,9 @@ export function BillingSettings(props: BillingSettingsProps) {
   const currentPeriodEnd = props.currentPeriodEnd ?? summary.currentPeriodEnd ?? null;
   const hasCustomerPortal = Boolean(props.hasCustomerPortal ?? summary.hasCustomerPortal ?? false);
   const billingProvider = props.billingProvider ?? summary.billingProvider ?? null;
-  const billingAvailable = props.billingAvailable ?? true;
 
   const isPro = plan === "pro";
   const showManage = isPro && hasCustomerPortal;
-  const showUpgrade = !isPro || !hasCustomerPortal;
   const periodEndLabel = formatPeriodEnd(currentPeriodEnd);
 
   const run = async (action: () => Promise<void | string>) => {
@@ -118,8 +116,6 @@ export function BillingSettings(props: BillingSettingsProps) {
     }
   };
 
-  const handleUpgrade = () =>
-    run(async () => (props.onUpgrade ? props.onUpgrade() : redirectToBillingCheckout()));
   const handleManage = () =>
     run(async () => {
       const callback = props.onManageSubscription ?? props.onManage;
@@ -151,9 +147,9 @@ export function BillingSettings(props: BillingSettingsProps) {
     >
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 class="text-lg font-bold text-slate-900">Billing</h2>
+          <h2 class="text-lg font-bold text-slate-900">Plan</h2>
           <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-700">
-            <span class="font-semibold">{isPro ? "Pro plan" : "Free plan"}</span>
+            <span class="font-semibold">Free plan</span>
             {showStatusChip && (
               <span
                 class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
@@ -180,60 +176,25 @@ export function BillingSettings(props: BillingSettingsProps) {
           )}
         </div>
         <div class="flex flex-wrap gap-2">
-          {billingAvailable && showUpgrade && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleUpgrade}
-              class="min-h-[44px] rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-            >
-              {busy ? "Working…" : "Upgrade to Pro"}
-            </button>
-          )}
-          {billingAvailable && showManage && (
+          {showManage && (
             <button
               type="button"
               disabled={busy}
               onClick={handleManage}
               class="min-h-[44px] rounded-full border border-slate-300 px-5 py-2.5 text-sm font-semibold hover:bg-slate-50 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
-              {busy ? "Working…" : "Manage Subscription"}
+              {busy ? "Working…" : "Manage plan"}
             </button>
           )}
         </div>
       </div>
 
-      {!billingAvailable && (
-        <p
-          role="status"
-          class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
-        >
-          {isPro
-            ? "Paid plan management is coming soon. Your current page keeps working."
-            : "Paid plans are coming soon. Your Free page works now."}
-        </p>
-      )}
-
-      {statusKey === "past_due" && (
-        <p
-          role="alert"
-          class="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-        >
-          Payment past due — your Pro subscription is at risk. Update your payment method in the
-          customer portal to keep Pro features, custom domains, and badge hiding active.
-        </p>
-      )}
-      {statusKey === "canceled" && (
-        <p
-          role="status"
-          class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
-        >
-          Subscription canceled — you are back on the Free plan.{" "}
-          {billingAvailable
-            ? "Upgrade to Pro any time to restore custom domains and premium themes."
-            : "Paid plans are coming soon."}
-        </p>
-      )}
+      <p
+        role="status"
+        class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+      >
+        Paid plans are coming soon. Your Free page works now with all 9 themes included.
+      </p>
 
       {error && (
         <p role="alert" class="mt-3 text-sm text-red-600">

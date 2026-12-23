@@ -2,6 +2,7 @@
    All selectors are scoped under .theme-nocturne. */
 
 .theme-nocturne {
+  position: relative;
   --noct-gutter: clamp(1.15rem, 4.2vw, 4.25rem);
   --noct-max: 86rem;
   --noct-section-gap: clamp(4rem, 10vw, 8rem);

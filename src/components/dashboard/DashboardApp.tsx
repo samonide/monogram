@@ -180,6 +180,7 @@ export function DashboardApp({
   const [accountUser, setAccountUser] = useState<ConsoleUserLike | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const [unreadInquiries, setUnreadInquiries] = useState(0);
 
   const applyPortfolio = (
     nextPortfolio: PortfolioRecord,
@@ -258,6 +259,21 @@ export function DashboardApp({
   useEffect(() => {
     if (status === "empty" && !onboardingDismissed) setOnboardingOpen(true);
   }, [status, onboardingDismissed]);
+
+  useEffect(() => {
+    if (!authenticated || status !== "ready" || typeof fetch !== "function") return;
+    let active = true;
+    fetch("/api/inquiries", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then((res) => (res.ok ? (res.json() as Promise<{ inquiries?: Array<{ status?: string }> }>) : null))
+      .then((data) => {
+        if (!active || !Array.isArray(data?.inquiries)) return;
+        setUnreadInquiries(data.inquiries.filter((row) => row.status === "unread").length);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [authenticated, status, tab]);
 
   const handleOnboardingCreated = (payload: {
     portfolio: unknown;
@@ -536,6 +552,15 @@ export function DashboardApp({
                 {item.id === "editor" && dirty && (
                   <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" aria-hidden="true" />
                 )}
+                {item.id === "inquiries" && unreadInquiries > 0 && (
+                  <span
+                    data-testid="sidebar-inquiries-badge"
+                    class="db-mono inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[#3B82F6] px-1.5 text-[10.5px] font-semibold text-white"
+                    aria-label={`${unreadInquiries} unread`}
+                  >
+                    {unreadInquiries > 99 ? "99+" : unreadInquiries}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -630,6 +655,14 @@ export function DashboardApp({
               >
                 <NavIcon id={item.id} />
                 <span>{item.label}</span>
+                {item.id === "inquiries" && unreadInquiries > 0 && (
+                  <span
+                    class="db-mono inline-flex h-[16px] min-w-[16px] shrink-0 items-center justify-center rounded-full bg-[#3B82F6] px-1 text-[10px] font-semibold text-white"
+                    aria-label={`${unreadInquiries} unread`}
+                  >
+                    {unreadInquiries > 99 ? "99+" : unreadInquiries}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -812,7 +845,12 @@ export function DashboardApp({
     <ThemeGallery profile={profile} onApplyTheme={applyThemeFromGallery} />
   ) : null;
 
-  const inquiriesTab = <DashboardInquiries enabled={Boolean(profile?.inquiry?.enabled)} />;
+  const inquiriesTab = (
+    <DashboardInquiries
+      enabled={Boolean(profile?.inquiry?.enabled)}
+      onUnreadChange={setUnreadInquiries}
+    />
+  );
 
   const analyticsTab = profile ? (
     <AnalyticsSeoPanel

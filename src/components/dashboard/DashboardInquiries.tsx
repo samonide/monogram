@@ -26,7 +26,13 @@ function formatWhen(iso: string): string {
   });
 }
 
-export function DashboardInquiries({ enabled }: { enabled: boolean }) {
+export function DashboardInquiries({
+  enabled,
+  onUnreadChange,
+}: {
+  enabled: boolean;
+  onUnreadChange?: (count: number) => void;
+}) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [rows, setRows] = useState<InquiryRow[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +47,9 @@ export function DashboardInquiries({ enabled }: { enabled: boolean }) {
       const response = await fetch("/api/inquiries", { headers: { Accept: "application/json" } });
       const body = (await response.json()) as { inquiries?: InquiryRow[]; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load inquiries.");
-      setRows(Array.isArray(body.inquiries) ? body.inquiries : []);
+      const nextRows = Array.isArray(body.inquiries) ? body.inquiries : [];
+      setRows(nextRows);
+      onUnreadChange?.(nextRows.filter((row) => row.status === "unread").length);
       setStatus("ready");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load inquiries.");
@@ -62,7 +70,11 @@ export function DashboardInquiries({ enabled }: { enabled: boolean }) {
         body: JSON.stringify({ status: next }),
       });
       if (!response.ok) throw new Error("Could not update this inquiry.");
-      setRows((prev) => prev.map((row) => (row.id === id ? { ...row, status: next } : row)));
+      setRows((prev) => {
+        const updated = prev.map((row) => (row.id === id ? { ...row, status: next } : row));
+        onUnreadChange?.(updated.filter((row) => row.status === "unread").length);
+        return updated;
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update this inquiry.");
     } finally {
@@ -76,7 +88,11 @@ export function DashboardInquiries({ enabled }: { enabled: boolean }) {
     try {
       const response = await fetch(`/api/inquiries/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!response.ok) throw new Error("Could not delete this inquiry.");
-      setRows((prev) => prev.filter((row) => row.id !== id));
+      setRows((prev) => {
+        const updated = prev.filter((row) => row.id !== id);
+        onUnreadChange?.(updated.filter((row) => row.status === "unread").length);
+        return updated;
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete this inquiry.");
     } finally {

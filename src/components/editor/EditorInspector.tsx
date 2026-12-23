@@ -1074,6 +1074,187 @@ export function EditorInspector({
                 <div class="ve-field-error">{fieldErrors["field-contact-primaryAction-value"]}</div>
               )}
             </div>
+
+            <div class="ve-section-heading">Inquiry Form</div>
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "8px",
+                marginBottom: "14px",
+                cursor: "pointer",
+              }}
+            >
+              <span style={{ fontSize: "12px", color: "var(--text-2)" }}>
+                Enable inquiry form on live page
+              </span>
+              <input
+                id="field-inquiry-enabled"
+                type="checkbox"
+                checked={profile.inquiry?.enabled === true}
+                onChange={(e) => {
+                  const checked = (e.currentTarget as HTMLInputElement).checked;
+                  onUpdateProfile((d) => {
+                    d.inquiry = {
+                      ...(d.inquiry ?? { enabled: false }),
+                      enabled: checked,
+                    };
+                  });
+                }}
+              />
+            </label>
+
+            {profile.inquiry?.enabled === true && (
+              <>
+                <div class="ve-field">
+                  <label class="ve-label" for="field-inquiry-heading">Form heading</label>
+                  <input
+                    id="field-inquiry-heading"
+                    class="ve-input"
+                    maxLength={80}
+                    placeholder="Send an inquiry"
+                    value={profile.inquiry?.heading ?? ""}
+                    onInput={(e) => {
+                      const val = (e.currentTarget as HTMLInputElement).value;
+                      onUpdateProfile((d) => {
+                        d.inquiry = {
+                          ...(d.inquiry ?? { enabled: true }),
+                          enabled: true,
+                          heading: val || undefined,
+                        };
+                      }, true);
+                    }}
+                  />
+                </div>
+                <div class="ve-field">
+                  <label class="ve-label" for="field-inquiry-intro">Intro text</label>
+                  <textarea
+                    id="field-inquiry-intro"
+                    class="ve-textarea"
+                    maxLength={320}
+                    placeholder="Share a quick note about your project or question."
+                    value={profile.inquiry?.intro ?? ""}
+                    onInput={(e) => {
+                      const val = (e.currentTarget as HTMLTextAreaElement).value;
+                      onUpdateProfile((d) => {
+                        d.inquiry = {
+                          ...(d.inquiry ?? { enabled: true }),
+                          enabled: true,
+                          intro: val || undefined,
+                        };
+                      }, true);
+                    }}
+                  />
+                </div>
+                <div class="ve-field">
+                  <label class="ve-label" for="field-inquiry-topics">
+                    Topics (one per line, max 8)
+                  </label>
+                  <textarea
+                    id="field-inquiry-topics"
+                    class="ve-textarea"
+                    placeholder={"Consulting\nSpeaking\nCollaboration"}
+                    value={(profile.inquiry?.topics ?? []).join("\n")}
+                    onInput={(e) => {
+                      const raw = (e.currentTarget as HTMLTextAreaElement).value;
+                      const topics = raw
+                        .split("\n")
+                        .map((t) => t.trim().slice(0, 60))
+                        .filter(Boolean)
+                        .slice(0, 8);
+                      onUpdateProfile((d) => {
+                        d.inquiry = {
+                          ...(d.inquiry ?? { enabled: true }),
+                          enabled: true,
+                          topics: topics.length > 0 ? topics : undefined,
+                        };
+                      }, true);
+                    }}
+                  />
+                </div>
+                <label
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "8px",
+                    marginBottom: "10px",
+                    cursor: "pointer",
+                  }}
+                >
+                  <span style={{ fontSize: "12px", color: "var(--text-2)" }}>
+                    Show phone field
+                  </span>
+                  <input
+                    id="field-inquiry-allowPhone"
+                    type="checkbox"
+                    checked={profile.inquiry?.allowPhone === true}
+                    onChange={(e) => {
+                      const checked = (e.currentTarget as HTMLInputElement).checked;
+                      onUpdateProfile((d) => {
+                        d.inquiry = {
+                          ...(d.inquiry ?? { enabled: true }),
+                          enabled: true,
+                          allowPhone: checked,
+                        };
+                      });
+                    }}
+                  />
+                </label>
+                <label
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "8px",
+                    marginBottom: "14px",
+                    cursor: "pointer",
+                  }}
+                >
+                  <span style={{ fontSize: "12px", color: "var(--text-2)" }}>
+                    Show organisation field
+                  </span>
+                  <input
+                    id="field-inquiry-allowOrganisation"
+                    type="checkbox"
+                    checked={profile.inquiry?.allowOrganisation === true}
+                    onChange={(e) => {
+                      const checked = (e.currentTarget as HTMLInputElement).checked;
+                      onUpdateProfile((d) => {
+                        d.inquiry = {
+                          ...(d.inquiry ?? { enabled: true }),
+                          enabled: true,
+                          allowOrganisation: checked,
+                        };
+                      });
+                    }}
+                  />
+                </label>
+                <div class="ve-field">
+                  <label class="ve-label" for="field-inquiry-successMessage">
+                    Success message
+                  </label>
+                  <input
+                    id="field-inquiry-successMessage"
+                    class="ve-input"
+                    maxLength={200}
+                    placeholder="Thanks — your message has been received."
+                    value={profile.inquiry?.successMessage ?? ""}
+                    onInput={(e) => {
+                      const val = (e.currentTarget as HTMLInputElement).value;
+                      onUpdateProfile((d) => {
+                        d.inquiry = {
+                          ...(d.inquiry ?? { enabled: true }),
+                          enabled: true,
+                          successMessage: val || undefined,
+                        };
+                      }, true);
+                    }}
+                  />
+                </div>
+              </>
+            )}
           </>
         )}
 

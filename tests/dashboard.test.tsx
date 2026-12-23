@@ -202,15 +202,17 @@ describe("Pages.dev path URLs and coming-soon states", () => {
   it("BillingSettings renders a clean coming-soon state when billing is unavailable", () => {
     const html = render(<BillingSettings plan="free" billingAvailable={false} />);
     expect(html).toContain("Free plan");
-    expect(html).toContain("Paid plans are coming soon. Your Free page works now.");
+    expect(html).toContain("Paid plans are coming soon. Your Free page works now with all 9 themes included.");
     expect(html).not.toContain(">Upgrade to Pro<");
     expect(html).not.toContain("Manage Subscription");
     expect(html).not.toContain(legacyDomain);
   });
 
-  it("BillingSettings keeps the upgrade button when billing is available", () => {
+  it("BillingSettings renders open-access copy with zero stale Pro upgrade copy", () => {
     const html = render(<BillingSettings plan="free" billingAvailable={true} />);
-    expect(html).toContain("Upgrade to Pro");
+    expect(html).toContain("all 9 themes included");
+    expect(html).not.toContain("Upgrade to Pro");
+    expect(html).not.toContain("Manage Subscription");
   });
 
   it("DomainSettings free coming-soon state explains Pro domains and shows the /p/ page address", () => {
