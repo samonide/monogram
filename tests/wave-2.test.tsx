@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "preact-render-to-string";
+
+vi.mock("astro:middleware", () => ({
+  defineMiddleware: (fn: unknown) => fn,
+}));
 import { resolvePostAuthRedirect } from "../src/lib/auth/auth-flow";
 import { GET as getRobots } from "../src/pages/robots.txt";
 import { GET as getSitemap } from "../src/pages/sitemap.xml";
@@ -13,6 +17,8 @@ import {
   buildDefaultPreviewProfile,
 } from "../src/themes/registry";
 import { computeProfileDiff } from "../src/components/editor/editor-history";
+import { resolveMissingSlug } from "../src/lib/cache/tenant-resolver";
+import { createOnRequest } from "../src/middleware";
 import { makeValidProfile } from "./fixtures";
 
 describe("Wave 2 post-auth redirect & next=/dashboard/editor handoff", () => {
@@ -115,6 +121,56 @@ describe("Wave 2 SEO endpoints & BaseLayout/Dashboard meta", () => {
     const tenantSrc = readFileSync(new URL("../src/pages/_tenant.astro", import.meta.url), "utf8");
     expect(tenantSrc).toContain("#09090B");
     expect(tenantSrc).toContain("Claim this handle");
+    expect(tenantSrc).toContain("resolveMissingSlug(tenant, Astro.url.pathname)");
+  });
+
+  it("resolves missingSlug after middleware /tenant rewrite and rejects invalid/reserved slugs", async () => {
+    const mw = createOnRequest();
+
+    let rewrittenPath = "";
+    let capturedTenant: Parameters<typeof resolveMissingSlug>[0];
+    const locals: Record<string, unknown> = {
+      runtime: { env: { APP_HOST: "monogram-cv.pages.dev" } },
+    };
+    const res = await mw(
+      {
+        request: new Request("https://monogram-cv.pages.dev/p/nonexistent-handle-w2", {
+          headers: { host: "monogram-cv.pages.dev" },
+        }),
+        url: new URL("https://monogram-cv.pages.dev/p/nonexistent-handle-w2"),
+        locals,
+      } as unknown as Parameters<typeof mw>[0],
+      (async (path?: string) => {
+        rewrittenPath = path ?? "";
+        capturedTenant = locals.tenant as Parameters<typeof resolveMissingSlug>[0];
+        return new Response("ok", { status: 404 });
+      }) as unknown as Parameters<typeof mw>[1],
+    );
+
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).status).toBe(404);
+    expect(rewrittenPath).toBe("/tenant");
+    // Post-rewrite Astro.url.pathname is "/tenant", NOT "/p/<slug>"
+    expect(resolveMissingSlug(capturedTenant, rewrittenPath)).toBe("nonexistent-handle-w2");
+
+    // Subdomain 404 also preserves valid slug
+    expect(
+      resolveMissingSlug(
+        { status: "not_found", source: "kv-tombstone", hostname: "alice-smith.monogram-cv.pages.dev", slug: "alice-smith" },
+        "/tenant",
+      ),
+    ).toBe("alice-smith");
+
+    // Reserved & invalid slugs fall back to null ("Create your page" -> /wizard)
+    for (const bad of ["admin", "dashboard", "api", "a--", "-lead", "trail-", "a".repeat(40), "../etc"]) {
+      expect(
+        resolveMissingSlug(
+          { status: "not_found", source: "d1", hostname: "monogram-cv.pages.dev", slug: bad },
+          "/tenant",
+        ),
+      ).toBeNull();
+    }
+    expect(resolveMissingSlug(undefined, "/tenant")).toBeNull();
   });
 });
 

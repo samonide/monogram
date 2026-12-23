@@ -3,6 +3,7 @@ import { DEFAULT_APP_HOST, normalizeHost } from "../routing/host";
 import { TOMBSTONE_TTL_SECONDS } from "../repos/kv-cache-store";
 import {
   PortfolioSchemaV1,
+  validateSlug,
   type Plan,
   type PortfolioSchemaV1 as PortfolioProfile,
   type ThemeId,
@@ -124,6 +125,19 @@ function subdomainSlug(hostname: string, appHost: string): string | null {
   if (!hostname.endsWith(suffix)) return null;
   const slug = hostname.slice(0, -suffix.length);
   return slug && !slug.includes(".") ? slug : null;
+}
+
+export function resolveMissingSlug(
+  tenant: TenantResolution | undefined,
+  pathname: string,
+): string | null {
+  const candidate =
+    tenant?.status === "not_found" && tenant.slug
+      ? tenant.slug
+      : (pathname.match(/^\/p\/([^/]+)\/?$/)?.[1] ?? null);
+  if (!candidate) return null;
+  const checked = validateSlug(candidate);
+  return checked.ok ? checked.slug : null;
 }
 
 export async function resolveTenantByHost(

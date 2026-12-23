@@ -1,5 +1,6 @@
 ---
-import { DEFAULT_THEME_ID, validateSlug } from "../lib/schema/portfolio";
+import { DEFAULT_THEME_ID } from "../lib/schema/portfolio";
+import { resolveMissingSlug } from "../lib/cache/tenant-resolver";
 import type { PortfolioSchemaV1 } from "../lib/schema/portfolio";
 import { THEME_REGISTRY } from "../themes/registry";
 import { buildPersonJsonLd, buildSeoMeta, serializeJsonLd } from "../themes/seo";
@@ -95,9 +96,7 @@ const kv = runtimeEnv?.KV as
       put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
     }
   | undefined;
-const requestedSlugMatch = Astro.url.pathname.match(/^\/p\/([^/]+)\/?$/);
-const requestedSlugCheck = requestedSlugMatch ? validateSlug(requestedSlugMatch[1]) : null;
-const missingSlug = requestedSlugCheck?.ok ? requestedSlugCheck.slug : null;
+const missingSlug = resolveMissingSlug(tenant, Astro.url.pathname);
 const missingCtaHref = missingSlug
   ? `https://${DEFAULT_APP_HOST}/sign-up?handle=${encodeURIComponent(missingSlug)}`
   : `https://${DEFAULT_APP_HOST}/wizard`;
