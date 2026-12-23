@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { DomainRecord, PortfolioRecord, UserRecord } from "../../lib/repos/types";
 import { deriveMonogramInitials } from "../../lib/presets/roles";
 import {
@@ -140,6 +140,128 @@ function NavIcon({ id }: { id: DashboardTab }) {
   }
 }
 
+export const UNREAD_INQUIRIES_POLL_MS = 30_000;
+
+interface UnreadRefreshOptions {
+  fetchImpl?: typeof fetch;
+  win?: Pick<Window, "addEventListener" | "removeEventListener" | "setInterval" | "clearInterval">;
+  doc?: Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">;
+  intervalMs?: number;
+  getEpoch?: () => number;
+  onCount: (count: number) => void;
+}
+
+/**
+ * Keeps the sidebar Inquiries unread badge live while /dashboard stays open:
+ * fetches immediately, refetches on window focus / visible visibilitychange,
+ * polls every 30s only while visible, aborts overlapping requests, and skips
+ * stale responses when a newer local unread count arrived via onUnreadChange.
+ */
+export function subscribeUnreadInquiriesRefresh({
+  fetchImpl = fetch,
+  win = typeof window !== "undefined" ? window : undefined,
+  doc = typeof document !== "undefined" ? document : undefined,
+  intervalMs = UNREAD_INQUIRIES_POLL_MS,
+  getEpoch = () => 0,
+  onCount,
+}: UnreadRefreshOptions): () => void {
+  let disposed = false;
+  let activeController: AbortController | null = null;
+  let timer: number | null = null;
+
+  const isVisible = () => !doc || doc.visibilityState !== "hidden";
+
+  const stopPolling = () => {
+    if (timer !== null && win) {
+      win.clearInterval(timer);
+    }
+    timer = null;
+  };
+
+  const abortInFlight = () => {
+    if (activeController) {
+      activeController.abort();
+      activeController = null;
+    }
+  };
+
+  const refresh = () => {
+    if (disposed || !isVisible()) return;
+    abortInFlight();
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    activeController = controller;
+    const startEpoch = getEpoch();
+
+    void Promise.resolve(
+      fetchImpl("/api/inquiries", {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+        signal: controller?.signal,
+      }),
+    )
+      .then((res) =>
+        res.ok
+          ? (res.json() as Promise<{ inquiries?: Array<{ status?: string }> }>)
+          : null,
+      )
+      .then((data) => {
+        if (
+          disposed ||
+          controller?.signal.aborted ||
+          getEpoch() !== startEpoch ||
+          !Array.isArray(data?.inquiries)
+        ) {
+          return;
+        }
+        onCount(data.inquiries.filter((row) => row.status === "unread").length);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (activeController === controller) activeController = null;
+      });
+  };
+
+  const syncPolling = () => {
+    if (!win) return;
+    if (!isVisible()) {
+      stopPolling();
+      return;
+    }
+    if (timer === null) {
+      timer = win.setInterval(refresh, intervalMs);
+    }
+  };
+
+  const onFocus = () => {
+    if (!isVisible()) return;
+    syncPolling();
+    refresh();
+  };
+
+  const onVisibilityChange = () => {
+    if (isVisible()) {
+      syncPolling();
+      refresh();
+    } else {
+      stopPolling();
+      abortInFlight();
+    }
+  };
+
+  refresh();
+  syncPolling();
+  win?.addEventListener("focus", onFocus);
+  doc?.addEventListener("visibilitychange", onVisibilityChange);
+
+  return () => {
+    disposed = true;
+    stopPolling();
+    abortInFlight();
+    win?.removeEventListener("focus", onFocus);
+    doc?.removeEventListener("visibilitychange", onVisibilityChange);
+  };
+}
+
 export function DashboardApp({
   appHost = DEFAULT_APP_HOST,
   authenticated = false,
@@ -181,6 +303,12 @@ export function DashboardApp({
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [unreadInquiries, setUnreadInquiries] = useState(0);
+  const unreadEpochRef = useRef(0);
+
+  const handleUnreadChange = useCallback((count: number) => {
+    unreadEpochRef.current += 1;
+    setUnreadInquiries(count);
+  }, []);
 
   const applyPortfolio = (
     nextPortfolio: PortfolioRecord,
@@ -262,17 +390,10 @@ export function DashboardApp({
 
   useEffect(() => {
     if (!authenticated || status !== "ready" || typeof fetch !== "function") return;
-    let active = true;
-    fetch("/api/inquiries", { credentials: "same-origin", headers: { Accept: "application/json" } })
-      .then((res) => (res.ok ? (res.json() as Promise<{ inquiries?: Array<{ status?: string }> }>) : null))
-      .then((data) => {
-        if (!active || !Array.isArray(data?.inquiries)) return;
-        setUnreadInquiries(data.inquiries.filter((row) => row.status === "unread").length);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
+    return subscribeUnreadInquiriesRefresh({
+      getEpoch: () => unreadEpochRef.current,
+      onCount: setUnreadInquiries,
+    });
   }, [authenticated, status, tab]);
 
   const handleOnboardingCreated = (payload: {
@@ -848,7 +969,7 @@ export function DashboardApp({
   const inquiriesTab = (
     <DashboardInquiries
       enabled={Boolean(profile?.inquiry?.enabled)}
-      onUnreadChange={setUnreadInquiries}
+      onUnreadChange={handleUnreadChange}
     />
   );
 

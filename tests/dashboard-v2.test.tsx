@@ -26,7 +26,12 @@ import {
 import { ThemeGallery } from "../src/components/dashboard/ThemeGallery";
 import { AnalyticsSeoPanel } from "../src/components/dashboard/AnalyticsSeoPanel";
 import { OnboardingFlow } from "../src/components/dashboard/OnboardingFlow";
-import { DASHBOARD_TABS, DashboardApp } from "../src/components/dashboard/DashboardApp";
+import {
+  DASHBOARD_TABS,
+  DashboardApp,
+  UNREAD_INQUIRIES_POLL_MS,
+  subscribeUnreadInquiriesRefresh,
+} from "../src/components/dashboard/DashboardApp";
 import { makeValidProfile, makeWorkItems } from "./fixtures";
 
 const noop = () => undefined;
@@ -317,5 +322,132 @@ describe("GET /api/analytics auth & user scoping", () => {
     const portfolioQuery = boundQueries.find((q) => q.sql.includes("portfolios"));
     expect(portfolioQuery).toBeDefined();
     expect(portfolioQuery?.params).toContain("user_owner");
+  });
+});
+
+describe("DashboardApp live unread inquiries badge refresh", () => {
+  it("refreshes on mount, window focus, visible visibilitychange, and 30s polling, and cleans up on unmount", async () => {
+    vi.useFakeTimers();
+    try {
+      const winListeners = new Map<string, Set<EventListener>>();
+      const docListeners = new Map<string, Set<EventListener>>();
+      let visibilityState: DocumentVisibilityState = "visible";
+
+      const win = {
+        addEventListener(type: string, fn: EventListener) {
+          if (!winListeners.has(type)) winListeners.set(type, new Set());
+          winListeners.get(type)!.add(fn);
+        },
+        removeEventListener(type: string, fn: EventListener) {
+          winListeners.get(type)?.delete(fn);
+        },
+        setInterval: (fn: TimerHandler, ms?: number) => setInterval(fn, ms),
+        clearInterval: (id: ReturnType<typeof setInterval>) => clearInterval(id),
+      };
+      const doc = {
+        get visibilityState() {
+          return visibilityState;
+        },
+        addEventListener(type: string, fn: EventListener) {
+          if (!docListeners.has(type)) docListeners.set(type, new Set());
+          docListeners.get(type)!.add(fn);
+        },
+        removeEventListener(type: string, fn: EventListener) {
+          docListeners.get(type)?.delete(fn);
+        },
+      };
+
+      let unreadCount = 0;
+      const fetchSpy = vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          inquiries: Array.from({ length: unreadCount }, () => ({ status: "unread" })),
+        }),
+      }));
+      const seenCounts: number[] = [];
+
+      const flush = async () => {
+        for (let i = 0; i < 6; i += 1) await Promise.resolve();
+      };
+
+      const stop = subscribeUnreadInquiriesRefresh({
+        fetchImpl: fetchSpy as unknown as typeof fetch,
+        win: win as unknown as Window,
+        doc: doc as unknown as Document,
+        onCount: (n) => seenCounts.push(n),
+      });
+      await flush();
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(seenCounts).toEqual([0]);
+
+      // Window focus triggers refresh
+      unreadCount = 1;
+      for (const fn of winListeners.get("focus") ?? []) fn(new Event("focus"));
+      await flush();
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(seenCounts).toEqual([0, 1]);
+
+      // Hidden stops polling and skips refetch
+      visibilityState = "hidden";
+      for (const fn of docListeners.get("visibilitychange") ?? []) fn(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(UNREAD_INQUIRIES_POLL_MS * 2);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+      // Returning visible refetches and resumes 30s polling
+      unreadCount = 2;
+      visibilityState = "visible";
+      for (const fn of docListeners.get("visibilitychange") ?? []) fn(new Event("visibilitychange"));
+      await flush();
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+      expect(seenCounts).toEqual([0, 1, 2]);
+
+      unreadCount = 3;
+      await vi.advanceTimersByTimeAsync(UNREAD_INQUIRIES_POLL_MS);
+      await flush();
+      expect(fetchSpy).toHaveBeenCalledTimes(4);
+      expect(seenCounts).toEqual([0, 1, 2, 3]);
+
+      // Cleanup removes listeners and clears polling interval
+      stop();
+      expect(winListeners.get("focus")?.size ?? 0).toBe(0);
+      expect(docListeners.get("visibilitychange")?.size ?? 0).toBe(0);
+      await vi.advanceTimersByTimeAsync(UNREAD_INQUIRIES_POLL_MS * 2);
+      expect(fetchSpy).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ignores stale in-flight responses when local onUnreadChange updates the epoch", async () => {
+    let epoch = 0;
+    let resolveStale!: (value: unknown) => void;
+    const seenCounts: number[] = [];
+
+    const fetchSpy = vi.fn(
+      (_url: RequestInfo | URL, init?: RequestInit) =>
+        new Promise((resolve) => {
+          resolveStale = () => resolve({
+            ok: true,
+            json: async () => ({
+              inquiries: [{ status: "unread" }, { status: "unread" }, { status: "unread" }],
+            }),
+          });
+          void init?.signal;
+        }),
+    );
+
+    const stop = subscribeUnreadInquiriesRefresh({
+      fetchImpl: fetchSpy as unknown as typeof fetch,
+      getEpoch: () => epoch,
+      onCount: (n) => seenCounts.push(n),
+    });
+
+    // Simulate DashboardInquiries updating live count while fetch is still in flight
+    epoch += 1;
+    resolveStale(undefined);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(seenCounts).toEqual([]);
+    stop();
   });
 });
