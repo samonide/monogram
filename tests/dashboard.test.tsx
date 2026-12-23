@@ -44,9 +44,17 @@ function renderEditor() {
 }
 
 describe("DashboardApp SSR", () => {
-  it("renders the dashboard tabs in order, without Subscription or the old Page tab", () => {
+  it("renders the 7 SaaS dashboard tabs in order, without Subscription or the old Page tab", () => {
     const html = render(<DashboardApp appHost="monogram-cv.pages.dev" authenticated={true} />);
-    for (const label of ["Overview", "Editor", "Inquiries", "Domains", "Account"]) {
+    for (const label of [
+      "Overview",
+      "Visual Editor",
+      "Themes Gallery",
+      "Inquiries",
+      "Analytics &amp; SEO",
+      "Domains",
+      "Account",
+    ]) {
       expect(html).toContain(label);
     }
     expect(html).not.toContain(">Subscription<");
@@ -55,11 +63,15 @@ describe("DashboardApp SSR", () => {
     expect(DASHBOARD_TABS.map((item) => item.id)).toEqual([
       "overview",
       "editor",
+      "themes",
       "inquiries",
+      "analytics",
       "domains",
       "account",
     ]);
     expect(parseDashboardTab("editor")).toBe("editor");
+    expect(parseDashboardTab("themes")).toBe("themes");
+    expect(parseDashboardTab("analytics")).toBe("analytics");
     expect(parseDashboardTab("inquiries")).toBe("inquiries");
     expect(parseDashboardTab("subscription")).toBe("overview");
     expect(parseDashboardTab("bogus")).toBe("overview");
@@ -165,7 +177,6 @@ describe("Pages.dev path URLs and coming-soon states", () => {
     expect(source).toContain("DEFAULT_APP_HOST");
     expect(source).toContain("buildPortfolioUrl(slug, appHost, devPort)");
     expect(source).toContain("buildPortfolioPath(");
-    expect(source).toContain("billingAvailable = true");
     expect(source).toContain("domainsAvailable = true");
     expect(source).not.toContain("Upgrade to Pro");
     expect(source).not.toContain("Manage subscription");

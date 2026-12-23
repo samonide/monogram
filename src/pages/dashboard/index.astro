@@ -36,7 +36,9 @@ if (tabParam === "subscription") {
   return Astro.redirect("/dashboard?tab=overview", 302);
 }
 const initialTab =
+  tabParam === "themes" ||
   tabParam === "inquiries" ||
+  tabParam === "analytics" ||
   tabParam === "domains" ||
   tabParam === "account"
     ? tabParam

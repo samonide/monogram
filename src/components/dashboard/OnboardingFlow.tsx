@@ -309,9 +309,8 @@ function OnboardingDialog({
       : "name@example.com";
 
   useEffect(() => {
-    if (plan !== "free") return;
     const meta = THEME_REGISTRY[selectedThemeId];
-    if (!meta || meta.tier === "pro") {
+    if (!meta) {
       setSelectedThemeId(recommendedThemeFor(preset ?? "general", plan));
     }
   }, [plan, preset, selectedThemeId]);
@@ -489,7 +488,6 @@ function OnboardingDialog({
   const selectTheme = (themeId: ThemeId) => {
     const meta = THEME_REGISTRY[themeId];
     if (!meta) return;
-    if (plan === "free" && meta.tier === "pro") return;
     setSelectedThemeId(themeId);
   };
 

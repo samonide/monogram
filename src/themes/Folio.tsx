@@ -67,9 +67,6 @@ export function Folio({
   const hasPublications = publications.length > 0;
   const hasTestimonials = testimonials.length > 0;
   const hasFaq = faq.length > 0;
-  const hasSide = hasAbout || hasHighlights || hasServices;
-  const hasChron =
-    hasWork || hasCredentials || hasPublications || hasTestimonials || hasFaq;
 
   const presentKeys: string[] = [];
   if (hasAbout) presentKeys.push("about");

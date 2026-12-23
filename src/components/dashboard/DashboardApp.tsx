@@ -5,6 +5,7 @@ import { deriveMonogramInitials } from "../../lib/presets/roles";
 import type {
   Plan,
   PortfolioSchemaV1 as PortfolioProfile,
+  ThemeId,
 } from "../../lib/schema/portfolio";
 import {
   DEFAULT_APP_HOST,
@@ -18,21 +19,16 @@ import {
   type WizardDraftLike,
 } from "../console/onboarding-claim";
 import { createOnboardingDeps, fetchJson } from "../console/onboarding-client";
-import type { BillingPeriodEnd } from "../console/BillingSettings";
 import {
   DomainSettings,
-  domainStatusLabel,
-  domainSslStatusLabel,
   type DomainSettingsDomain,
 } from "../console/DomainSettings";
 import { QrModal } from "../console/QrModal";
-import {
-  cleanPortfolioDraft,
-  validatePortfolioDraft,
-  type DraftValidationError,
-  type EditorSection,
-} from "../console/portfolio-draft";
+import { cleanPortfolioDraft } from "../console/portfolio-draft";
 import { DashboardInquiries } from "./DashboardInquiries";
+import { DashboardOverview } from "./DashboardOverview";
+import { ThemeGallery } from "./ThemeGallery";
+import { AnalyticsSeoPanel } from "./AnalyticsSeoPanel";
 import { OnboardingFlow } from "./OnboardingFlow";
 import { MonogramAvatar } from "../../themes/components/MonogramAvatar";
 import { THEME_REGISTRY } from "../../themes/registry";
@@ -51,7 +47,9 @@ type DashboardStatus = "loading" | "ready" | "empty" | "conflict" | "error";
 export type DashboardTab =
   | "overview"
   | "editor"
+  | "themes"
   | "inquiries"
+  | "analytics"
   | "domains"
   | "account";
 
@@ -60,10 +58,12 @@ export const DASHBOARD_TABS: ReadonlyArray<{
   label: string;
   hint: string;
 }> = [
-  { id: "overview", label: "Overview", hint: "Status at a glance" },
-  { id: "editor", label: "Editor", hint: "Visual editor & preview" },
+  { id: "overview", label: "Overview", hint: "Status & checklist" },
+  { id: "editor", label: "Visual Editor", hint: "Open Studio" },
+  { id: "themes", label: "Themes Gallery", hint: "All 9 themes" },
   { id: "inquiries", label: "Inquiries", hint: "Messages from your page" },
-  { id: "domains", label: "Domains", hint: "Custom domain" },
+  { id: "analytics", label: "Analytics & SEO", hint: "Views & social card" },
+  { id: "domains", label: "Domains", hint: "Handle, QR & domain" },
   { id: "account", label: "Account", hint: "Sign-in and profile" },
 ];
 
@@ -72,12 +72,7 @@ export function parseDashboardTab(raw: string | null | undefined): DashboardTab 
   return match ? match.id : "overview";
 }
 
-type ConsoleUserLike = Partial<UserRecord> & {
-  subscriptionStatus?: string | null;
-  currentPeriodEnd?: BillingPeriodEnd;
-  hasCustomerPortal?: boolean;
-  billingProvider?: string | null;
-};
+type ConsoleUserLike = Partial<UserRecord>;
 
 function signOut(): void {
   void fetch("/api/auth/sign-out", { method: "POST", credentials: "same-origin" })
@@ -98,7 +93,7 @@ export function DashboardApp({
   isAdmin = false,
   initialTab = "overview",
   initialHandle = null,
-  billingAvailable = true,
+  billingAvailable: _billingAvailable = true,
   domainsAvailable = true,
 }: DashboardAppProps) {
   const [status, setStatus] = useState<DashboardStatus>("loading");
@@ -109,12 +104,6 @@ export function DashboardApp({
   const [profile, setProfile] = useState<PortfolioProfile | null>(null);
   const [savedProfile, setSavedProfile] = useState<PortfolioProfile | null>(null);
   const [dirty, setDirty] = useState(false);
-  const [activeSection, setActiveSection] = useState<EditorSection>("identity");
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [focusFieldId, setFocusFieldId] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [publishing, setPublishing] = useState(false);
-  const [savedFlash, setSavedFlash] = useState(false);
   const [slug, setSlug] = useState("");
   const [slugInput, setSlugInput] = useState("");
   const [isPublished, setIsPublished] = useState(false);
@@ -123,7 +112,6 @@ export function DashboardApp({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showQr, setShowQr] = useState(false);
-  const [showAddressEditor, setShowAddressEditor] = useState(false);
   const [copied, setCopied] = useState(false);
   const [conflict, setConflict] = useState<{
     draft: WizardDraftLike;
@@ -155,8 +143,6 @@ export function DashboardApp({
       setProfile(nextProfile);
       setSavedProfile(structuredClone(nextProfile));
       setDirty(false);
-      setFieldErrors({});
-      setSavedFlash(false);
     }
     setStatus("ready");
   };
@@ -268,12 +254,6 @@ export function DashboardApp({
   }, []);
 
   useEffect(() => {
-    if (!savedFlash || typeof window === "undefined") return;
-    const timer = window.setTimeout(() => setSavedFlash(false), 3000);
-    return () => window.clearTimeout(timer);
-  }, [savedFlash]);
-
-  useEffect(() => {
     if (!dirty || typeof window === "undefined") return;
     const handler = (event: BeforeUnloadEvent) => {
       event.preventDefault();
@@ -282,15 +262,6 @@ export function DashboardApp({
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
-
-  useEffect(() => {
-    if (!focusFieldId || typeof document === "undefined") return;
-    const target =
-      document.getElementById(focusFieldId) ??
-      document.getElementById(`editor-tab-${activeSection}`);
-    target?.focus();
-    setFocusFieldId(null);
-  }, [focusFieldId, activeSection]);
 
   const runAction = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -307,8 +278,6 @@ export function DashboardApp({
   const discardDraft = () => {
     if (savedProfile) setProfile(structuredClone(savedProfile));
     setDirty(false);
-    setFieldErrors({});
-    setSavedFlash(false);
   };
 
   const syncTabUrl = (nextTab: DashboardTab) => {
@@ -351,102 +320,33 @@ export function DashboardApp({
     return body.portfolio as PortfolioRecord;
   };
 
-  const presentValidationErrors = (errors: DraftValidationError[], message: string) => {
-    const map: Record<string, string> = {};
-    for (const item of errors) {
-      if (!map[item.fieldId]) map[item.fieldId] = item.message;
-    }
-    setFieldErrors(map);
-    setError(message);
-    const first = errors[0];
-    if (first) {
-      setActiveSection(first.section);
-      setFocusFieldId(first.fieldId);
-    }
-  };
-
-  const handleProfileChange = (next: PortfolioProfile) => {
+  const applyThemeFromGallery = async (themeId: ThemeId): Promise<void> => {
+    if (!profile) return;
+    const prev = structuredClone(profile);
+    const next: PortfolioProfile = {
+      ...structuredClone(profile),
+      theme: {
+        ...profile.theme,
+        id: themeId,
+        accentColor: THEME_REGISTRY[themeId].defaultAccent,
+      },
+    };
     setProfile(next);
-    setDirty(true);
-    setFieldErrors({});
-    setSavedFlash(false);
-    setError(null);
-  };
-
-  const saveDraft = async (): Promise<boolean> => {
-    if (!profile || saving || publishing) return false;
-    const validationErrors = validatePortfolioDraft(profile);
-    if (validationErrors.length) {
-      presentValidationErrors(validationErrors, "Fix the highlighted fields before saving.");
-      return false;
-    }
-    const cleaned = cleanPortfolioDraft(profile);
-    setSaving(true);
     setError(null);
     try {
-      const updated = await persistDraft(cleaned);
+      const updated = await persistDraft(cleanPortfolioDraft(next));
       applyPortfolio(updated, { plan } as UserRecord, undefined, { syncDraft: true });
-      setSavedFlash(true);
-      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save your draft.");
-      return false;
-    } finally {
-      setSaving(false);
+      setProfile(prev);
+      throw err;
     }
   };
 
-  const publish = async (): Promise<void> => {
-    if (!profile || saving || publishing) return;
-    const validationErrors = validatePortfolioDraft(profile);
-    if (validationErrors.length) {
-      presentValidationErrors(validationErrors, "Fix the highlighted fields before publishing.");
-      return;
-    }
-    const cleaned = cleanPortfolioDraft(profile);
-    setPublishing(true);
-    setError(null);
-    try {
-      await persistDraft(cleaned);
-      const { status: code, body } = await fetchJson("/api/portfolio/publish", {
-        method: "POST",
-      });
-      if (code !== 200) {
-        throw new Error(String(body.error ?? "Could not publish."));
-      }
-      const published = body.portfolio as PortfolioRecord;
-      applyPortfolio(published, { plan } as UserRecord, undefined, { syncDraft: true });
-      setNotice(
-        `Published at ${String(body.liveUrl ?? buildPortfolioUrl(published.slug, appHost))}`,
-      );
-    } catch (err) {
-      // Keep the draft and dirty flag so the user can retry.
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Could not publish. Your draft is kept — please try again.",
-      );
-    } finally {
-      setPublishing(false);
-    }
-  };
-
-  const unpublish = () => {
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm("Unpublish your site? Your draft is kept.")
-    ) {
-      return;
-    }
-    return runAction(async () => {
-      const { status: code, body } = await fetchJson("/api/portfolio/unpublish", {
-        method: "POST",
-      });
-      if (code !== 200) throw new Error(String(body.error ?? "Could not unpublish."));
-      const updated = body.portfolio as PortfolioRecord;
-      applyPortfolio(updated, { plan } as UserRecord, undefined, { syncDraft: false });
-      setNotice("Unpublished — your draft is kept, the public site is down.");
-    });
+  const saveSeoFromPanel = async (seo: PortfolioProfile["seo"]): Promise<void> => {
+    if (!profile) return;
+    const next: PortfolioProfile = { ...structuredClone(profile), seo };
+    const updated = await persistDraft(cleanPortfolioDraft(next));
+    applyPortfolio(updated, { plan } as UserRecord, undefined, { syncDraft: true });
   };
 
   const renameSlug = () =>
@@ -460,7 +360,6 @@ export function DashboardApp({
       if (code !== 200) throw new Error(String(body.error ?? "Could not change your page address."));
       const updated = body.portfolio as PortfolioRecord;
       applyPortfolio(updated, { plan } as UserRecord, undefined, { syncDraft: false });
-      setShowAddressEditor(false);
       setNotice(
         updated.isPublished
           ? `Your site moved to ${appHost}${buildPortfolioPath(nextSlug)} — the old address now returns 404.`
@@ -499,7 +398,6 @@ export function DashboardApp({
       ? buildTenantBaseUrl(activeDomain, devPort)
       : buildPortfolioUrl(slug, appHost, devPort)
     : "";
-  const pageTitle = profile?.identity.fullName ?? "Your page";
   const accountName =
     accountUser?.name?.trim() || profile?.identity.fullName || email || "Your account";
   const accountAvatar = profile?.identity.avatar ?? {
@@ -769,136 +667,81 @@ export function DashboardApp({
     );
   }
 
-  const planLabel = plan === "pro" ? "Pro" : "Free";
   const statusLabel = isPublished ? "Live" : "Draft";
-  const domainSummary = domain
-    ? `${domainStatusLabel(domain.status)} · ${domainSslStatusLabel(domain.sslStatus)}`
-    : `Using your ${appHost} page address.`;
 
-  const overview = (
-    <div class="space-y-6">
-      <section class="rounded-[28px] border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgb(26_23_20/0.04)] sm:p-8">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <div class="min-w-0">
-            <p class="mk-eyebrow">Your page</p>
-            <h1 class="mk-display mt-2 text-[34px] font-extrabold leading-[1.08] tracking-[-0.025em] text-slate-900 sm:text-[42px]">
-              {pageTitle}
-            </h1>
-            <p class="mt-1 flex flex-wrap items-center gap-2 font-mono text-sm font-semibold text-slate-700">
-              <span class="break-all">{appHost}{buildPortfolioPath(slug)}</span>
-              <span
-                class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                  isPublished ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-[var(--mk-body)]"
-                }`}
-              >
-                {statusLabel}
-              </span>
-            </p>
-            <div class="mt-3 inline-flex items-center gap-2 rounded-full bg-[var(--mk-accent-soft)] px-3 py-1.5 text-[12px] font-semibold text-[var(--mk-accent-strong)]">
-              <span class="h-2 w-2 rounded-full bg-[var(--mk-accent)]" aria-hidden="true" />
-              {profile ? THEME_REGISTRY[profile.theme.id]?.name ?? profile.theme.id : "Theme"}
-            </div>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => changeTab("editor")}
-              class={primaryBtn}
-            >
-              Edit page
-            </button>
-            {isPublished && liveUrl && (
-              <a href={liveUrl} target="_blank" rel="noreferrer" class={secondaryBtn}>
-                View live
-              </a>
-            )}
-          </div>
-        </div>
+  const overview = profile ? (
+    <DashboardOverview
+      profile={profile}
+      slug={slug}
+      appHost={appHost}
+      liveUrl={liveUrl}
+      isPublished={isPublished}
+      customDomain={activeDomain}
+      onCopyUrl={() => void copyUrl()}
+      copied={copied}
+      onOpenQr={() => setShowQr(true)}
+      onNavigateTab={(next) => changeTab(next)}
+    />
+  ) : null;
 
-        <div class="mt-5 flex flex-wrap gap-2">
-          <button type="button" onClick={() => void copyUrl()} class={secondaryBtn}>
-            {copied ? "Copied ✓" : "Copy URL"}
-          </button>
-          <button type="button" onClick={() => setShowQr(true)} class={secondaryBtn}>
-            QR code
-          </button>
-          <button
-            type="button"
-            aria-expanded={showAddressEditor}
-            onClick={() => setShowAddressEditor((open) => !open)}
-            class={secondaryBtn}
-          >
-            Change address
-          </button>
-        </div>
-
-        {showAddressEditor && (
-          <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <label class="block text-sm font-semibold text-slate-700" for="overview-page-address">
-              Page address
-            </label>
-            <div class="mt-2 flex flex-wrap items-center gap-2">
-              <span class="font-mono text-sm text-slate-500">{appHost}/p/</span>
-              <input
-                id="overview-page-address"
-                class="min-h-[44px] w-52 rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm focus:border-slate-900 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-                value={slugInput}
-                aria-label="Page address handle"
-                onInput={(e) => setSlugInput((e.target as HTMLInputElement).value)}
-              />
-              <button
-                type="button"
-                disabled={busy || slugInput.trim().toLowerCase() === slug}
-                onClick={renameSlug}
-                class={secondaryBtn}
-              >
-                Update handle
-              </button>
-            </div>
-            <p class="mt-2 text-sm text-slate-600">
-              Your page lives at <span class="font-mono">{appHost}{buildPortfolioPath(slug)}</span>. The old address stops working once changed.
-            </p>
-          </div>
-        )}
-      </section>
-
-      <div class="grid gap-6 md:grid-cols-2">
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Visual Editor</p>
-          <p class="mt-2 text-lg font-bold text-slate-900">All 9 editorial themes unlocked</p>
-          <p class="mt-1 text-sm text-slate-600">
-            Reorder sections, switch themes, customize style tokens, and preview live SEO cards.
-          </p>
-          <a
-            href="/dashboard/editor"
-            class={`mt-4 ${primaryBtn}`}
-          >
-            Open Visual Editor
-          </a>
-        </section>
-
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Custom domain</p>
-          <p class="mt-2 break-all text-lg font-bold text-slate-900">
-            {domain ? domain.hostname : `${appHost}${buildPortfolioPath(slug)}`}
-          </p>
-          <p class="mt-1 text-sm text-slate-600">{domainSummary}</p>
-          <button
-            type="button"
-            onClick={() => changeTab("domains")}
-            class={`mt-4 ${secondaryBtn}`}
-          >
-            Manage domains
-          </button>
-        </section>
-      </div>
-    </div>
-  );
+  const themesTab = profile ? (
+    <ThemeGallery profile={profile} onApplyTheme={applyThemeFromGallery} />
+  ) : null;
 
   const inquiriesTab = <DashboardInquiries enabled={Boolean(profile?.inquiry?.enabled)} />;
 
+  const analyticsTab = profile ? (
+    <AnalyticsSeoPanel
+      profile={profile}
+      slug={slug}
+      appHost={appHost}
+      isPublished={isPublished}
+      onSaveSeo={saveSeoFromPanel}
+    />
+  ) : null;
+
   const domainsTab = (
-    <div>
+    <div class="space-y-6">
+      <section class="rounded-2xl border border-[#E7E1D8] bg-white p-5 sm:p-6">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p class="font-mono text-[11px] uppercase tracking-wider text-[#6F665D]">
+              Page Address &amp; Share
+            </p>
+            <h2 class="mt-1 text-lg font-bold text-[#1A1714]">Your Monogram handle</h2>
+            <p class="mt-1 text-sm text-[#57534E]">
+              Share <span class="font-mono text-[#1A1714]">{appHost}{buildPortfolioPath(slug)}</span> or download a crisp QR code.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void copyUrl()} class={secondaryBtn}>
+              {copied ? "Copied ✓" : "Copy URL"}
+            </button>
+            <button type="button" onClick={() => setShowQr(true)} class={primaryBtn}>
+              Share &amp; QR
+            </button>
+          </div>
+        </div>
+        <div class="mt-4 flex flex-wrap items-center gap-2">
+          <span class="font-mono text-sm text-[#6F665D]">{appHost}/p/</span>
+          <input
+            id="domains-page-address"
+            class="min-h-[42px] w-52 rounded-lg border border-[#D6CEC2] bg-[#FAF8F5] px-3 py-2 font-mono text-sm text-[#1A1714] focus:border-[#1A1714] focus:outline-none"
+            value={slugInput}
+            aria-label="Page address handle"
+            onInput={(e) => setSlugInput((e.target as HTMLInputElement).value)}
+          />
+          <button
+            type="button"
+            disabled={busy || slugInput.trim().toLowerCase() === slug}
+            onClick={renameSlug}
+            class={secondaryBtn}
+          >
+            Update handle
+          </button>
+        </div>
+      </section>
+
       <DomainSettings
         plan={plan}
         appHost={appHost}
@@ -937,8 +780,8 @@ export function DashboardApp({
             <dd class="mt-1 break-all font-semibold text-slate-900">{email ?? "Not available"}</dd>
           </div>
           <div>
-            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Plan</dt>
-            <dd class="mt-1 font-semibold text-slate-900">{planLabel}</dd>
+            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Access</dt>
+            <dd class="mt-1 font-semibold text-slate-900">All 9 themes included</dd>
           </div>
           <div>
             <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Page address</dt>
@@ -956,16 +799,12 @@ export function DashboardApp({
         </dl>
 
         <div class="mt-7 flex flex-wrap gap-2 border-t border-slate-100 pt-6">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveSection("identity");
-              changeTab("editor");
-            }}
+          <a
+            href="/dashboard/editor?select=identity"
             class={primaryBtn}
           >
             Edit profile content
-          </button>
+          </a>
           <button type="button" onClick={signOut} class={secondaryBtn}>
             Sign out
           </button>
@@ -990,16 +829,12 @@ export function DashboardApp({
         <p class="mt-5 text-center text-[13px] leading-[1.55] text-slate-600">
           This image appears in your dashboard, account page, and chosen theme. Add a photo or update your monogram in the editor.
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            setActiveSection("identity");
-            changeTab("editor");
-          }}
+        <a
+          href="/dashboard/editor?select=identity"
           class={`mt-5 w-full ${secondaryBtn}`}
         >
           Change profile image
-        </button>
+        </a>
       </aside>
     </div>
   );
@@ -1007,7 +842,9 @@ export function DashboardApp({
   return shell(
     <>
       {tab === "overview" && overview}
+      {tab === "themes" && themesTab}
       {tab === "inquiries" && inquiriesTab}
+      {tab === "analytics" && analyticsTab}
       {tab === "domains" && domainsTab}
       {tab === "account" && accountTab}
     </>,

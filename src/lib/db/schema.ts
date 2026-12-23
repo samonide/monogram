@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type {
   Plan,
   PortfolioSchemaV1,
@@ -122,6 +122,24 @@ export const inquiries = sqliteTable(
   ],
 );
 
+export const portfolioDailyViews = sqliteTable(
+  "portfolio_daily_views",
+  {
+    portfolioId: text("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "cascade" }),
+    day: text("day").notNull(), // YYYY-MM-DD (UTC)
+    views: integer("views").notNull().default(0),
+    topReferrer: text("top_referrer"),
+    updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.portfolioId, table.day] }),
+    index("idx_daily_views_portfolio_day").on(table.portfolioId, table.day),
+  ],
+);
+
+export type PortfolioDailyViewRecord = typeof portfolioDailyViews.$inferSelect;
 export type InquiryRecord = typeof inquiries.$inferSelect;
 export type InquiryStatus = InquiryRecord["status"];
 export type UserRecord = typeof users.$inferSelect;

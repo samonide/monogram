@@ -1,0 +1,210 @@
+import { describe, expect, it } from "vitest";
+import { render } from "preact-render-to-string";
+import {
+  aggregateAnalytics,
+  extractReferrerHost,
+  parseAnalyticsRange,
+  readPortfolioAnalytics,
+  recordPortfolioView,
+  shouldSkipViewTracking,
+  type D1Like,
+} from "../src/lib/api/analytics-service";
+import {
+  computeLaunchChecklist,
+  DashboardOverview,
+} from "../src/components/dashboard/DashboardOverview";
+import { ThemeGallery } from "../src/components/dashboard/ThemeGallery";
+import { AnalyticsSeoPanel } from "../src/components/dashboard/AnalyticsSeoPanel";
+import { OnboardingFlow } from "../src/components/dashboard/OnboardingFlow";
+import { DASHBOARD_TABS, DashboardApp } from "../src/components/dashboard/DashboardApp";
+import { makeValidProfile, makeWorkItems } from "./fixtures";
+
+const noop = () => undefined;
+
+describe("Slice 2 first-party analytics service", () => {
+  it("aggregates daily views, computes delta %, zero-fills gaps, and ranks referrers", () => {
+    const now = new Date("2026-12-23T12:00:00Z");
+    const summary = aggregateAnalytics(
+      [
+        { day: "2026-12-23", views: 20, topReferrer: "x.com" },
+        { day: "2026-12-22", views: 10, topReferrer: "github.com" },
+        { day: "2026-12-10", views: 15, topReferrer: "linkedin.com" }, // previous 14d window
+      ],
+      { total: 4, unread: 2 },
+      "14d",
+      now,
+    );
+
+    expect(summary.range).toBe("14d");
+    expect(summary.dailySeries).toHaveLength(14);
+    expect(summary.totalViews).toBe(45);
+    expect(summary.totalInquiries).toBe(4);
+    expect(summary.unreadInquiries).toBe(2);
+    expect(summary.topReferrers[0]).toEqual({ referrer: "x.com", views: 20 });
+    expect(summary.dailySeries.every((p) => Number.isFinite(p.views) && p.views >= 0)).toBe(true);
+  });
+
+  it("returns clean zero-state fallback when D1 table is unmigrated or throws", async () => {
+    const brokenDb: D1Like = {
+      prepare() {
+        return {
+          bind() {
+            return {
+              async run() {
+                throw new Error("no such table: portfolio_daily_views");
+              },
+              async all() {
+                throw new Error("no such table: portfolio_daily_views");
+              },
+              async first() {
+                throw new Error("no such table: inquiries");
+              },
+            };
+          },
+        };
+      },
+    };
+
+    const summary = await readPortfolioAnalytics(brokenDb, "pf_1", "7d", new Date("2026-12-23T00:00:00Z"));
+    expect(summary.dailySeries).toHaveLength(7);
+    expect(summary.totalViews).toBe(0);
+    expect(summary.viewsDeltaPct).toBeNull();
+    expect(summary.totalInquiries).toBe(0);
+
+    // recordPortfolioView must never throw on missing table
+    const req = new Request("https://monogram-cv.pages.dev/p/jane", {
+      headers: { "user-agent": "Mozilla/5.0" },
+    });
+    await expect(
+      recordPortfolioView(brokenDb, "pf_1", req, "monogram-cv.pages.dev"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("skips bots/prefetch and parses external referrers cleanly", () => {
+    expect(parseAnalyticsRange("30d")).toBe("30d");
+    expect(parseAnalyticsRange("invalid")).toBe("14d");
+
+    const botReq = new Request("https://example.com/", {
+      headers: { "user-agent": "Googlebot/2.1" },
+    });
+    expect(shouldSkipViewTracking(botReq)).toBe(true);
+
+    const prefetchReq = new Request("https://example.com/", {
+      headers: { "user-agent": "Mozilla/5.0", "sec-purpose": "prefetch" },
+    });
+    expect(shouldSkipViewTracking(prefetchReq)).toBe(true);
+
+    const humanReq = new Request("https://monogram-cv.pages.dev/p/jane", {
+      headers: {
+        "user-agent": "Mozilla/5.0",
+        referer: "https://www.linkedin.com/in/someone",
+      },
+    });
+    expect(shouldSkipViewTracking(humanReq)).toBe(false);
+    expect(extractReferrerHost(humanReq, "monogram-cv.pages.dev")).toBe("linkedin.com");
+
+    const selfRef = new Request("https://monogram-cv.pages.dev/p/jane", {
+      headers: { referer: "https://monogram-cv.pages.dev/dashboard" },
+    });
+    expect(extractReferrerHost(selfRef, "monogram-cv.pages.dev")).toBeNull();
+  });
+});
+
+describe("Slice 2 Dashboard components SSR & zero billing/Pro leaks", () => {
+  it("computes the 5-step launch completeness checklist accurately", () => {
+    const profile = makeValidProfile({
+      about: { enabled: true, bio: "Short" },
+      work: { enabled: true, items: makeWorkItems(1) },
+      seo: undefined,
+    });
+    const items = computeLaunchChecklist(profile, false);
+    expect(items).toHaveLength(5);
+    expect(items.find((i) => i.id === "portrait")?.done).toBe(true);
+    expect(items.find((i) => i.id === "bio")?.done).toBe(false);
+    expect(items.find((i) => i.id === "work")?.done).toBe(false);
+    expect(items.find((i) => i.id === "seo")?.done).toBe(false);
+    expect(items.find((i) => i.id === "publish")?.done).toBe(false);
+  });
+
+  it("renders DashboardOverview with live miniature preview, checklist, and zero billing copy", () => {
+    const html = render(
+      <DashboardOverview
+        profile={makeValidProfile()}
+        slug="jane-doe"
+        appHost="monogram-cv.pages.dev"
+        liveUrl="https://monogram-cv.pages.dev/p/jane-doe"
+        isPublished={true}
+        onCopyUrl={noop}
+        copied={false}
+        onOpenQr={noop}
+        onNavigateTab={noop}
+      />,
+    );
+    expect(html).toContain("Open Visual Editor");
+    expect(html).toContain("Launch checklist");
+    expect(html).toContain("14-Day Views");
+    expect(html).toContain("Share &amp; QR");
+    expect(html).not.toContain("Upgrade to Pro");
+    expect(html).not.toContain("Subscription");
+  });
+
+  it("renders ThemeGallery with all 9 themes using real profile data and zero Pro locks", () => {
+    const profile = makeValidProfile();
+    const html = render(
+      <ThemeGallery profile={profile} onApplyTheme={async () => undefined} />,
+    );
+    for (const name of [
+      "Aurelia",
+      "Meridian",
+      "Monograph",
+      "Nocturne",
+      "Folio",
+      "Salon",
+      "Dossier",
+      "Kinetic",
+      "Signal",
+    ]) {
+      expect(html).toContain(name);
+    }
+    expect(html).toContain("Jane Doe");
+    expect(html).not.toContain("Upgrade to Pro");
+    expect(html).not.toContain("Pro only");
+  });
+
+  it("renders AnalyticsSeoPanel with SVG chart and Google + 1.91:1 OpenGraph previews", () => {
+    const html = render(
+      <AnalyticsSeoPanel
+        profile={makeValidProfile()}
+        slug="jane-doe"
+        appHost="monogram-cv.pages.dev"
+        isPublished={false}
+        onSaveSeo={async () => undefined}
+      />,
+    );
+    expect(html).toContain("First-party analytics");
+    expect(html).toContain("Google Search Preview");
+    expect(html).toContain("SEO &amp; OpenGraph preview");
+    expect(html).toContain("<svg");
+  });
+
+  it("renders OnboardingFlow with zero Pro-lock badges or coming-soon locks", () => {
+    const html = render(
+      <OnboardingFlow
+        open={true}
+        plan="free"
+        user={{ name: "Jane Doe", email: "jane@example.com" }}
+        onClose={noop}
+        onCreated={noop}
+      />,
+    );
+    expect(html).not.toContain("Pro — coming soon");
+    expect(html).not.toContain("Free themes are ready now");
+  });
+
+  it("exposes exactly 7 clean tabs in DashboardApp with zero Subscription/Billing UI", () => {
+    expect(DASHBOARD_TABS).toHaveLength(7);
+    const html = render(<DashboardApp appHost="monogram-cv.pages.dev" authenticated={true} />);
+    expect(html).not.toContain("Subscription");
+    expect(html).not.toContain("Upgrade to Pro");
+  });
+});

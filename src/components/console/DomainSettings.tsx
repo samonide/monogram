@@ -69,7 +69,7 @@ export function domainSslStatusLabel(status: string): string {
 }
 
 export function DomainSettings({
-  plan,
+  plan: _plan,
   appHost = DEFAULT_APP_HOST,
   slug,
   domainsAvailable = true,

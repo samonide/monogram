@@ -5,6 +5,7 @@ import { THEME_REGISTRY } from "../themes/registry";
 import { buildPersonJsonLd, buildSeoMeta, serializeJsonLd } from "../themes/seo";
 import { TENANT_INTERACTIVE_SCRIPT } from "../themes/tenant-interactive";
 import { readInquiryFormState, type InquiryFormState } from "../lib/api/inquiry-service";
+import { recordPortfolioView, type D1Like } from "../lib/api/analytics-service";
 import { KvInquiryDraftStore } from "../lib/api/kv-inquiry-store";
 import { DEFAULT_APP_HOST, inquiryActionHost } from "../lib/routing/host";
 import "../styles/global.css";
@@ -69,9 +70,26 @@ const seo = profile ? buildSeoMeta(profile, canonical) : null;
 const jsonLd = profile ? serializeJsonLd(buildPersonJsonLd(profile, canonical)) : null;
 const ogImage = seo?.image ?? null;
 
-const runtimeEnv = (
-  Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
-).runtime?.env;
+const runtimeObj = (
+  Astro.locals as App.Locals & {
+    runtime?: { env?: Partial<Env>; ctx?: { waitUntil?: (p: Promise<unknown>) => void } };
+  }
+).runtime;
+const runtimeEnv = runtimeObj?.env;
+if (tenant?.status === "found" && tenant.portfolioId) {
+  const d1 = runtimeEnv?.DB as unknown as D1Like | undefined;
+  const trackPromise = recordPortfolioView(
+    d1,
+    tenant.portfolioId,
+    Astro.request,
+    host,
+  );
+  if (runtimeObj?.ctx?.waitUntil) {
+    runtimeObj.ctx.waitUntil(trackPromise);
+  } else {
+    void trackPromise;
+  }
+}
 const configuredAppHost =
   runtimeEnv?.APP_HOST?.trim().toLowerCase().replace(/\.$/, "") || DEFAULT_APP_HOST;
 // Pages previews and local dev serve /p/<slug> + /api/inquiries on the
