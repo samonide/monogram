@@ -640,7 +640,8 @@ describe("PreSignupPreview (SSR)", () => {
     for (const theme of Object.values(THEME_REGISTRY)) {
       expect(html).toContain(theme.name);
     }
-    expect(html).toContain("Pro");
+    expect(html).not.toContain(">Pro<");
+    expect(html).toContain("All nine editorial themes are included free.");
     expect(html).toContain("Desktop");
     expect(html).toContain("Mobile");
     // Real theme component rendered live (doctor default = aurelia).

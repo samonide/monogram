@@ -136,15 +136,25 @@ export function HeroMiniEditor() {
     const targetBox = target.getBoundingClientRect();
     if (frameBox.width === 0 || targetBox.width === 0) return null;
     return {
-      top: Math.max(0, targetBox.top - frameBox.top),
-      left: Math.max(0, targetBox.left - frameBox.left),
-      width: Math.min(frameBox.width, targetBox.width),
-      height: Math.min(frameBox.height, targetBox.height),
+      top: Math.max(0, targetBox.top - frameBox.top + frame.scrollTop),
+      left: Math.max(0, targetBox.left - frameBox.left + frame.scrollLeft),
+      width: Math.min(frame.clientWidth || frameBox.width, targetBox.width),
+      height: Math.max(24, targetBox.height),
     };
   };
 
   useEffect(() => {
-    setSelectedRect(measureSectionRect(selectedSection));
+    const rect = measureSectionRect(selectedSection);
+    setSelectedRect(rect);
+    const frame = frameRef.current;
+    if (frame && rect) {
+      const targetTop = Math.max(0, rect.top - 16);
+      if (typeof frame.scrollTo === "function") {
+        frame.scrollTo({ top: targetTop, behavior: "smooth" });
+      } else {
+        frame.scrollTop = targetTop;
+      }
+    }
   }, [selectedSection, themeId, preset, viewport, stageWidth, hiddenSections]);
 
   useEffect(() => {
@@ -361,7 +371,7 @@ export function HeroMiniEditor() {
             onMouseMove={handleCanvasMove}
             onMouseLeave={() => setHoveredSection(null)}
             data-selected-section={selectedSection}
-            class="relative h-[360px] overflow-hidden rounded-xl border border-white/15 bg-white shadow-2xl transition-all duration-200"
+            class="relative h-[360px] overflow-x-hidden overflow-y-auto rounded-xl border border-white/15 bg-white shadow-2xl transition-all duration-200"
             style={{ width: `${frameWidth}px`, maxWidth: "100%" }}
           >
             {/* Per-section Hover Bounding Box */}

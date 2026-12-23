@@ -286,7 +286,7 @@ export function WizardFlow({
     const el = previewStageRef.current;
     if (!el) return;
     const measure = () => {
-      const width = el.getBoundingClientRect().width;
+      const width = el.clientWidth;
       if (width > 0) {
         setPreviewStageWidth(width);
         if (!previewViewportLockedRef.current) {
@@ -1411,43 +1411,44 @@ export function WizardFlow({
           </div>
 
           <div
-            ref={previewStageRef}
-            class="flex justify-center overflow-hidden p-4 sm:p-6"
+            class="overflow-hidden p-4 sm:p-6"
             style={{
               backgroundImage:
                 "radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px)",
               backgroundSize: "16px 16px",
             }}
           >
-            {(() => {
-              const innerWidth = Math.max(220, previewStageWidth - 32);
-              const contentWidth = previewViewport === "mobile" ? 390 : 1200;
-              const boxWidth =
-                previewViewport === "mobile"
-                  ? Math.min(280, innerWidth)
-                  : innerWidth;
-              const scale = Math.min(1, boxWidth / contentWidth);
-              return (
-                <div
-                  class="h-[540px] overflow-hidden rounded-xl border border-[#27272A] bg-white shadow-2xl transition-all duration-200"
-                  style={{ width: `${boxWidth}px`, maxWidth: "100%" }}
-                >
+            <div ref={previewStageRef} class="flex w-full justify-center">
+              {(() => {
+                const innerWidth = Math.max(220, previewStageWidth);
+                const contentWidth = previewViewport === "mobile" ? 390 : 1200;
+                const boxWidth =
+                  previewViewport === "mobile"
+                    ? Math.min(280, innerWidth)
+                    : innerWidth;
+                const scale = Math.min(1, boxWidth / contentWidth);
+                return (
                   <div
-                    class="pointer-events-none select-none origin-top-left"
-                    style={{
-                      width: `${contentWidth}px`,
-                      transform: `scale(${scale})`,
-                    }}
+                    class="h-[540px] overflow-hidden rounded-xl border border-[#27272A] bg-white shadow-2xl transition-all duration-200"
+                    style={{ width: `${boxWidth}px`, maxWidth: "100%" }}
                   >
-                    <LiveThemeComponent
-                      profile={livePreviewProfile}
-                      showBadge={true}
-                      previewAvatarDataUrl={pendingAvatarDataUrl}
-                    />
+                    <div
+                      class="pointer-events-none select-none origin-top-left"
+                      style={{
+                        width: `${contentWidth}px`,
+                        transform: `scale(${scale})`,
+                      }}
+                    >
+                      <LiveThemeComponent
+                        profile={livePreviewProfile}
+                        showBadge={true}
+                        previewAvatarDataUrl={pendingAvatarDataUrl}
+                      />
+                    </div>
                   </div>
-                </div>
-              );
-            })()}
+                );
+              })()}
+            </div>
           </div>
         </aside>
       </div>
