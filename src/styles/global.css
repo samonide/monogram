@@ -138,8 +138,46 @@ html {
   animation: studioDrawerSlideIn 340ms var(--ease-sheet) both;
 }
 
+/* Shared keyboard skip-to-content link for portfolio themes */
+.theme-aurelia,
+.theme-meridian,
+.theme-monograph,
+.theme-dossier,
+.theme-kinetic,
+.theme-signal {
+  position: relative;
+}
+
+.mg-skip-link {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 6px;
+  background: var(--accent, #111113);
+  color: var(--accent-ink, #ffffff);
+  font-family: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform 160ms ease;
+}
+
+.mg-skip-link:focus {
+  transform: translateY(0);
+  outline: 2px solid var(--accent, #111113);
+  outline-offset: 2px;
+}
+
 /* Hide skip-to-content links inside miniature scaled theme thumbnails across all surfaces */
-[data-live-thumb] :is(.skip-link, .noct-skip, .salon-skip, .folio-skip, [class$="-skip"]),
+[data-live-thumb] :is(.skip-link, .mg-skip-link, .noct-skip, .salon-skip, .folio-skip, [class$="-skip"]),
 [data-live-thumb] a[href="#main"],
 [data-live-thumb] a[href$="-main"] {
   display: none !important;

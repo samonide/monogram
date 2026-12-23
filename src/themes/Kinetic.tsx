@@ -91,6 +91,7 @@ export function Kinetic({
   return (
     <ThemeFrame profile={profile}>
     <div id={tid("top")} class="theme-kinetic min-h-screen" style={style}>
+      <a class="mg-skip-link" href={disableIds ? undefined : "#kinetic-main"}>Skip to content</a>
       <header class="kinetic-hero" data-editor-section="identity">
         <div class="kinetic-topline">
           <div class="kinetic-brand">
@@ -165,7 +166,7 @@ export function Kinetic({
         </div>
       </header>
 
-      <main class="kinetic-main">
+      <main id={tid("kinetic-main")} class="kinetic-main">
         <OrderedSections order={profile.sectionOrder}>
         {highlights.length > 0 && (
           <section

@@ -479,93 +479,112 @@ export function EditorCanvas({
         {/* Unscaled sibling overlay layer for crisp 1px/2px selection & floating quick bar */}
         {!previewMode && (
           <div class="ve-overlay-layer">
-            {hoverRect && (
-              <div
-                class="ve-overlay-hover"
-                aria-hidden="true"
-                style={{
-                  top: `${hoverRect.top}px`,
-                  left: `${hoverRect.left}px`,
-                  width: `${hoverRect.width}px`,
-                  height: `${hoverRect.height}px`,
-                }}
-              />
-            )}
-
-            {selectRect && activeSection && (
-              <>
+            {hoverRect && (() => {
+              const pad = 2;
+              const top = Math.max(-pad, hoverRect.top - pad);
+              const left = Math.max(-pad, hoverRect.left - pad);
+              const width = Math.min(scaledWidth + pad - left, hoverRect.width + pad * 2);
+              const height = hoverRect.height + pad * 2;
+              return (
                 <div
-                  class="ve-overlay-select"
+                  class="ve-overlay-hover"
                   aria-hidden="true"
                   style={{
-                    top: `${selectRect.top}px`,
-                    left: `${selectRect.left}px`,
-                    width: `${selectRect.width}px`,
-                    height: `${selectRect.height}px`,
+                    top: `${top}px`,
+                    left: `${left}px`,
+                    width: `${width}px`,
+                    height: `${height}px`,
                   }}
-                >
-                  <span class="ve-overlay-tag">
-                    {SECTION_TITLES[activeSection] ?? activeSection}
-                  </span>
-                </div>
+                />
+              );
+            })()}
 
-                <div
-                  class="ve-quick-bar"
-                  role="toolbar"
-                  aria-label="Selected section actions"
-                  style={{
-                    top: `${Math.max(4, selectRect.top - 36)}px`,
-                    left: `${Math.max(0, Math.min(scaledWidth - 220, selectRect.left + selectRect.width - 210))}px`,
-                  }}
-                >
-                  <span style={{ fontSize: "11px", fontWeight: 600, padding: "0 4px", color: "var(--text-1)" }}>
-                    {SECTION_TITLES[activeSection] ?? activeSection}
-                  </span>
-                  {canReorderActive && (
-                    <>
-                      <button
-                        type="button"
-                        class="ve-mini-icon-btn"
-                        title="Move section up"
-                        aria-label="Move section up"
-                        disabled={sectionIdx <= 0}
-                        onClick={() => onMoveSection(activeSection as SectionKey, -1)}
-                      >
-                        ↑
-                      </button>
-                      <button
-                        type="button"
-                        class="ve-mini-icon-btn"
-                        title="Move section down"
-                        aria-label="Move section down"
-                        disabled={sectionIdx < 0 || sectionIdx >= profile.sectionOrder.length - 1}
-                        onClick={() => onMoveSection(activeSection as SectionKey, 1)}
-                      >
-                        ↓
-                      </button>
-                      <button
-                        type="button"
-                        class="ve-mini-icon-btn"
-                        title="Hide section"
-                        aria-label="Hide section"
-                        onClick={() => onHideSection(activeSection as SectionKey)}
-                      >
-                        ◌
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    class="ve-mini-icon-btn"
-                    title="Reset section"
-                    aria-label="Reset section"
-                    onClick={() => onResetSection(activeSection)}
+            {selectRect && activeSection && (() => {
+              const pad = 4;
+              const boxTop = Math.max(-pad, selectRect.top - pad);
+              const boxLeft = Math.max(-pad, selectRect.left - pad);
+              const boxWidth = Math.min(scaledWidth + pad - boxLeft, selectRect.width + pad * 2);
+              const boxHeight = selectRect.height + pad * 2;
+              const quickBarTop = boxTop >= 38 ? boxTop - 36 : Math.max(4, boxTop + 6);
+              const quickBarLeft = Math.max(
+                0,
+                Math.min(scaledWidth - 224, boxLeft + boxWidth - 220),
+              );
+              return (
+                <>
+                  <div
+                    class="ve-overlay-select"
+                    aria-hidden="true"
+                    style={{
+                      top: `${boxTop}px`,
+                      left: `${boxLeft}px`,
+                      width: `${boxWidth}px`,
+                      height: `${boxHeight}px`,
+                    }}
                   >
-                    ↺
-                  </button>
-                </div>
-              </>
-            )}
+                    <span class="ve-overlay-tag">
+                      {SECTION_TITLES[activeSection] ?? activeSection}
+                    </span>
+                  </div>
+
+                  <div
+                    class="ve-quick-bar"
+                    role="toolbar"
+                    aria-label="Selected section actions"
+                    style={{
+                      top: `${quickBarTop}px`,
+                      left: `${quickBarLeft}px`,
+                    }}
+                  >
+                    <span style={{ fontSize: "11px", fontWeight: 600, padding: "0 4px", color: "var(--text-1)" }}>
+                      {SECTION_TITLES[activeSection] ?? activeSection}
+                    </span>
+                    {canReorderActive && (
+                      <>
+                        <button
+                          type="button"
+                          class="ve-mini-icon-btn"
+                          title="Move section up"
+                          aria-label="Move section up"
+                          disabled={sectionIdx <= 0}
+                          onClick={() => onMoveSection(activeSection as SectionKey, -1)}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          class="ve-mini-icon-btn"
+                          title="Move section down"
+                          aria-label="Move section down"
+                          disabled={sectionIdx < 0 || sectionIdx >= profile.sectionOrder.length - 1}
+                          onClick={() => onMoveSection(activeSection as SectionKey, 1)}
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          class="ve-mini-icon-btn"
+                          title="Hide section"
+                          aria-label="Hide section"
+                          onClick={() => onHideSection(activeSection as SectionKey)}
+                        >
+                          ◌
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      class="ve-mini-icon-btn"
+                      title="Reset section"
+                      aria-label="Reset section"
+                      onClick={() => onResetSection(activeSection)}
+                    >
+                      ↺
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
 
             {/* Zoom-aware inline text editor: borderless in-place when zoom >= 0.85, 100% popover when zoom < 0.85 */}
             {inlineEdit && effectiveZoom >= 0.85 && (

@@ -79,6 +79,7 @@ export function Dossier({
   return (
     <ThemeFrame profile={profile}>
     <div id={tid("top")} class="theme-dossier min-h-screen" style={style}>
+      <a class="mg-skip-link" href={disableIds ? undefined : "#dossier-main"}>Skip to content</a>
       <div class="dossier-shell">
         <aside class="dossier-rail" aria-label="Profile summary" data-reveal="rail" data-editor-section="identity">
           <div class="dossier-rail-card">
@@ -149,7 +150,7 @@ export function Dossier({
           </div>
         </aside>
 
-        <main class="dossier-main">
+        <main id={tid("dossier-main")} class="dossier-main">
           <OrderedSections order={profile.sectionOrder}>
           {highlights.length > 0 && (
             <section id={tid("metrics")} data-section aria-labelledby={tid("dossier-metrics-heading")} class="dossier-band" data-editor-section="highlights">

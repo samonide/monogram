@@ -204,7 +204,7 @@
 }
 
 /* Hide skip-to-content links inside miniature scaled theme thumbnails */
-[data-live-thumb] :is(.skip-link, .noct-skip, .salon-skip, .folio-skip, [class$="-skip"]),
+[data-live-thumb] :is(.skip-link, .mg-skip-link, .noct-skip, .salon-skip, .folio-skip, [class$="-skip"]),
 [data-live-thumb] a[href="#main"],
 [data-live-thumb] a[href$="-main"] {
   display: none !important;

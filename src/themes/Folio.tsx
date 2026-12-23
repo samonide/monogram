@@ -128,7 +128,7 @@ export function Folio({
   return (
     <ThemeFrame profile={profile}>
     <div id={tid("top")} class="theme-folio" style={style}>
-      <a class="folio-skip" href="#folio-main">Skip to content</a>
+      {!disableIds && <a class="folio-skip" href="#folio-main">Skip to content</a>}
       <div class="folio-sheet">
         <header class="folio-header" data-editor-section="identity">
           <div class="folio-header-main" data-reveal="masthead">

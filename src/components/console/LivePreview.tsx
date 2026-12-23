@@ -1,18 +1,12 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type {
-  Plan,
-  PortfolioSchemaV1 as PortfolioProfile,
-} from "../../lib/schema/portfolio";
+import type { PortfolioSchemaV1 as PortfolioProfile } from "../../lib/schema/portfolio";
 import { THEME_LIST, THEME_REGISTRY } from "../../themes/registry";
 import { initPortfolioInteractive } from "../../themes/tenant-interactive";
 import "../../styles/editor.css";
 
 export interface LivePreviewProps {
   profile: PortfolioProfile;
-  plan?: Plan;
   onChange: (next: PortfolioProfile) => void;
-  onUpgrade?: () => void | Promise<void | string>;
-  billingAvailable?: boolean;
 }
 
 type Viewport = "desktop" | "mobile";

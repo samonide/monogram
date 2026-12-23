@@ -104,6 +104,7 @@ export function Meridian({
   return (
     <ThemeFrame profile={profile}>
     <div id={tid("top")} class="theme-meridian" style={style}>
+      <a class="mg-skip-link" href={disableIds ? undefined : "#mer-main"}>Skip to content</a>
       <div class="mer-topline" aria-hidden="true" />
       <div class="mer-shell">
         <aside class="mer-rail" aria-label="Portfolio index" data-reveal="rail">
@@ -141,7 +142,7 @@ export function Meridian({
           </div>
         </aside>
 
-        <main class="mer-main">
+        <main id={tid("mer-main")} class="mer-main">
           <header class="mer-hero" data-reveal="hero" data-editor-section="identity">
             <div class="mer-hero-grid">
               <div class="mer-hero-copy">

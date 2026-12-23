@@ -308,10 +308,21 @@ export function DashboardApp({
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [unreadInquiries, setUnreadInquiries] = useState(0);
+  const [inquiriesRefreshTick, setInquiriesRefreshTick] = useState(0);
+  const [pendingTab, setPendingTab] = useState<DashboardTab | null>(null);
+  const discardDialogRef = useRef<HTMLDivElement>(null);
+  const keepEditingBtnRef = useRef<HTMLButtonElement>(null);
+  const discardTriggerRef = useRef<HTMLElement | null>(null);
+  const prevPendingTabRef = useRef<DashboardTab | null>(null);
+  const discardedRef = useRef(false);
   const unreadEpochRef = useRef(0);
+  const unreadCountRef = useRef(0);
+  const tabRef = useRef<DashboardTab>(initialTab);
+  tabRef.current = tab;
 
   const handleUnreadChange = useCallback((count: number) => {
     unreadEpochRef.current += 1;
+    unreadCountRef.current = count;
     setUnreadInquiries(count);
   }, []);
 
@@ -413,7 +424,14 @@ export function DashboardApp({
     if (!authenticated || status !== "ready" || typeof fetch !== "function") return;
     return subscribeUnreadInquiriesRefresh({
       getEpoch: () => unreadEpochRef.current,
-      onCount: setUnreadInquiries,
+      onCount: (nextCount) => {
+        const prev = unreadCountRef.current;
+        unreadCountRef.current = nextCount;
+        setUnreadInquiries(nextCount);
+        if (nextCount > prev && tabRef.current === "inquiries") {
+          setInquiriesRefreshTick((t) => t + 1);
+        }
+      },
     });
   }, [authenticated, status, tab]);
 
@@ -507,16 +525,65 @@ export function DashboardApp({
     }
     if (nextTab === tab) return;
     if (dirty) {
-      if (
-        typeof window !== "undefined" &&
-        !window.confirm("Discard unsaved changes?")
-      ) {
-        return;
-      }
-      discardDraft();
+      discardTriggerRef.current =
+        typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+      discardedRef.current = false;
+      setPendingTab(nextTab);
+      return;
     }
     setTab(nextTab);
     syncTabUrl(nextTab);
+  };
+
+  useEffect(() => {
+    const prev = prevPendingTabRef.current;
+    prevPendingTabRef.current = pendingTab;
+    if (!pendingTab) {
+      if (prev && !discardedRef.current) {
+        discardTriggerRef.current?.focus?.();
+      }
+      discardedRef.current = false;
+      return;
+    }
+    keepEditingBtnRef.current?.focus();
+    if (typeof window === "undefined") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setPendingTab(null);
+        return;
+      }
+      if (event.key === "Tab" && discardDialogRef.current) {
+        const items = Array.prototype.slice.call(
+          discardDialogRef.current.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ) as HTMLElement[];
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const active = document.activeElement;
+        if (event.shiftKey && (active === first || !discardDialogRef.current.contains(active))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (active === last || !discardDialogRef.current.contains(active))) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pendingTab]);
+
+  const confirmDiscardTabChange = () => {
+    if (!pendingTab) return;
+    const target = pendingTab;
+    discardedRef.current = true;
+    setPendingTab(null);
+    discardDraft();
+    setTab(target);
+    syncTabUrl(target);
   };
 
   const persistDraft = async (draft: PortfolioProfile): Promise<PortfolioRecord> => {
@@ -995,6 +1062,7 @@ export function DashboardApp({
     <DashboardInquiries
       enabled={Boolean(profile?.inquiry?.enabled)}
       onUnreadChange={handleUnreadChange}
+      refreshTick={inquiriesRefreshTick}
     />
   );
 
@@ -1005,6 +1073,7 @@ export function DashboardApp({
       appHost={appHost}
       isPublished={isPublished}
       onSaveSeo={saveSeoFromPanel}
+      onDirtyChange={setDirty}
     />
   ) : null;
 
@@ -1198,6 +1267,47 @@ export function DashboardApp({
       {tab === "analytics" && analyticsTab}
       {tab === "domains" && domainsTab}
       {tab === "account" && accountTab}
+
+      {pendingTab && (
+        <div
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPendingTab(null);
+          }}
+        >
+          <div
+            ref={discardDialogRef}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="db-discard-title"
+            class="w-full max-w-sm rounded-[12px] border border-white/[0.1] bg-[#131316] p-5 text-[#FAFAFA] shadow-2xl"
+          >
+            <h2 id="db-discard-title" class="text-[15px] font-semibold tracking-[-0.01em] text-[#FAFAFA]">
+              Discard unsaved changes?
+            </h2>
+            <p class="mt-1.5 text-[13px] leading-relaxed text-[#A1A1AA]">
+              Switching tabs now will lose your unsaved edits on this page.
+            </p>
+            <div class="mt-4 flex flex-wrap justify-end gap-2">
+              <button
+                ref={keepEditingBtnRef}
+                type="button"
+                class="db-btn-secondary"
+                onClick={() => setPendingTab(null)}
+              >
+                Keep editing
+              </button>
+              <button
+                type="button"
+                class="db-btn-danger"
+                onClick={confirmDiscardTabChange}
+              >
+                Discard changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>,
   );
 }

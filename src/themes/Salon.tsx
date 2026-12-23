@@ -124,7 +124,7 @@ export function Salon({
   return (
     <ThemeFrame profile={profile}>
     <div id={tid("top")} class="theme-salon" style={style}>
-      <a class="salon-skip" href="#salon-main">Skip to content</a>
+      {!disableIds && <a class="salon-skip" href="#salon-main">Skip to content</a>}
       <header class="salon-cover" data-editor-section="identity">
         <div class="salon-cover-bar" data-reveal="salon-rise">
           <p class="salon-wordmark">Salon</p>
