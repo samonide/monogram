@@ -14,10 +14,6 @@ interface InquiryRow {
 
 type Filter = "all" | "unread" | "read" | "archived";
 
-const focusRing =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900";
-const secondaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
-
 function formatWhen(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
@@ -103,12 +99,16 @@ ${row.message}`;
 
   if (!enabled) {
     return (
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <h2 class="text-lg font-bold text-slate-900">Inquiries</h2>
-        <p class="mt-2 text-sm text-slate-600">
-          Enable the inquiry form in the Editor&rsquo;s Contact section to start receiving messages here.
-        </p>
-      </section>
+      <div class="space-y-5">
+        <div class="border-b border-white/[0.08] pb-5">
+          <h1 class="text-[20px] font-semibold tracking-[-0.02em] text-[#FAFAFA]">Inquiries</h1>
+        </div>
+        <section class="db-card p-5">
+          <p class="text-[13.5px] text-[#A1A1AA]">
+            Enable the inquiry form in the Editor&rsquo;s Contact section to start receiving messages here.
+          </p>
+        </section>
+      </div>
     );
   }
 
@@ -119,26 +119,30 @@ ${row.message}`;
   const unread = rows.filter((row) => row.status === "unread").length;
 
   return (
-    <section class="space-y-4">
-      <div class="flex flex-wrap items-end justify-between gap-3">
+    <section class="space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-5">
         <div>
-          <h2 class="text-lg font-bold text-slate-900">Inquiries</h2>
-          <p class="mt-1 text-sm text-slate-600">
+          <h1 class="text-[20px] font-semibold tracking-[-0.02em] text-[#FAFAFA]">Inquiries</h1>
+          <p class="mt-0.5 text-[13px] text-[#A1A1AA]">
             Messages sent through your page&rsquo;s inquiry form are stored here.
           </p>
         </div>
-        <div class="flex flex-wrap gap-1" role="group" aria-label="Filter inquiries">
+        <div
+          class="inline-flex rounded-[8px] border border-white/[0.08] bg-[#131316] p-0.5"
+          role="group"
+          aria-label="Filter inquiries"
+        >
           {(["all", "unread", "read", "archived"] as Filter[]).map((item) => (
             <button
               key={item}
               type="button"
               aria-pressed={filter === item}
               onClick={() => setFilter(item)}
-              class={`min-h-[44px] rounded-full px-4 text-sm font-semibold capitalize ${
+              class={`rounded-[6px] px-3 py-1 text-[12px] font-medium capitalize transition ${
                 filter === item
-                  ? "bg-slate-900 text-white"
-                  : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-              } ${focusRing}`}
+                  ? "bg-[#1A1A1F] text-[#FAFAFA]"
+                  : "text-[#8E8E98] hover:text-[#FAFAFA]"
+              }`}
             >
               {item}
               {item === "unread" && unread > 0 ? ` (${unread})` : ""}
@@ -148,7 +152,7 @@ ${row.message}`;
       </div>
 
       {error && (
-        <div role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div role="alert" class="rounded-[10px] border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-2.5 text-[13px] text-[#FCA5A5]">
           {error}
         </div>
       )}
@@ -156,27 +160,27 @@ ${row.message}`;
       {status === "loading" && (
         <div class="space-y-3" aria-busy="true" aria-label="Loading inquiries">
           {[0, 1, 2].map((key) => (
-            <div key={key} class="animate-pulse rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div class="h-4 w-1/3 rounded bg-slate-200" />
-              <div class="mt-3 h-3 w-1/2 rounded bg-slate-100" />
-              <div class="mt-4 h-3 w-full rounded bg-slate-100" />
+            <div key={key} class="db-card animate-pulse p-4">
+              <div class="h-4 w-1/3 rounded bg-white/[0.08]" />
+              <div class="mt-2.5 h-3 w-1/2 rounded bg-white/[0.05]" />
+              <div class="mt-3 h-3 w-full rounded bg-white/[0.05]" />
             </div>
           ))}
         </div>
       )}
 
       {status === "error" && (
-        <button type="button" onClick={() => void load()} class={secondaryBtn}>
+        <button type="button" onClick={() => void load()} class="db-btn-secondary">
           Try again
         </button>
       )}
 
       {status === "ready" && visible.length === 0 && (
-        <div class="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <p class="font-semibold text-slate-900">
+        <div class="db-card p-8 text-center">
+          <p class="text-[14px] font-semibold text-[#FAFAFA]">
             {rows.length === 0 ? "No inquiries yet" : "Nothing in this view"}
           </p>
-          <p class="mt-1 text-sm text-slate-600">
+          <p class="mt-1 text-[13px] text-[#8E8E98]">
             {rows.length === 0
               ? "Messages sent through your page will appear here."
               : "Try another filter."}
@@ -189,50 +193,52 @@ ${row.message}`;
           {visible.map((row) => (
             <li
               key={row.id}
-              class={`rounded-2xl border bg-white p-5 shadow-sm ${
-                row.status === "unread" ? "border-slate-900/25" : "border-slate-200"
+              class={`db-card p-4 ${
+                row.status === "unread" ? "border-[#3B82F6]/45" : ""
               }`}
             >
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0">
-                  <p class="flex flex-wrap items-center gap-2 font-semibold text-slate-900">
+                  <p class="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-[#FAFAFA]">
                     {row.name}
                     {row.status === "unread" && (
-                      <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                      <span class="rounded-full bg-[#3B82F6]/15 px-2 py-0.5 text-[11px] font-medium text-[#93C5FD]">
                         New
                       </span>
                     )}
                     {row.status === "archived" && (
-                      <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
+                      <span class="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-[#8E8E98]">
                         Archived
                       </span>
                     )}
                   </p>
-                  <p class="mt-1 break-all text-sm text-slate-600">
-                    <a href={`mailto:${row.email}`} class="underline">{row.email}</a>
+                  <p class="mt-1 break-all text-[12.5px] text-[#A1A1AA]">
+                    <a href={`mailto:${row.email}`} class="text-[#93C5FD] hover:underline">{row.email}</a>
                     {row.organisation ? ` · ${row.organisation}` : ""}
                     {row.phone ? ` · ${row.phone}` : ""}
                   </p>
                   {row.topic && (
-                    <p class="mt-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                    <p class="db-mono mt-1 text-[11px] uppercase tracking-[0.06em] text-[#8E8E98]">
                       Topic: {row.topic}
                     </p>
                   )}
                 </div>
-                <time class="shrink-0 text-xs text-slate-500" datetime={row.createdAt}>
+                <time class="db-mono shrink-0 text-[11.5px] text-[#8E8E98]" datetime={row.createdAt}>
                   {formatWhen(row.createdAt)}
                 </time>
               </div>
-              <p class="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{row.message}</p>
+              <p class="mt-3 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[#D4D4D8]">
+                {row.message}
+              </p>
               <div class="mt-4 flex flex-wrap gap-2">
-                <button type="button" onClick={() => void copy(row)} class={secondaryBtn} disabled={busyId === row.id}>
+                <button type="button" onClick={() => void copy(row)} class="db-btn-secondary" disabled={busyId === row.id}>
                   {copiedId === row.id ? "Copied ✓" : "Copy details"}
                 </button>
                 {row.status === "archived" ? (
                   <button
                     type="button"
                     onClick={() => void updateStatus(row.id, "read")}
-                    class={secondaryBtn}
+                    class="db-btn-secondary"
                     disabled={busyId === row.id}
                   >
                     Restore
@@ -243,7 +249,7 @@ ${row.message}`;
                       <button
                         type="button"
                         onClick={() => void updateStatus(row.id, "unread")}
-                        class={secondaryBtn}
+                        class="db-btn-secondary"
                         disabled={busyId === row.id}
                       >
                         Mark unread
@@ -253,7 +259,7 @@ ${row.message}`;
                       <button
                         type="button"
                         onClick={() => void updateStatus(row.id, "read")}
-                        class={secondaryBtn}
+                        class="db-btn-secondary"
                         disabled={busyId === row.id}
                       >
                         Mark read
@@ -262,7 +268,7 @@ ${row.message}`;
                     <button
                       type="button"
                       onClick={() => void updateStatus(row.id, "archived")}
-                      class={secondaryBtn}
+                      class="db-btn-secondary"
                       disabled={busyId === row.id}
                     >
                       Archive
@@ -272,7 +278,7 @@ ${row.message}`;
                 <button
                   type="button"
                   onClick={() => void remove(row.id)}
-                  class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40"
+                  class="db-btn-danger"
                   disabled={busyId === row.id}
                 >
                   Delete

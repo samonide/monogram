@@ -12,6 +12,7 @@ import {
   validateSlug,
   type PortfolioSchemaV1 as Profile,
   type ProfessionPreset,
+  type ThemeId,
 } from "../../lib/schema/portfolio";
 import {
   applyPresetSelection,
@@ -35,7 +36,11 @@ import {
   validateImageFile,
 } from "../../lib/media/client-webp";
 import { MonogramAvatar } from "../../themes/components/MonogramAvatar";
-import { THEME_REGISTRY } from "../../themes/registry";
+import {
+  THEME_LIST,
+  THEME_REGISTRY,
+  buildDefaultPreviewProfile,
+} from "../../themes/registry";
 import { StepperReveal } from "./StepperReveal";
 
 const PRESET_IDS = Object.keys(ROLE_PRESETS) as ProfessionPreset[];
@@ -63,6 +68,8 @@ const secondaryBtnCls =
 
 export interface WizardFlowProps {
   initialPreset?: ProfessionPreset | string | null;
+  initialTheme?: ThemeId | string | null;
+  initialHandle?: string | null;
   initialStep?: number | null;
 }
 
@@ -72,6 +79,10 @@ type SlugCheckState =
 
 function isPresetId(value: unknown): value is ProfessionPreset {
   return typeof value === "string" && (PRESET_IDS as string[]).includes(value);
+}
+
+function isThemeId(value: unknown): value is ThemeId {
+  return typeof value === "string" && (ALL_THEME_IDS as readonly string[]).includes(value);
 }
 
 function clampStep(value: unknown): number | null {
@@ -133,13 +144,33 @@ function FieldError({ message }: { message?: string }) {
   return <p class={errorCls} role="alert">{message}</p>;
 }
 
-export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
+export function WizardFlow({
+  initialPreset,
+  initialTheme,
+  initialHandle,
+  initialStep,
+}: WizardFlowProps) {
   const presetProp = isPresetId(initialPreset) ? initialPreset : null;
+  const themeProp = isThemeId(initialTheme) ? initialTheme : null;
+  const handlePropResult = initialHandle ? validateSlug(initialHandle) : null;
+  const handleProp = handlePropResult?.ok ? handlePropResult.slug : null;
   const stepProp = clampStep(initialStep);
-  const [form, setForm] = useState<WizardFormState>(() =>
-    createInitialWizardForm(presetProp ?? "general"),
-  );
+  const [form, setForm] = useState<WizardFormState>(() => {
+    const base = createInitialWizardForm(presetProp ?? "general");
+    return {
+      ...base,
+      ...(themeProp
+        ? { themeId: themeProp, accentColor: THEME_REGISTRY[themeProp].defaultAccent }
+        : {}),
+      ...(handleProp ? { slug: handleProp } : {}),
+    };
+  });
   const [currentStep, setCurrentStep] = useState<number>(stepProp ?? (presetProp ? 2 : 1));
+  const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">("desktop");
+  const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
+  const [previewStageWidth, setPreviewStageWidth] = useState(640);
+  const previewStageRef = useRef<HTMLDivElement>(null);
+  const previewViewportLockedRef = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [profile, setProfile] = useState<Profile | null>(null);
   const [pendingAvatarDataUrl, setPendingAvatarDataUrl] = useState<string | undefined>(undefined);
@@ -170,8 +201,10 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
       typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
     const urlPresetRaw = params?.get("preset") ?? null;
     const urlPreset = isPresetId(urlPresetRaw) ? urlPresetRaw : presetProp;
+    const urlThemeRaw = params?.get("theme") ?? null;
+    const urlTheme = isThemeId(urlThemeRaw) ? urlThemeRaw : themeProp;
     const urlStep = clampStep(params?.get("step")) ?? stepProp;
-    const urlHandleRaw = params?.get("handle") ?? null;
+    const urlHandleRaw = params?.get("handle") ?? handleProp;
 
     let storageOk = true;
     let invalidStoredTheme = false;
@@ -231,6 +264,13 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
     if (urlPreset) {
       base = applyPresetSelection(base, urlPreset);
     }
+    if (urlTheme) {
+      base = {
+        ...base,
+        themeId: urlTheme,
+        accentColor: THEME_REGISTRY[urlTheme].defaultAccent,
+      };
+    }
     const urlHandle = urlHandleRaw ? validateSlug(urlHandleRaw) : null;
     if (urlHandle?.ok) {
       base = { ...base, slug: urlHandle.slug };
@@ -241,6 +281,25 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
     // Run once on mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const el = previewStageRef.current;
+    if (!el) return;
+    const measure = () => {
+      const width = el.clientWidth;
+      if (width > 0) {
+        setPreviewStageWidth(width);
+        if (!previewViewportLockedRef.current) {
+          setPreviewViewport(width < 460 ? "mobile" : "desktop");
+        }
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [mobilePreviewOpen]);
 
   // Persist edits (skip the very first pre-hydration render).
   useEffect(() => {
@@ -423,6 +482,50 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
     return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   }
 
+  const livePreviewProfile = useMemo<Profile>(() => {
+    const sample = buildDefaultPreviewProfile(form.preset, form.themeId);
+    return {
+      ...sample,
+      theme: {
+        ...sample.theme,
+        id: form.themeId,
+        accentColor: validAccent,
+      },
+      identity: {
+        ...sample.identity,
+        preset: form.preset,
+        fullName: form.fullName.trim() || sample.identity.fullName,
+        headline: form.headline.trim() || sample.identity.headline,
+        location: form.location.trim() || sample.identity.location,
+        avatar: {
+          ...sample.identity.avatar,
+          initials: effectiveInitials,
+          accentColor: validAccent,
+        },
+      },
+      about: {
+        ...sample.about,
+        bio: form.bio.trim() || sample.about.bio,
+      },
+    };
+  }, [
+    form.preset,
+    form.themeId,
+    form.fullName,
+    form.headline,
+    form.location,
+    form.bio,
+    validAccent,
+    effectiveInitials,
+  ]);
+
+  const LiveThemeComponent = THEME_REGISTRY[form.themeId].Component;
+
+  const editorHandoffHref = `/sign-up?${new URLSearchParams({
+    ...(form.slug.trim() ? { handle: form.slug.trim().toLowerCase() } : {}),
+    next: "/dashboard/editor",
+  }).toString()}`;
+
   if (showReveal) {
     return (
       <StepperReveal
@@ -434,7 +537,25 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
   }
 
   return (
-    <div class="mx-auto w-full max-w-3xl px-6 py-10 sm:py-14">
+    <div class="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:py-8">
+      {/* Mobile Preview Toggle Bar */}
+      <div class="mb-4 flex items-center justify-between gap-2 lg:hidden">
+        <span class="font-mono text-xs font-semibold text-[#6F665D]">
+          Theme: {THEME_REGISTRY[form.themeId].name}
+        </span>
+        <button
+          type="button"
+          aria-expanded={mobilePreviewOpen}
+          onClick={() => setMobilePreviewOpen((v) => !v)}
+          class="rounded-full border border-[#D6CEC2] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1A1714] shadow-xs"
+        >
+          {mobilePreviewOpen ? "Hide live preview" : "Show live preview"}
+        </button>
+      </div>
+
+      <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,480px)_minmax(0,1fr)]">
+        {/* Left Pane: Guided Stepper */}
+        <div class="min-w-0 rounded-2xl border border-[#E7E1D8] bg-white p-5 shadow-[0_1px_2px_rgb(26_23_20/0.04)] sm:p-7">
       <div class="mb-4 flex items-center justify-between gap-3">
         <p class="text-xs text-slate-500" role="status" aria-live="polite">{saveStatus}</p>
         <button
@@ -527,6 +648,45 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
                 </button>
               );
             })}
+          </div>
+
+          {/* All 9 Themes Picker — Unlocked Free */}
+          <div class="mt-7 border-t border-slate-200 pt-6">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-bold text-slate-900">Choose your editorial theme</h2>
+              <span class="font-mono text-[11px] text-slate-500">All 9 unlocked free</span>
+            </div>
+            <div class="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Choose theme">
+              {THEME_LIST.map((theme) => {
+                const active = form.themeId === theme.id;
+                return (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setProfile(null);
+                      update({
+                        themeId: theme.id,
+                        accentColor: theme.defaultAccent,
+                      });
+                    }}
+                    class={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
+                      active
+                        ? "border-[#9F1D2C] bg-[#FBF1F2] text-[#9F1D2C]"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"
+                    }`}
+                  >
+                    <span
+                      class="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: theme.defaultAccent }}
+                      aria-hidden="true"
+                    />
+                    <span class="truncate">{theme.name}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </section>
       )}
@@ -1169,10 +1329,128 @@ export function WizardFlow({ initialPreset, initialStep }: WizardFlowProps) {
             Continue →
           </button>
         ) : (
-          <button type="button" class={primaryBtnCls} onClick={submit}>
-            Build my preview →
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <a href={editorHandoffHref} class={secondaryBtnCls}>
+              Open in Visual Editor →
+            </a>
+            <button type="button" class={primaryBtnCls} onClick={submit}>
+              Build my preview →
+            </button>
+          </div>
         )}
+      </div>
+        </div>
+
+        {/* Right Pane: Split-Screen Live Studio Preview */}
+        <aside
+          aria-label="Live studio preview"
+          class={`${
+            mobilePreviewOpen ? "block" : "hidden"
+          } min-w-0 overflow-hidden rounded-2xl border border-[#27272A] bg-[#141417] text-[#F4F4F5] shadow-xl lg:sticky lg:top-20 lg:block`}
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#27272A] bg-[#18181B] px-4 py-3">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+              <span class="truncate font-mono text-xs text-[#D4D4D8]">
+                {DEFAULT_APP_HOST}/p/{form.slug.trim() || "your-name"}
+              </span>
+            </div>
+            <div class="flex items-center gap-1 rounded-lg bg-[#222226] p-0.5" role="group" aria-label="Studio preview viewport">
+              <button
+                type="button"
+                aria-pressed={previewViewport === "desktop"}
+                onClick={() => {
+                  previewViewportLockedRef.current = true;
+                  setPreviewViewport("desktop");
+                }}
+                class={`rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
+                  previewViewport === "desktop"
+                    ? "bg-[#0099FF] text-white"
+                    : "text-[#A1A1AA] hover:text-white"
+                }`}
+              >
+                Desktop
+              </button>
+              <button
+                type="button"
+                aria-pressed={previewViewport === "mobile"}
+                onClick={() => {
+                  previewViewportLockedRef.current = true;
+                  setPreviewViewport("mobile");
+                }}
+                class={`rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
+                  previewViewport === "mobile"
+                    ? "bg-[#0099FF] text-white"
+                    : "text-[#A1A1AA] hover:text-white"
+                }`}
+              >
+                Mobile
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1 border-b border-[#27272A] bg-[#18181B]/80 px-4 py-2">
+            {THEME_LIST.map((theme) => (
+              <button
+                key={theme.id}
+                type="button"
+                aria-pressed={form.themeId === theme.id}
+                onClick={() => {
+                  setProfile(null);
+                  update({ themeId: theme.id, accentColor: theme.defaultAccent });
+                }}
+                class={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                  form.themeId === theme.id
+                    ? "bg-white/15 text-white ring-1 ring-[#0099FF]"
+                    : "text-[#A1A1AA] hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                {theme.name}
+              </button>
+            ))}
+          </div>
+
+          <div
+            class="overflow-hidden p-4 sm:p-6"
+            style={{
+              backgroundImage:
+                "radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px)",
+              backgroundSize: "16px 16px",
+            }}
+          >
+            <div ref={previewStageRef} class="flex w-full justify-center">
+              {(() => {
+                const innerWidth = Math.max(220, previewStageWidth);
+                const contentWidth = previewViewport === "mobile" ? 390 : 1200;
+                const boxWidth =
+                  previewViewport === "mobile"
+                    ? Math.min(280, innerWidth)
+                    : innerWidth;
+                const scale = Math.min(1, boxWidth / contentWidth);
+                return (
+                  <div
+                    class="h-[540px] overflow-hidden rounded-xl border border-[#27272A] bg-white shadow-2xl transition-all duration-200"
+                    style={{ width: `${boxWidth}px`, maxWidth: "100%" }}
+                  >
+                    <div
+                      class="pointer-events-none select-none origin-top-left"
+                      style={{
+                        width: `${contentWidth}px`,
+                        transform: `scale(${scale})`,
+                      }}
+                    >
+                      <LiveThemeComponent
+                        profile={livePreviewProfile}
+                        showBadge={true}
+                        previewAvatarDataUrl={pendingAvatarDataUrl}
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   );

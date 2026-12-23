@@ -1,5 +1,7 @@
 import type { CSSProperties } from "preact";
+import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
+import { OrderedSections, ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -39,11 +41,12 @@ export function Dossier({
       ? identity.avatar.imageUrl ?? null
       : previewAvatarDataUrl ?? null;
   const monogram = identity.avatar.initials || initialsOf(identity.fullName);
-  const bio = profile.about.enabled ? bioParagraphs(profile.about.bio) : [];
-  const highlights = profile.highlights.enabled ? profile.highlights.items : [];
-  const workItems = profile.work.enabled ? profile.work.items : [];
-  const services = profile.services.enabled ? profile.services.items : [];
-  const credentials = profile.credentials.enabled ? profile.credentials.items : [];
+  const bio = isSectionVisible(profile, "about") ? bioParagraphs(profile.about.bio) : [];
+  const highlights = isSectionVisible(profile, "highlights") ? profile.highlights.items : [];
+  const workItems = isSectionVisible(profile, "work") ? profile.work.items : [];
+  const services = isSectionVisible(profile, "services") ? profile.services.items : [];
+  const credentials = isSectionVisible(profile, "credentials") ? profile.credentials.items : [];
+  const showContact = isSectionVisible(profile, "contact");
   const publications = profile.publications ?? [];
   const testimonials = profile.testimonials ?? [];
   const faq = profile.faq ?? [];
@@ -72,9 +75,10 @@ export function Dossier({
   } as CSSProperties;
 
   return (
+    <ThemeFrame profile={profile}>
     <div id="top" class="theme-dossier min-h-screen" style={style}>
       <div class="dossier-shell">
-        <aside class="dossier-rail" aria-label="Profile summary" data-reveal="rail">
+        <aside class="dossier-rail" aria-label="Profile summary" data-reveal="rail" data-editor-section="identity">
           <div class="dossier-rail-card">
             <div class="dossier-rail-top">
               <span class="dossier-wordmark">Dossier</span>
@@ -93,8 +97,8 @@ export function Dossier({
                 eager
               />
             </div>
-            <h1 class="dossier-name">{identity.fullName}</h1>
-            <p class="dossier-headline">{identity.headline}</p>
+            <h1 class="dossier-name" data-editor-field="fullName">{identity.fullName}</h1>
+            <p class="dossier-headline" data-editor-field="headline">{identity.headline}</p>
             {(identity.location || availability || languages.length > 0) && (
               <dl class="dossier-facts">
                 {identity.location && (
@@ -144,8 +148,9 @@ export function Dossier({
         </aside>
 
         <main class="dossier-main">
+          <OrderedSections order={profile.sectionOrder}>
           {highlights.length > 0 && (
-            <section id="metrics" data-section aria-labelledby="dossier-metrics-heading" class="dossier-band">
+            <section id="metrics" data-section aria-labelledby="dossier-metrics-heading" class="dossier-band" data-editor-section="highlights">
               <header class="dossier-head">
                 <p class="dossier-kicker">Metrics band</p>
                 <h2 id="dossier-metrics-heading" class="dossier-h2">
@@ -173,7 +178,7 @@ export function Dossier({
           )}
 
           {bio.length > 0 && (
-            <section id="brief" data-section aria-labelledby="dossier-brief-heading" class="dossier-section">
+            <section id="brief" data-section aria-labelledby="dossier-brief-heading" class="dossier-section" data-editor-section="about" data-editor-field="bio">
               <header class="dossier-head">
                 <p class="dossier-kicker">Executive brief</p>
                 <h2 id="dossier-brief-heading" class="dossier-h2">
@@ -189,7 +194,7 @@ export function Dossier({
           )}
 
           {workItems.length > 0 && (
-            <section id="cases" data-section aria-labelledby="dossier-work-heading" class="dossier-section">
+            <section id="cases" data-section aria-labelledby="dossier-work-heading" class="dossier-section" data-editor-section="work">
               <header class="dossier-head">
                 <p class="dossier-kicker">Case study matrix</p>
                 <h2 id="dossier-work-heading" class="dossier-h2">
@@ -309,7 +314,7 @@ export function Dossier({
           )}
 
           {services.length > 0 && (
-            <section id="capabilities" data-section aria-labelledby="dossier-services-heading" class="dossier-section">
+            <section id="capabilities" data-section aria-labelledby="dossier-services-heading" class="dossier-section" data-editor-section="services">
               <header class="dossier-head">
                 <p class="dossier-kicker">Capabilities</p>
                 <h2 id="dossier-services-heading" class="dossier-h2">
@@ -339,7 +344,7 @@ export function Dossier({
           )}
 
           {hasLedger && (
-            <section id="ledger" data-section aria-labelledby="dossier-ledger-heading" class="dossier-section">
+            <section id="ledger" data-section aria-labelledby="dossier-ledger-heading" class="dossier-section" data-editor-section="credentials">
               <header class="dossier-head">
                 <p class="dossier-kicker">Evidence ledger</p>
                 <h2 id="dossier-ledger-heading" class="dossier-h2">
@@ -459,11 +464,13 @@ export function Dossier({
             </section>
           )}
 
+          {showContact && (
           <section
             id="contact"
             data-section
             aria-labelledby="dossier-contact-heading"
             class="dossier-contact"
+            data-editor-section="contact"
           >
             <header class="dossier-head">
               <p class="dossier-kicker">Agenda</p>
@@ -527,11 +534,14 @@ export function Dossier({
               </p>
             )}
           </section>
+          )}
+          </OrderedSections>
 
           <FooterBadge showBadge={showBadge} class="dossier-footer" />
         </main>
       </div>
     </div>
+    </ThemeFrame>
   );
 }
 

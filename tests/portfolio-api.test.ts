@@ -378,6 +378,7 @@ describe("createPortfolioForUser", () => {
 
   it("returns 403 PLAN_UPGRADE_REQUIRED for a Free user with a Pro theme", async () => {
     const { deps, portfolioRepo } = makeDeps();
+    deps.openAccess = false;
     const proProfile = makeValidProfile({
       theme: { id: "nocturne", accentColor: "#0F172A", hideFooterBadge: false },
     });
@@ -394,6 +395,7 @@ describe("createPortfolioForUser", () => {
 
   it("with normalizeForPlan:true persists the normalized profile + notice", async () => {
     const { deps, portfolioRepo } = makeDeps();
+    deps.openAccess = false;
     const proProfile = makeValidProfile({
       theme: { id: "salon", accentColor: "#0F172A", hideFooterBadge: true },
       work: { enabled: true, items: makeWorkItems(6) },
@@ -465,6 +467,7 @@ describe("getPortfolioForUser", () => {
 
   it("clamps a migrated Pro theme and excess work items for Free users on load", async () => {
     const { deps, portfolioRepo } = makeDeps();
+    deps.openAccess = false;
     const auth = { userId: "user_jane", email: "jane@example.com" };
     await createPortfolioForUser(deps, auth, { slug: "jane-doe", draftJson: makeValidProfile() });
     const row = [...portfolioRepo.rows.values()][0];
@@ -744,6 +747,7 @@ describe("updatePortfolioForUser", () => {
 
   it("rejects invalid drafts (400) and entitlement violations (403)", async () => {
     const { deps } = makeDeps();
+    deps.openAccess = false;
     const auth = { userId: "user_jane", email: "jane@example.com" };
     await createPortfolioForUser(deps, auth, { slug: "jane-doe", draftJson: makeValidProfile() });
 
@@ -849,6 +853,7 @@ describe("publish / unpublish", () => {
 
   it("publish 403s when the stored draft violates plan entitlements", async () => {
     const { deps, portfolioRepo, userRepo, cache } = makeDeps();
+    deps.openAccess = false;
     await userRepo.upsertUser({ id: "user_free", email: "free@example.com", plan: "free" });
     // Bypass service-layer entitlement check by seeding the repo directly.
     await portfolioRepo.createPortfolio({

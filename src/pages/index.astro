@@ -2,9 +2,13 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import "../styles/marketing.css";
 import { HeroHandleClaim } from "../components/marketing/HeroHandleClaim";
-import HeroSpecimen from "../components/marketing/HeroSpecimen.astro";
+import { HeroMiniEditor } from "../components/marketing/HeroMiniEditor";
+import { LandingThemeGallery } from "../components/marketing/LandingThemeGallery";
 import WhySwitchInteractive from "../components/marketing/WhySwitchInteractive";
-import { PricingSection, FaqSection } from "../components/marketing/PricingAndFaq";
+import {
+  FreeLaunchFeaturesSection,
+  FaqSection,
+} from "../components/marketing/PricingAndFaq";
 import { WORKFLOW_STEPS } from "../components/marketing/marketing-data";
 import { DEFAULT_APP_HOST } from "../lib/routing/host";
 
@@ -12,7 +16,7 @@ export const prerender = false;
 ---
 <BaseLayout
   title="Monogram — Build a portfolio that wins trust."
-  description="Turn your credentials, projects, and case studies into a personal portfolio site with nine editorial themes, QR code download as SVG and PNG, and custom domains coming soon on Pro."
+  description="Structured portfolios for doctors, researchers, consultants, and designers. Edit visually with nine editorial themes, QR code download as SVG and PNG, and first-party analytics — free to publish."
   bodyClass="mk-page bg-[var(--mk-paper)] font-sans text-slate-900 antialiased overflow-x-clip"
 >
   <meta slot="head" name="theme-color" content="#9f1d2c" />
@@ -40,9 +44,10 @@ export const prerender = false;
 
       {/* Desktop Primary Nav with Scroll-Spy */}
       <nav aria-label="Primary" class="hidden items-center gap-1 md:flex">
-        <a href="#features" data-spy="features" class="mk-navlink">Features</a>
+        <a href="#editor" data-spy="editor" class="mk-navlink">Editor</a>
+        <a href="#themes" data-spy="themes" class="mk-navlink">Themes</a>
         <a href="#how-it-works" data-spy="how-it-works" class="mk-navlink">How It Works</a>
-        <a href="#pricing" data-spy="pricing" class="mk-navlink">Pricing</a>
+        <a href="#faq" data-spy="faq" class="mk-navlink">FAQ</a>
       </nav>
 
       {/* Auth CTAs + Mobile Menu */}
@@ -69,14 +74,17 @@ export const prerender = false;
           </summary>
           <div class="mk-menu__panel">
             <nav aria-label="Mobile" class="flex flex-col gap-1">
-              <a href="#features" class="rounded-xl px-3 py-2.5 text-[15px] font-semibold text-slate-700 hover:bg-slate-50">
-                Features
+              <a href="#editor" class="rounded-xl px-3 py-2.5 text-[15px] font-semibold text-slate-700 hover:bg-slate-50">
+                Editor
+              </a>
+              <a href="#themes" class="rounded-xl px-3 py-2.5 text-[15px] font-semibold text-slate-700 hover:bg-slate-50">
+                Themes
               </a>
               <a href="#how-it-works" class="rounded-xl px-3 py-2.5 text-[15px] font-semibold text-slate-700 hover:bg-slate-50">
                 How It Works
               </a>
-              <a href="#pricing" class="rounded-xl px-3 py-2.5 text-[15px] font-semibold text-slate-700 hover:bg-slate-50">
-                Pricing
+              <a href="#faq" class="rounded-xl px-3 py-2.5 text-[15px] font-semibold text-slate-700 hover:bg-slate-50">
+                FAQ
               </a>
               <div class="mt-2 flex flex-col gap-2 border-t border-slate-100 pt-3">
                 <a href="/sign-in" class="mk-btn mk-btn--secondary mk-btn--md mk-btn--block">
@@ -95,39 +103,46 @@ export const prerender = false;
   </header>
 
   <main id="main">
-    {/* 2. Atmospheric Daylight Hero — Handle Claim + Live Product Stage */}
-    <section class="mk-hero border-b border-slate-200/80 bg-gradient-to-b from-slate-50/70 via-white to-white">
-      <div class="relative mx-auto max-w-[1200px] px-4 pt-12 pb-16 sm:px-6 lg:pt-20 lg:pb-24">
-        <div class="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
+    {/* 2. Atmospheric Daylight Hero — Handle Claim + Live Interactive Mini Editor */}
+    <section id="editor" class="mk-hero scroll-mt-20 border-b border-slate-200/80 bg-gradient-to-b from-slate-50/70 via-white to-white">
+      <div class="relative mx-auto max-w-[1200px] px-4 pt-12 pb-16 sm:px-6 lg:pt-18 lg:pb-22">
+        <div class="grid items-center gap-10 lg:grid-cols-12 lg:gap-10">
           {/* Left Column: Positioning + Claim Input */}
-          <div class="flex min-w-0 flex-col items-start lg:col-span-6">
+          <div class="flex min-w-0 flex-col items-start lg:col-span-5">
             <div class="mk-badge mk-enter max-w-full" style="--mk-delay: 0ms;">
               <span class="mk-badge__tag shrink-0">Zero-AI</span>
-              <span class="truncate">Portfolio platform for high-trust professionals</span>
+              <span class="truncate">Visual portfolio studio for professionals</span>
             </div>
 
             <h1
-              class="mk-display mk-enter mt-5 text-[42px] font-extrabold leading-[1.03] tracking-[-0.038em] text-slate-900 [text-wrap:balance] sm:text-[54px] lg:text-[60px]"
+              class="mk-display mk-enter mt-5 text-[42px] font-extrabold leading-[1.03] tracking-[-0.038em] text-slate-900 [text-wrap:balance] sm:text-[52px] lg:text-[56px]"
               style="--mk-delay: 80ms;"
             >
               Build a portfolio that wins <span class="mk-mark">trust</span>.
             </h1>
 
             <p
-              class="mk-enter mt-5 max-w-[46ch] text-[16.5px] leading-[1.65] text-slate-600 sm:text-[17px]"
+              class="mk-enter mt-5 max-w-[46ch] text-[16px] leading-[1.65] text-slate-600 sm:text-[17px]"
               style="--mk-delay: 160ms;"
             >
-              Turn your credentials, projects, and case studies into a personal site that feels considered at first glance. Nine editorial layouts (three free), one structured page — no AI rewriting, no layout wrestling.
+              Structured portfolios for doctors, researchers, consultants, and designers. Edit visually like a design tool, publish in seconds, with zero AI rewriting.
             </p>
 
-            <div class="mk-enter mt-8 w-full" style="--mk-delay: 240ms;">
+            <div class="mk-enter mt-7 w-full" style="--mk-delay: 240ms;">
               <HeroHandleClaim client:load inputId="hero-handle-input" tone="light" />
+              <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] font-medium text-slate-500">
+                <a href="/wizard" class="font-semibold text-[#9F1D2C] hover:underline">
+                  Try the wizard →
+                </a>
+                <span aria-hidden="true">·</span>
+                <span>9 editorial themes · Visual editor · Free to publish</span>
+              </div>
             </div>
           </div>
 
-          {/* Right Column: Static animated editorial specimen */}
-          <div class="mk-enter relative min-w-0 lg:col-span-6" style="--mk-delay: 180ms;">
-            <HeroSpecimen />
+          {/* Right Column: Live Interactive Mini Framer-Style Editor */}
+          <div class="mk-enter relative min-w-0 lg:col-span-7" style="--mk-delay: 180ms;">
+            <HeroMiniEditor client:load />
           </div>
         </div>
 
@@ -141,15 +156,15 @@ export const prerender = false;
               9 themes
             </div>
             <div class="mt-1 text-[13px] font-medium text-slate-500">
-              Aurelia · Meridian · Monograph on Free · six Pro themes
+              All 9 editorial layouts unlocked free
             </div>
           </div>
           <div class="border-b border-slate-200 p-5 sm:border-r sm:border-b-0 sm:p-6">
             <div class="mk-display text-[26px] font-extrabold tracking-[-0.03em] text-slate-900 studio-tabular">
-              4 / 8
+              Visual studio
             </div>
             <div class="mt-1 text-[13px] font-medium text-slate-500">
-              Work items on Free / Pro
+              Live canvas with drag-and-drop layers
             </div>
           </div>
           <div class="border-r border-slate-200 p-5 sm:p-6">
@@ -157,17 +172,26 @@ export const prerender = false;
               SVG &amp; PNG
             </div>
             <div class="mt-1 text-[13px] font-medium text-slate-500">
-              QR code download
+              QR code download &amp; social OG cards
             </div>
           </div>
           <div class="p-5 sm:p-6">
             <div class="mk-display text-[26px] font-extrabold tracking-[-0.03em] text-slate-900 studio-tabular">
-              Free plan
+              Free launch
             </div>
             <div class="mt-1 text-[13px] font-medium text-slate-500">
               No credit card required
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    {/* 3. Live Browsable 9-Theme Gallery */}
+    <section id="themes" class="scroll-mt-20 border-b border-slate-200/80 bg-[#FAF8F5]">
+      <div class="mx-auto max-w-[1200px] px-4 py-18 sm:px-6 lg:py-24">
+        <div data-reveal>
+          <LandingThemeGallery client:load />
         </div>
       </div>
     </section>
@@ -183,7 +207,7 @@ export const prerender = false;
             </h2>
           </div>
           <p class="max-w-[44ch] text-[15.5px] leading-[1.6] text-slate-600">
-            Every feature is engineered to make your work easy to verify — from structured discipline fields to QR code downloads in SVG & PNG. Custom domains on Pro are coming soon.
+            Every feature is engineered to make your work easy to verify — from structured discipline fields to QR code downloads in SVG & PNG and first-party analytics.
           </p>
         </div>
 
@@ -205,7 +229,7 @@ export const prerender = false;
           </div>
           <span class="inline-flex w-fit shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-slate-100 px-3.5 py-1.5 font-mono text-[12.5px] font-semibold text-slate-700 studio-tabular">
             <span class="h-1.5 w-1.5 rounded-full bg-blue-600" aria-hidden="true" />
-            Nine themes · 3 free to start
+            All 9 themes · Free to publish
           </span>
         </div>
 
@@ -239,15 +263,14 @@ export const prerender = false;
             ))}
           </ol>
         </div>
-
       </div>
     </section>
 
-    {/* 6. Transparent SaaS Pricing */}
-    <section id="pricing" class="scroll-mt-20 border-b border-slate-200/80 bg-slate-50/75">
+    {/* 6. Free Launch Feature Breakdown */}
+    <section id="included" class="scroll-mt-20 border-b border-slate-200/80 bg-slate-50/75">
       <div class="mx-auto max-w-[1200px] px-4 py-18 sm:px-6 lg:py-24">
         <div data-reveal>
-          <PricingSection client:load />
+          <FreeLaunchFeaturesSection />
         </div>
       </div>
     </section>
@@ -274,7 +297,7 @@ export const prerender = false;
                 Claim your address and publish your portfolio today.
               </h2>
               <p class="mt-4 max-w-[46ch] text-[15.5px] leading-[1.6] text-slate-300">
-                Claim your free page at {DEFAULT_APP_HOST}/p/your-name, preview all nine editorial themes, and publish today. Paid plans and custom domains are coming soon.
+                Claim your free page at {DEFAULT_APP_HOST}/p/your-name, customize any of the nine editorial themes in the visual studio, and publish today.
               </p>
               <div class="mt-7 flex flex-wrap items-center gap-3">
                 <a href="/sign-up" class="mk-btn mk-btn--light mk-btn--lg">
@@ -282,7 +305,7 @@ export const prerender = false;
                   <span class="mk-btn__arrow" aria-hidden="true">→</span>
                 </a>
                 <a href="/wizard" class="mk-btn mk-btn--outline-light mk-btn--lg">
-                  Build a preview
+                  Open studio wizard
                 </a>
               </div>
             </div>
@@ -320,9 +343,10 @@ export const prerender = false;
           aria-label="Footer"
           class="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13.5px] font-medium text-slate-600"
         >
-          <a href="#features" class="transition-colors hover:text-slate-900">Features</a>
+          <a href="#editor" class="transition-colors hover:text-slate-900">Editor</a>
+          <a href="#themes" class="transition-colors hover:text-slate-900">Themes</a>
           <a href="#how-it-works" class="transition-colors hover:text-slate-900">How It Works</a>
-          <a href="#pricing" class="transition-colors hover:text-slate-900">Pricing</a>
+          <a href="#faq" class="transition-colors hover:text-slate-900">FAQ</a>
           <a href="/sign-up" class="transition-colors hover:text-slate-900">Sign Up</a>
           <a href="/sign-in" class="transition-colors hover:text-slate-900">Log in</a>
           <a href="/wizard" class="transition-colors hover:text-slate-900">Build a preview</a>

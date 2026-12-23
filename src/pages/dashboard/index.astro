@@ -1,10 +1,9 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import "../../styles/marketing.css";
+import "../../styles/dashboard.css";
 import DashboardApp from "../../components/dashboard/DashboardApp";
 import {
   getAppHost,
-  isBillingConfigured,
   isSaasConfigured,
 } from "../../lib/api/runtime";
 import { validateSlug } from "../../lib/schema/portfolio";
@@ -26,14 +25,19 @@ const runtimeEnv = (
 ).runtime?.env;
 const envForHost = runtimeEnv ?? {};
 const appHost = getAppHost(envForHost);
-const billingAvailable = isBillingConfigured(envForHost);
 const domainsAvailable = isSaasConfigured(envForHost);
 const tabParam = Astro.url.searchParams.get("tab");
+if (tabParam === "editor") {
+  return Astro.redirect("/dashboard/editor", 302);
+}
+if (tabParam === "subscription") {
+  return Astro.redirect("/dashboard?tab=overview", 302);
+}
 const initialTab =
-  tabParam === "editor" ||
+  tabParam === "themes" ||
   tabParam === "inquiries" ||
+  tabParam === "analytics" ||
   tabParam === "domains" ||
-  tabParam === "subscription" ||
   tabParam === "account"
     ? tabParam
     : "overview";
@@ -43,9 +47,16 @@ const initialHandle = handleResult?.ok ? handleResult.slug : null;
 ---
 <BaseLayout
   title="Dashboard — Monogram"
-  description="Manage your Monogram page, page address, custom domain, subscription, and account."
-  bodyClass="mk-page bg-[var(--mk-paper)] font-sans text-slate-900 antialiased overflow-x-clip"
+  description="Manage your Monogram page, page address, custom domain, analytics, and account."
+  bodyClass="db-shell bg-[#09090B] text-[#FAFAFA] antialiased overflow-x-clip"
 >
+  <link slot="head" rel="preconnect" href="https://fonts.googleapis.com" />
+  <link slot="head" rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    slot="head"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
   <DashboardApp
     client:load
     appHost={appHost}
@@ -53,7 +64,6 @@ const initialHandle = handleResult?.ok ? handleResult.slug : null;
     isAdmin={isAdminUser(user)}
     initialTab={initialTab}
     initialHandle={initialHandle}
-    billingAvailable={billingAvailable}
     domainsAvailable={domainsAvailable}
   />
 </BaseLayout>

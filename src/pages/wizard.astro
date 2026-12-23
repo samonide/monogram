@@ -1,7 +1,12 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import WizardFlow from "../components/wizard/WizardFlow";
-import type { ProfessionPreset } from "../lib/schema/portfolio";
+import {
+  ALL_THEME_IDS,
+  validateSlug,
+  type ProfessionPreset,
+  type ThemeId,
+} from "../lib/schema/portfolio";
 import { DEFAULT_APP_HOST } from "../lib/routing/host";
 
 export const prerender = false;
@@ -19,30 +24,58 @@ const presetRaw = Astro.url.searchParams.get("preset");
 const initialPreset = PRESET_IDS.includes(presetRaw as ProfessionPreset)
   ? (presetRaw as ProfessionPreset)
   : null;
+
+const themeRaw = Astro.url.searchParams.get("theme");
+const initialTheme = (ALL_THEME_IDS as readonly string[]).includes(themeRaw ?? "")
+  ? (themeRaw as ThemeId)
+  : null;
+
+const handleRaw = Astro.url.searchParams.get("handle");
+const handleCheck = handleRaw ? validateSlug(handleRaw) : null;
+const initialHandle = handleCheck?.ok ? handleCheck.slug : null;
+
 const stepRaw = Number(Astro.url.searchParams.get("step"));
 const initialStep =
   Number.isInteger(stepRaw) && stepRaw >= 1 && stepRaw <= 5 ? stepRaw : null;
 ---
 <BaseLayout
-  title="Build your portfolio — Monogram"
-  description={`Answer five guided questions and preview your personal portfolio at ${DEFAULT_APP_HOST}/p/your-name — no account, no AI, no layout controls.`}
+  title="Studio Wizard — Monogram"
+  description={`Build and preview your personal portfolio at ${DEFAULT_APP_HOST}/p/your-name across all nine editorial themes, then refine it in the visual studio.`}
+  bodyClass="bg-[#FAF8F5] font-sans text-slate-900 antialiased overflow-x-clip"
 >
-  <header class="border-b border-slate-200">
-    <div class="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
-      <a href="/" class="text-lg font-extrabold tracking-tight">Monogram</a>
+  <header class="sticky top-0 z-20 border-b border-[#E7E1D8] bg-white/90 backdrop-blur">
+    <div class="mx-auto flex w-full max-w-[1440px] items-center justify-between px-4 py-3.5 sm:px-6">
+      <div class="flex items-center gap-3">
+        <a href="/" class="flex items-center gap-2 text-lg font-extrabold tracking-tight text-[#1A1714]">
+          <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#9F1D2C] text-xs font-extrabold text-white">
+            M
+          </span>
+          <span>Monogram</span>
+        </a>
+        <span class="hidden h-4 w-px bg-[#E7E1D8] sm:block" aria-hidden="true" />
+        <span class="hidden text-xs font-semibold text-[#6F665D] sm:block">Studio Wizard</span>
+      </div>
       <nav class="flex items-center gap-4 text-sm font-medium">
         <a href="/" class="hidden text-slate-600 hover:text-slate-900 sm:inline">Home</a>
         <a href="/preview" class="hidden text-slate-600 hover:text-slate-900 sm:inline">Preview</a>
-        <a href="/sign-in" class="text-slate-600 hover:text-slate-900">Sign in</a>
+        <a href="/sign-in" class="rounded-full border border-[#D6CEC2] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1A1714] hover:bg-[#F6F2EC]">
+          Sign in
+        </a>
       </nav>
     </div>
   </header>
   <main>
-    <WizardFlow client:load initialPreset={initialPreset} initialStep={initialStep} />
+    <WizardFlow
+      client:load
+      initialPreset={initialPreset}
+      initialTheme={initialTheme}
+      initialHandle={initialHandle}
+      initialStep={initialStep}
+    />
   </main>
-  <footer class="border-t border-slate-200 py-8">
-    <p class="mx-auto max-w-6xl px-6 text-sm text-slate-400">
-      Your answers stay in this browser until you publish. No AI, no layout controls — just your work, well set.
+  <footer class="border-t border-[#E7E1D8] bg-white py-6">
+    <p class="mx-auto max-w-[1440px] px-4 text-xs text-slate-500 sm:px-6">
+      Your answers stay in this browser until you publish. Zero AI — all nine editorial themes unlocked free.
     </p>
   </footer>
 </BaseLayout>

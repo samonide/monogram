@@ -640,7 +640,8 @@ describe("PreSignupPreview (SSR)", () => {
     for (const theme of Object.values(THEME_REGISTRY)) {
       expect(html).toContain(theme.name);
     }
-    expect(html).toContain("Pro");
+    expect(html).not.toContain(">Pro<");
+    expect(html).toContain("All nine editorial themes are included free.");
     expect(html).toContain("Desktop");
     expect(html).toContain("Mobile");
     // Real theme component rendered live (doctor default = aurelia).
@@ -793,29 +794,38 @@ describe("page contracts", () => {
     expect(layoutSource).toContain("/favicon.svg");
   });
 
-  it("index renders the landing sections and links to /wizard", () => {
+  it("index renders the landing sections and links to /wizard with zero pricing/paywall", () => {
     expect(indexSource).toContain("BaseLayout");
     expect(indexSource).not.toContain("<ThemeShowcase");
     for (const token of [
+      "#editor",
+      "#themes",
       "#how-it-works",
-      "#pricing",
+      "#faq",
       "/wizard",
-      "SVG & PNG",
+      "SVG &amp; PNG",
     ]) {
       expect(indexSource).toContain(token);
     }
+    expect(indexSource).not.toContain("#pricing");
+    expect(indexSource).not.toContain("PricingSection");
     expect(indexSource).not.toContain("/" + "studio");
     expect(indexSource).not.toContain("/admin");
     expect(indexSource).not.toContain("LuxuryShowcase");
     expect(indexSource).not.toContain("STUDIO_THEME_LIST");
     expect(indexSource).not.toContain("CUSTOMER_TESTIMONIALS");
-    expect(indexSource).toContain("PricingSection");
+    expect(indexSource).toContain("HeroMiniEditor");
+    expect(indexSource).toContain("LandingThemeGallery");
+    expect(indexSource).toContain("FreeLaunchFeaturesSection");
     expect(indexSource).toContain("FaqSection");
   });
 
-  it("wizard.astro parses preset/step and hydrates WizardFlow", () => {
-    expect(wizardSource).toContain("<WizardFlow client:load");
+  it("wizard.astro parses preset/theme/handle/step and hydrates WizardFlow", () => {
+    expect(wizardSource).toContain("<WizardFlow");
+    expect(wizardSource).toContain("client:load");
     expect(wizardSource).toContain("initialPreset");
+    expect(wizardSource).toContain("initialTheme");
+    expect(wizardSource).toContain("initialHandle");
     expect(wizardSource).toContain("initialStep");
   });
 

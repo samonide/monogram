@@ -46,6 +46,11 @@ export interface PortfolioServiceDeps {
    */
   assetsBaseUrl?: string;
   createId?: () => string;
+  /**
+   * When true (default), all 9 themes, up to 8 work items, and footer badge
+   * hiding are available to every signed-in user without plan tier clamping.
+   */
+  openAccess?: boolean;
 }
 
 export interface AuthenticatedUserInput {
@@ -131,6 +136,9 @@ function assetUrlOutcome(
       candidates.push({ label: "Project gallery image", url: image.url });
     }
   }
+  if (profile.seo?.ogImageUrl) {
+    candidates.push({ label: "Social preview image", url: profile.seo.ogImageUrl });
+  }
 
   for (const candidate of candidates) {
     if (!candidate.url || !isAllowedAssetUrl(candidate.url, assetsBaseUrl, userId, appHost)) {
@@ -144,21 +152,32 @@ function assetUrlOutcome(
   return null;
 }
 
+function isOpenAccess(deps: PortfolioServiceDeps): boolean {
+  return deps.openAccess ?? true;
+}
+
 /**
- * Apply legacy theme migration and plan clamping to a stored portfolio
- * record before returning it. Free users never see a migrated Pro theme or
- * over-limit rows in the editor/preview.
+ * Apply legacy theme migration and (when not in openAccess mode) plan clamping
+ * to a stored portfolio record before returning it.
  */
-function migratePortfolioRecord(record: PortfolioRecord, plan: Plan): PortfolioRecord {
+function migratePortfolioRecord(
+  record: PortfolioRecord,
+  plan: Plan,
+  openAccess: boolean,
+): PortfolioRecord {
   const draftParsed = safeParsePortfolio(record.draftJson);
   const draftJson = draftParsed.success
-    ? enforcePlanEntitlements(draftParsed.data, plan).profile
+    ? openAccess
+      ? draftParsed.data
+      : enforcePlanEntitlements(draftParsed.data, plan).profile
     : record.draftJson;
   let publishedJson = record.publishedJson;
   if (record.publishedJson) {
     const publishedParsed = safeParsePortfolio(record.publishedJson);
     if (publishedParsed.success) {
-      publishedJson = enforcePlanEntitlements(publishedParsed.data, plan).profile;
+      publishedJson = openAccess
+        ? publishedParsed.data
+        : enforcePlanEntitlements(publishedParsed.data, plan).profile;
     }
   }
   return {
@@ -224,7 +243,9 @@ export async function getPortfolioForUser(
 ): Promise<ServiceOutcome<{ user: PortfolioUserSummary; portfolio: PortfolioRecord | null; domain: DomainRecord | null }>> {
   const user = await ensureAuthenticatedUser(deps.userRepo, auth);
   const portfolio = await deps.portfolioRepo.getByUserId(auth.userId);
-  const migratedPortfolio = portfolio ? migratePortfolioRecord(portfolio, user.plan) : null;
+  const migratedPortfolio = portfolio
+    ? migratePortfolioRecord(portfolio, user.plan, isOpenAccess(deps))
+    : null;
   const domain = portfolio ? await deps.domainRepo.getByPortfolioId(portfolio.id) : null;
   return { status: 200, body: { user: toPortfolioUserSummary(user), portfolio: migratedPortfolio, domain } };
 }
@@ -261,15 +282,17 @@ export async function createPortfolioForUser(
     return errorOutcome(409, "Slug is already taken", { code: "SLUG_TAKEN" });
   }
 
-  const entitlement = enforcePlanEntitlements(parsed.profile, user.plan);
   let profileToPersist = parsed.profile;
   let normalizedNotice: string[] | undefined;
-  if (!entitlement.ok) {
-    if (input.normalizeForPlan === true) {
-      profileToPersist = entitlement.profile;
-      normalizedNotice = entitlement.errors;
-    } else {
-      return planUpgradeOutcome(entitlement.errors);
+  if (!isOpenAccess(deps)) {
+    const entitlement = enforcePlanEntitlements(parsed.profile, user.plan);
+    if (!entitlement.ok) {
+      if (input.normalizeForPlan === true) {
+        profileToPersist = entitlement.profile;
+        normalizedNotice = entitlement.errors;
+      } else {
+        return planUpgradeOutcome(entitlement.errors);
+      }
     }
   }
 
@@ -327,8 +350,10 @@ export async function updatePortfolioForUser(
     if (!parsed.ok) return parsed.outcome;
     const assetOutcome = assetUrlOutcome(deps, auth.userId, parsed.profile);
     if (assetOutcome) return assetOutcome;
-    const entitlement = enforcePlanEntitlements(parsed.profile, user.plan);
-    if (!entitlement.ok) return planUpgradeOutcome(entitlement.errors);
+    if (!isOpenAccess(deps)) {
+      const entitlement = enforcePlanEntitlements(parsed.profile, user.plan);
+      if (!entitlement.ok) return planUpgradeOutcome(entitlement.errors);
+    }
     nextDraft = parsed.profile;
   }
 
@@ -377,8 +402,10 @@ export async function publishPortfolioForUser(
   const assetOutcome = assetUrlOutcome(deps, auth.userId, parsed.profile);
   if (assetOutcome) return assetOutcome;
 
-  const entitlement = enforcePlanEntitlements(parsed.profile, user.plan);
-  if (!entitlement.ok) return planUpgradeOutcome(entitlement.errors);
+  if (!isOpenAccess(deps)) {
+    const entitlement = enforcePlanEntitlements(parsed.profile, user.plan);
+    if (!entitlement.ok) return planUpgradeOutcome(entitlement.errors);
+  }
 
   const published = await deps.portfolioRepo.publishByUserId(auth.userId, parsed.profile);
   if (!published) return errorOutcome(404, "Portfolio not found", { code: "NOT_FOUND" });

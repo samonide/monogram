@@ -76,7 +76,7 @@ describe("legacy theme migration", () => {
         if (!FREE_THEME_IDS.includes(parsed.data.theme.id)) {
           const free = enforcePlanEntitlements(parsed.data, "free");
           expect(FREE_THEME_IDS).toContain(free.profile.theme.id);
-          expect(deriveEffectiveThemeId(parsed.data, "free")).toBe(DEFAULT_THEME_ID);
+          expect(deriveEffectiveThemeId(parsed.data, "free")).toBe(parsed.data.theme.id);
         }
       }
     },

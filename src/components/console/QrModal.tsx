@@ -74,53 +74,56 @@ export function QrModal({ url, slug, onClose }: QrModalProps) {
   };
 
   return (
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
       <div
         role="dialog"
         aria-modal="true"
         aria-label="QR code for your portfolio"
-        class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
+        class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[12px] border border-white/[0.1] bg-[#131316] p-6 text-[#FAFAFA] shadow-2xl"
       >
         <div class="flex items-start justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-bold">Your QR code</h2>
-            <p class="mt-1 text-sm text-slate-500">
-              Point it at <span class="font-mono font-semibold text-slate-800">{url}</span>
+          <div class="min-w-0">
+            <h2 class="text-[16px] font-semibold tracking-[-0.01em] text-[#FAFAFA]">
+              Your QR code
+            </h2>
+            <p class="mt-1 break-all text-[12.5px] text-[#A1A1AA]">
+              Point it at <span class="font-mono font-medium text-[#FAFAFA]">{url}</span>
             </p>
           </div>
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              class="min-h-[44px] rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              class="inline-flex h-8 shrink-0 items-center rounded-[8px] border border-white/[0.1] bg-[#1A1A1F] px-3 text-[12.5px] font-medium text-[#FAFAFA] hover:border-white/[0.2]"
             >
               Close
             </button>
           )}
         </div>
+        {/* Crisp white scan well so QR codes always scan reliably on dark UI */}
         <div
-          class="mx-auto mt-5 w-fit rounded-xl border border-slate-200 p-3"
+          class="mx-auto mt-5 w-fit rounded-[10px] bg-white p-3"
           dangerouslySetInnerHTML={{ __html: svg }}
         />
         <div class="mt-5 flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
             onClick={downloadSvg}
-            class="min-h-[44px] rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+            class="inline-flex h-9 items-center rounded-[8px] bg-[#FAFAFA] px-4 text-[13px] font-semibold text-[#09090B] hover:bg-[#E4E4E7]"
           >
             Download SVG
           </button>
           <button
             type="button"
             onClick={downloadPng}
-            class="min-h-[44px] rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+            class="inline-flex h-9 items-center rounded-[8px] border border-white/[0.1] bg-[#1A1A1F] px-4 text-[13px] font-medium text-[#FAFAFA] hover:border-white/[0.2]"
           >
             Download PNG
           </button>
           <button
             type="button"
             onClick={copyUrl}
-            class="min-h-[44px] rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+            class="inline-flex h-9 items-center rounded-[8px] border border-white/[0.1] bg-[#1A1A1F] px-4 text-[13px] font-medium text-[#FAFAFA] hover:border-white/[0.2]"
           >
             {copied ? "Copied ✓" : "Copy URL"}
           </button>

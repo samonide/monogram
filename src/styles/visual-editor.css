@@ -1,0 +1,815 @@
+/* Monogram Framer-Style Visual Editor — Precision Studio Dark (WCAG AA) */
+
+[data-studio="editor"] {
+  --bg-base: #111113;
+  --bg-canvas: #141417;
+  --bg-dot: rgba(255, 255, 255, 0.055);
+  --surface-1: #18181b;
+  --surface-2: #222226;
+  --surface-well: #131316;
+  --border-1: rgba(255, 255, 255, 0.09);
+  --border-2: rgba(255, 255, 255, 0.18);
+  --text-1: #f4f4f5;
+  --text-2: #a1a1aa;
+  --text-3: #8e8e98;
+  --ed-select: #0099ff;
+  --ed-select-hover: rgba(0, 153, 255, 0.45);
+  --ed-select-tint: rgba(0, 153, 255, 0.08);
+  --ed-select-tag-bg: #0066cc;
+  --ed-select-tag-ink: #ffffff;
+  --brand-accent: #9f1d2c;
+  --brand-accent-hover: #7f1522;
+  --state-live: #22c55e;
+  --state-live-bg: rgba(34, 197, 94, 0.14);
+  --state-live-ink: #86efac;
+  --state-warn: #f59e0b;
+  --state-warn-bg: rgba(245, 158, 11, 0.14);
+  --state-warn-ink: #fcd34d;
+  --state-danger: #ef4444;
+  --state-danger-bg: rgba(239, 68, 68, 0.14);
+  --state-danger-ink: #fca5a5;
+  --font-display: "Newsreader", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --shadow-stage: 0 28px 80px -20px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-base);
+  color: var(--text-1);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+[data-studio="editor"] *,
+[data-studio="editor"] *::before,
+[data-studio="editor"] *::after {
+  box-sizing: border-box;
+}
+
+.ve-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Top Chrome (48px fixed) */
+.ve-topbar {
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border-1);
+  z-index: 30;
+}
+
+.ve-topbar-cluster {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ve-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border-1);
+  flex-shrink: 0;
+}
+
+.ve-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-1);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ve-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.ve-btn:focus-visible {
+  outline: 2px solid var(--ed-select);
+  outline-offset: 1px;
+}
+
+.ve-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.ve-btn--icon {
+  width: 30px;
+  padding: 0;
+}
+
+.ve-btn--surface {
+  background: var(--surface-2);
+  border-color: var(--border-1);
+}
+
+.ve-btn--surface:hover:not(:disabled) {
+  border-color: var(--border-2);
+}
+
+.ve-btn--primary {
+  background: var(--brand-accent);
+  color: #ffffff;
+  font-weight: 600;
+  padding: 0 12px;
+}
+
+.ve-btn--primary:hover:not(:disabled) {
+  background: var(--brand-accent-hover);
+}
+
+.ve-btn--danger {
+  color: var(--state-danger-ink);
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.ve-btn--danger:hover:not(:disabled) {
+  background: var(--state-danger-bg);
+}
+
+.ve-handle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 190px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface-well);
+  border: 1px solid var(--border-1);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ve-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--surface-well);
+  border: 1px solid var(--border-1);
+  gap: 2px;
+}
+
+.ve-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ve-seg-btn:hover {
+  color: var(--text-1);
+}
+
+.ve-seg-btn[aria-pressed="true"],
+.ve-seg-btn[aria-selected="true"] {
+  background: var(--surface-2);
+  color: var(--text-1);
+  box-shadow: inset 0 0 0 1px var(--border-1);
+}
+
+.ve-select {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-1);
+  background: var(--surface-well);
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ve-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+
+.ve-status-pill--saved {
+  background: var(--state-live-bg);
+  color: var(--state-live-ink);
+}
+
+.ve-status-pill--dirty {
+  background: var(--state-warn-bg);
+  color: var(--state-warn-ink);
+  cursor: pointer;
+}
+
+.ve-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* Error Banner pinned under top bar */
+.ve-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  background: var(--state-danger-bg);
+  border-bottom: 1px solid rgba(239, 68, 68, 0.28);
+  color: var(--state-danger-ink);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+/* Main 3-Pane Workspace */
+.ve-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+}
+
+.ve-rail-left {
+  width: 264px;
+  flex-shrink: 0;
+  background: var(--surface-1);
+  border-right: 1px solid var(--border-1);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  transition: width 200ms ease-out, opacity 180ms ease-out;
+}
+
+.ve-rail-right {
+  width: 320px;
+  flex-shrink: 0;
+  background: var(--surface-1);
+  border-left: 1px solid var(--border-1);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  transition: width 200ms ease-out, opacity 180ms ease-out;
+}
+
+.ve-workspace--preview .ve-rail-left,
+.ve-workspace--preview .ve-rail-right {
+  width: 0;
+  opacity: 0;
+  border: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ve-rail-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border-1);
+  flex-shrink: 0;
+}
+
+.ve-rail-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+/* Layer Tree */
+.ve-layer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--text-2);
+  cursor: pointer;
+  user-select: none;
+  position: relative;
+}
+
+.ve-layer-row:hover {
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+
+.ve-layer-row--selected {
+  background: var(--ed-select-tint);
+  color: var(--text-1);
+  box-shadow: inset 0 0 0 1px rgba(0, 153, 255, 0.45);
+}
+
+.ve-layer-row--hidden {
+  opacity: 0.52;
+}
+
+.ve-layer-row--dragover {
+  box-shadow: inset 0 2px 0 0 var(--ed-select);
+}
+
+.ve-layer-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.ve-layer-sub {
+  padding-left: 24px;
+  height: 28px;
+  font-size: 11.5px;
+}
+
+.ve-layer-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.ve-layer-row:hover .ve-layer-actions,
+.ve-layer-row--selected .ve-layer-actions,
+.ve-layer-row--hidden .ve-layer-actions,
+.ve-layer-row:focus-within .ve-layer-actions {
+  opacity: 1;
+}
+
+.ve-mini-icon-btn {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.ve-mini-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-1);
+}
+
+/* Styles & Theme Cards */
+.ve-section-heading {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+  margin: 14px 0 8px;
+}
+
+.ve-section-heading:first-child {
+  margin-top: 2px;
+}
+
+.ve-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ve-theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-1);
+  background: var(--surface-well);
+  color: var(--text-1);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ve-theme-card:hover {
+  border-color: var(--border-2);
+  background: var(--surface-2);
+}
+
+.ve-theme-card--active {
+  border-color: var(--ed-select);
+  background: var(--ed-select-tint);
+}
+
+.ve-theme-swatch {
+  height: 28px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ve-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.ve-color-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.ve-color-dot--active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 1px var(--ed-select);
+}
+
+/* Center Canvas Stage */
+.ve-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: auto;
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ve-canvas-shell {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.ve-canvas-viewport {
+  position: relative;
+  transform-origin: top left;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: var(--shadow-stage);
+  background: #ffffff;
+}
+
+.ve-overlay-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.ve-overlay-hover {
+  position: absolute;
+  border: 1px solid var(--ed-select-hover);
+  background: rgba(0, 153, 255, 0.03);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.ve-overlay-select {
+  position: absolute;
+  border: 2px solid var(--ed-select);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.ve-overlay-tag {
+  position: absolute;
+  top: -22px;
+  left: -2px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 4px 4px 0 0;
+  background: var(--ed-select-tag-bg);
+  color: var(--ed-select-tag-ink);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.ve-quick-bar {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-2);
+  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.7);
+  pointer-events: auto;
+  z-index: 25;
+}
+
+.ve-inline-popover {
+  position: absolute;
+  z-index: 35;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--surface-1);
+  border: 1px solid var(--ed-select);
+  box-shadow: 0 18px 44px -10px rgba(0, 0, 0, 0.8);
+  pointer-events: auto;
+}
+
+.ve-empty-section-placeholder {
+  margin: 16px 24px;
+  padding: 18px 20px;
+  border: 1px dashed rgba(0, 153, 255, 0.45);
+  border-radius: 8px;
+  background: rgba(0, 153, 255, 0.06);
+  color: #334155;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Preview Floating Exit Bar */
+.ve-preview-bar {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border-2);
+  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.7);
+}
+
+/* Inspector Form Controls */
+.ve-inspector-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-1);
+  flex-shrink: 0;
+}
+
+.ve-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.ve-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.ve-input,
+.ve-textarea {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border-1);
+  background: var(--surface-well);
+  color: var(--text-1);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.ve-textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.ve-input:focus,
+.ve-textarea:focus {
+  outline: none;
+  border-color: var(--ed-select);
+}
+
+.ve-field-error {
+  font-size: 11px;
+  color: var(--state-danger-ink);
+  margin-top: 2px;
+}
+
+.ve-card-box {
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--surface-well);
+  border: 1px solid var(--border-1);
+  margin-bottom: 10px;
+}
+
+/* Live 1.91:1 OpenGraph Preview Card */
+.ve-og-card {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-1);
+  background: var(--surface-well);
+}
+
+.ve-og-media {
+  aspect-ratio: 1.91 / 1;
+  width: 100%;
+  background: linear-gradient(135deg, #27272a, #18181b);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ve-og-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ve-og-body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+/* Modal Backdrop & Dialog */
+.ve-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(9, 9, 11, 0.72);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 60;
+}
+
+.ve-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 85dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-2);
+  box-shadow: 0 28px 80px -16px rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+}
+
+/* Skeleton */
+.ve-skeleton-bar {
+  border-radius: 6px;
+  background: var(--surface-2);
+  animation: ve-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes ve-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+
+/* Narrow / Mobile (<1024px) Bottom Studio Bar & Drawers */
+.ve-mobile-bar {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .ve-rail-left,
+  .ve-rail-right {
+    display: none;
+  }
+
+  .ve-stage {
+    padding: 16px 12px 72px;
+  }
+
+  .ve-topbar-hide-mobile {
+    display: none !important;
+  }
+
+  .ve-mobile-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 52px;
+    background: var(--surface-1);
+    border-top: 1px solid var(--border-1);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 6px 8px;
+    gap: 6px;
+    z-index: 40;
+  }
+
+  .ve-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(9, 9, 11, 0.65);
+    z-index: 45;
+    display: flex;
+    align-items: flex-end;
+  }
+
+  .ve-drawer {
+    width: 100%;
+    max-height: 78dvh;
+    background: var(--surface-1);
+    border-top: 1px solid var(--border-2);
+    border-radius: 14px 14px 0 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .ve-drawer .ve-rail-left,
+  .ve-drawer .ve-rail-right {
+    display: flex;
+    width: 100%;
+    border: none;
+  }
+}

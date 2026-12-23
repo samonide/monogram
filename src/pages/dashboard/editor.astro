@@ -1,5 +1,54 @@
 ---
+import "@fontsource/newsreader/400.css";
+import "@fontsource/newsreader/500.css";
+import "@fontsource/newsreader/600.css";
+import "@fontsource/plus-jakarta-sans/400.css";
+import "@fontsource/plus-jakarta-sans/500.css";
+import "@fontsource/plus-jakarta-sans/600.css";
+import "@fontsource/plus-jakarta-sans/700.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "../../styles/global.css";
+import "../../styles/themes-v2.css";
+import "../../styles/visual-editor.css";
+import VisualEditorApp from "../../components/editor/VisualEditorApp";
+import { getAppHost } from "../../lib/api/runtime";
+
 export const prerender = false;
 
-return Astro.redirect("/dashboard?tab=editor", 302);
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect(
+    `/sign-in?redirect_url=${encodeURIComponent("/dashboard/editor")}`,
+  );
+}
+
+const runtimeEnv = (
+  Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
+).runtime?.env;
+const appHost = getAppHost(runtimeEnv ?? {});
+const initialSelect = Astro.url.searchParams.get("select");
 ---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visual Editor — Monogram</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body style="margin:0;background:#111113;color:#F4F4F5;overflow:hidden;">
+    <VisualEditorApp
+      client:load
+      appHost={appHost}
+      initialSelect={initialSelect}
+    />
+  </body>
+</html>

@@ -1,5 +1,7 @@
 import type { CSSProperties } from "preact";
+import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
+import { OrderedSections, ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -47,11 +49,12 @@ export function Salon({
       ? identity.avatar.imageUrl ?? null
       : previewAvatarDataUrl ?? null;
   const monogram = identity.avatar.initials || initialsOf(identity.fullName);
-  const bio = profile.about.enabled ? bioParagraphs(profile.about.bio) : [];
-  const highlights = profile.highlights.enabled ? profile.highlights.items : [];
-  const workItems = profile.work.enabled ? profile.work.items : [];
-  const services = profile.services.enabled ? profile.services.items : [];
-  const credentials = profile.credentials.enabled ? profile.credentials.items : [];
+  const bio = isSectionVisible(profile, "about") ? bioParagraphs(profile.about.bio) : [];
+  const highlights = isSectionVisible(profile, "highlights") ? profile.highlights.items : [];
+  const workItems = isSectionVisible(profile, "work") ? profile.work.items : [];
+  const services = isSectionVisible(profile, "services") ? profile.services.items : [];
+  const credentials = isSectionVisible(profile, "credentials") ? profile.credentials.items : [];
+  const showContact = isSectionVisible(profile, "contact");
   const publications = profile.publications ?? [];
   const testimonials = profile.testimonials ?? [];
   const faq = profile.faq ?? [];
@@ -117,9 +120,10 @@ export function Salon({
   } as CSSProperties;
 
   return (
+    <ThemeFrame profile={profile}>
     <div id="top" class="theme-salon" style={style}>
       <a class="salon-skip" href="#salon-main">Skip to content</a>
-      <header class="salon-cover">
+      <header class="salon-cover" data-editor-section="identity">
         <div class="salon-cover-bar" data-reveal="salon-rise">
           <p class="salon-wordmark">Salon</p>
           <div class="salon-cover-meta">
@@ -162,8 +166,8 @@ export function Salon({
             style={{ "--reveal-delay": "90ms" } as CSSProperties}
           >
             <p class="salon-eyebrow">Portfolio</p>
-            <h1 class="salon-name">{identity.fullName}</h1>
-            <p class="salon-cover-headline">{identity.headline}</p>
+            <h1 class="salon-name" data-editor-field="fullName">{identity.fullName}</h1>
+            <p class="salon-cover-headline" data-editor-field="headline">{identity.headline}</p>
             <div class="salon-cover-actions">
               <SafeLink
                 href={actionHref}
@@ -205,8 +209,9 @@ export function Salon({
       </header>
 
       <main id="salon-main" class="salon-main">
+        <OrderedSections order={profile.sectionOrder}>
         {hasAbout && (
-          <section id="about" data-section aria-labelledby="salon-about-heading">
+          <section id="about" data-section aria-labelledby="salon-about-heading" data-editor-section="about" data-editor-field="bio">
             <div class="salon-about-grid">
               <div class="salon-about-head" data-reveal="salon-rise">
                 <p class="salon-eyebrow">
@@ -236,6 +241,7 @@ export function Salon({
             id="figures"
             data-section
             aria-labelledby="salon-figures-heading"
+            data-editor-section="highlights"
           >
             <div class="salon-section-head" data-reveal="salon-rise">
               <p class="salon-eyebrow">
@@ -269,7 +275,7 @@ export function Salon({
         )}
 
         {hasWork && (
-          <section id="work" data-section aria-labelledby="salon-work-heading">
+          <section id="work" data-section aria-labelledby="salon-work-heading" data-editor-section="work">
             <div class="salon-section-head" data-reveal="salon-rise">
               <p class="salon-eyebrow">
                 <span class="salon-index">{numberOf("work")}</span> / Selected work
@@ -426,7 +432,7 @@ export function Salon({
         )}
 
         {hasServices && (
-          <section id="services" data-section aria-labelledby="salon-services-heading">
+          <section id="services" data-section aria-labelledby="salon-services-heading" data-editor-section="services">
             <div class="salon-section-head" data-reveal="salon-rise">
               <p class="salon-eyebrow">
                 <span class="salon-index">{numberOf("services")}</span> / Services
@@ -460,7 +466,7 @@ export function Salon({
         )}
 
         {hasRecord && (
-          <section id="record" data-section aria-labelledby="salon-record-heading">
+          <section id="record" data-section aria-labelledby="salon-record-heading" data-editor-section="credentials">
             <div class="salon-section-head" data-reveal="salon-rise">
               <p class="salon-eyebrow">
                 <span class="salon-index">{numberOf("record")}</span> / Record
@@ -595,7 +601,8 @@ export function Salon({
           </section>
         )}
 
-        <section id="contact" data-section aria-labelledby="salon-contact-heading">
+        {showContact && (
+        <section id="contact" data-section aria-labelledby="salon-contact-heading" data-editor-section="contact">
           <div class="salon-section-head" data-reveal="salon-rise">
             <p class="salon-eyebrow">
               <span class="salon-index">{numberOf("contact")}</span> / Contact
@@ -661,6 +668,8 @@ export function Salon({
             )}
           </div>
         </section>
+        )}
+        </OrderedSections>
 
         <div class="salon-footer">
           <div class="salon-footer-mark" data-reveal="salon-rise">
@@ -680,6 +689,7 @@ export function Salon({
         </div>
       </main>
     </div>
+    </ThemeFrame>
   );
 }
 

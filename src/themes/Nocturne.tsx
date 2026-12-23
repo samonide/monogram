@@ -1,5 +1,7 @@
 import type { CSSProperties } from "preact";
+import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
+import { OrderedSections, ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -44,11 +46,12 @@ export function Nocturne({
       ? identity.avatar.imageUrl ?? null
       : previewAvatarDataUrl ?? null;
   const monogram = identity.avatar.initials || initialsOf(identity.fullName);
-  const bio = profile.about.enabled ? bioParagraphs(profile.about.bio) : [];
-  const highlights = profile.highlights.enabled ? profile.highlights.items : [];
-  const workItems = profile.work.enabled ? profile.work.items : [];
-  const services = profile.services.enabled ? profile.services.items : [];
-  const credentials = profile.credentials.enabled ? profile.credentials.items : [];
+  const bio = isSectionVisible(profile, "about") ? bioParagraphs(profile.about.bio) : [];
+  const highlights = isSectionVisible(profile, "highlights") ? profile.highlights.items : [];
+  const workItems = isSectionVisible(profile, "work") ? profile.work.items : [];
+  const services = isSectionVisible(profile, "services") ? profile.services.items : [];
+  const credentials = isSectionVisible(profile, "credentials") ? profile.credentials.items : [];
+  const showContact = isSectionVisible(profile, "contact");
   const publications = profile.publications ?? [];
   const testimonials = profile.testimonials ?? [];
   const faq = profile.faq ?? [];
@@ -106,9 +109,10 @@ export function Nocturne({
   } as CSSProperties;
 
   return (
+    <ThemeFrame profile={profile}>
     <div id="top" class="theme-nocturne" style={style}>
       <a class="noct-skip" href="#noct-main">Skip to content</a>
-      <header class="noct-hero">
+      <header class="noct-hero" data-editor-section="identity">
         <div class="noct-hero-top" data-reveal="hero-top">
           <p class="noct-wordmark">
             <span class="noct-wordmark-mark" aria-hidden="true" />
@@ -126,12 +130,12 @@ export function Nocturne({
         </div>
 
         <div class="noct-hero-name" data-reveal="hero-name">
-          <h1 class="noct-name">{identity.fullName}</h1>
+          <h1 class="noct-name" data-editor-field="fullName">{identity.fullName}</h1>
         </div>
 
         <div class="noct-hero-grid">
           <div class="noct-hero-intro">
-            <p class="noct-headline" data-reveal="hero-headline">
+            <p class="noct-headline" data-reveal="hero-headline" data-editor-field="headline">
               {identity.headline}
             </p>
             {(identity.location || profile.languages?.length) && (
@@ -190,8 +194,9 @@ export function Nocturne({
       </header>
 
       <main id="noct-main" class="noct-main">
+        <OrderedSections order={profile.sectionOrder}>
         {hasHighlights && (
-          <section id="measures" data-section aria-labelledby="noct-measures-heading">
+          <section id="measures" data-section aria-labelledby="noct-measures-heading" data-editor-section="highlights">
             <div class="noct-section-head" data-reveal="section-head">
               <p class="noct-index">{numberOf("measures")}</p>
               <h2 id="noct-measures-heading" class="noct-section-title">
@@ -222,7 +227,7 @@ export function Nocturne({
         )}
 
         {hasAbout && (
-          <section id="about" data-section aria-labelledby="noct-about-heading">
+          <section id="about" data-section aria-labelledby="noct-about-heading" data-editor-section="about" data-editor-field="bio">
             <div class="noct-section-head" data-reveal="section-head">
               <p class="noct-index">{numberOf("about")}</p>
               <h2 id="noct-about-heading" class="noct-section-title">
@@ -268,7 +273,7 @@ export function Nocturne({
         )}
 
         {hasWork && (
-          <section id="work" data-section aria-labelledby="noct-work-heading">
+          <section id="work" data-section aria-labelledby="noct-work-heading" data-editor-section="work">
             <div class="noct-section-head" data-reveal="section-head">
               <p class="noct-index">{numberOf("work")}</p>
               <h2 id="noct-work-heading" class="noct-section-title">
@@ -391,7 +396,7 @@ export function Nocturne({
         )}
 
         {hasServices && (
-          <section id="services" data-section aria-labelledby="noct-services-heading">
+          <section id="services" data-section aria-labelledby="noct-services-heading" data-editor-section="services">
             <div class="noct-section-head" data-reveal="section-head">
               <p class="noct-index">{numberOf("services")}</p>
               <h2 id="noct-services-heading" class="noct-section-title">
@@ -423,7 +428,7 @@ export function Nocturne({
         )}
 
         {hasRecord && (
-          <section id="record" data-section aria-labelledby="noct-record-heading">
+          <section id="record" data-section aria-labelledby="noct-record-heading" data-editor-section="credentials">
             <div class="noct-section-head" data-reveal="section-head">
               <p class="noct-index">{numberOf("record")}</p>
               <h2 id="noct-record-heading" class="noct-section-title">Record</h2>
@@ -544,7 +549,8 @@ export function Nocturne({
           </section>
         )}
 
-        <section id="contact" data-section aria-labelledby="noct-contact-heading">
+        {showContact && (
+        <section id="contact" data-section aria-labelledby="noct-contact-heading" data-editor-section="contact">
           <div class="noct-section-head" data-reveal="section-head">
             <p class="noct-index">{numberOf("contact")}</p>
             <h2 id="noct-contact-heading" class="noct-section-title">
@@ -602,6 +608,8 @@ export function Nocturne({
             )}
           </div>
         </section>
+        )}
+        </OrderedSections>
 
         <div class="noct-footer">
           <div class="noct-footer-mark" data-reveal="footer">
@@ -621,6 +629,7 @@ export function Nocturne({
         </div>
       </main>
     </div>
+    </ThemeFrame>
   );
 }
 

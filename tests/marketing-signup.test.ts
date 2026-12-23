@@ -67,9 +67,6 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(buildSignUpHref({ handle: "Dr. Maya Chen" })).toBe(
       "/sign-up?handle=dr-maya-chen",
     );
-    expect(buildSignUpHref({ plan: "pro", cycle: "annual" })).toBe(
-      "/sign-up?plan=pro&cycle=annual",
-    );
     expect(deriveHandleFromName("Dr. Maya Chen")).toBe("dr-maya-chen");
     expect(deriveHandleFromName("admin")).toBe("your-portfolio");
   });
@@ -154,9 +151,6 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     const pricingSrc = read("../src/components/marketing/PricingAndFaq.tsx");
     const dataSrc = read("../src/components/marketing/marketing-data.ts");
 
-    for (const themeName of ["Aurelia", "Meridian", "Monograph"]) {
-      expect(indexSrc).toContain(themeName);
-    }
     for (const themeName of [
       "Aurelia",
       "Meridian",
@@ -171,24 +165,27 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
       expect(pricingSrc).toContain(themeName);
       expect(dataSrc).toContain(themeName);
     }
+    expect(indexSrc).toContain("HeroMiniEditor");
+    expect(indexSrc).toContain("LandingThemeGallery");
+    expect(indexSrc).toContain('id="themes"');
     expect(indexSrc).not.toContain("<ThemeShowcase");
-    expect(indexSrc).not.toContain('id="themes"');
+    expect(indexSrc).not.toContain("PricingSection");
+    expect(indexSrc).not.toContain('id="pricing"');
     expect(indexSrc).not.toContain("LuxuryShowcase");
     expect(indexSrc).not.toContain("/" + "studio");
     expect(indexSrc).not.toContain("/admin");
     expect(indexSrc).not.toContain("CUSTOMER_TESTIMONIALS");
     expect(indexSrc).toContain("Build a preview");
 
-    expect(pricingSrc).toContain("Up to 4 work items");
-    expect(pricingSrc).toContain("Up to 8 work items");
-    expect(pricingSrc).toContain("Custom domain via CNAME");
-    expect(pricingSrc).toContain("Hide the Monogram footer badge");
-    expect(pricingSrc).toContain("Paid plans are coming soon.");
+    expect(pricingSrc).not.toContain("PricingSection");
+    expect(pricingSrc).not.toContain("Pro — coming soon");
     expect(pricingSrc).not.toContain("Start Pro Account");
     expect(pricingSrc).not.toContain(legacyDomain);
     expect(pricingSrc).not.toContain("Team");
     expect(pricingSrc).not.toMatch(/\$\d/);
 
+    expect(dataSrc).not.toContain("BillingCycle");
+    expect(dataSrc).not.toContain("SignupPlanId");
     expect(dataSrc).not.toContain("CUSTOMER_TESTIMONIALS");
     expect(dataSrc).not.toContain("getProPricingDisplay");
     expect(dataSrc).not.toContain("buildStudioCustomizeHref");
@@ -218,13 +215,14 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(authForm).toContain("disabled={submitting}");
   });
 
-  it("marks paid plans and custom domains as coming soon in marketing copy", () => {
+  it("reflects open-access free launch in marketing copy with zero Pro paywalls", () => {
     const indexSrc = read("../src/pages/index.astro");
     const dataSrc = read("../src/components/marketing/marketing-data.ts");
-    expect(indexSrc).toContain("Paid plans and custom domains are coming soon.");
+    expect(indexSrc).toContain("FreeLaunchFeaturesSection");
+    expect(indexSrc).not.toContain("Paid plans and custom domains are coming soon.");
     expect(indexSrc).toContain("{DEFAULT_APP_HOST}/p/your-name");
     expect(indexSrc).toContain("DEFAULT_APP_HOST");
-    expect(dataSrc).toContain("Custom domains on Pro are coming soon");
+    expect(dataSrc).not.toContain("Custom domains on Pro are coming soon");
     expect(dataSrc).toContain("monogram-cv.pages.dev/p/sample-clinician");
   });
 

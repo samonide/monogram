@@ -44,23 +44,36 @@ function renderEditor() {
 }
 
 describe("DashboardApp SSR", () => {
-  it("renders the dashboard tabs in order, without the old Page tab", () => {
+  it("renders the 7 SaaS dashboard tabs in order, without Subscription or the old Page tab", () => {
     const html = render(<DashboardApp appHost="monogram-cv.pages.dev" authenticated={true} />);
-    for (const label of ["Overview", "Editor", "Inquiries", "Domains", "Subscription", "Account"]) {
+    for (const label of [
+      "Overview",
+      "Visual Editor",
+      "Themes Gallery",
+      "Inquiries",
+      "Analytics &amp; SEO",
+      "Domains",
+      "Account",
+    ]) {
       expect(html).toContain(label);
     }
+    expect(html).not.toContain(">Subscription<");
     expect(html).not.toContain(">Page<");
     expect(html).not.toContain(legacyStudioPath);
     expect(DASHBOARD_TABS.map((item) => item.id)).toEqual([
       "overview",
       "editor",
+      "themes",
       "inquiries",
+      "analytics",
       "domains",
-      "subscription",
       "account",
     ]);
     expect(parseDashboardTab("editor")).toBe("editor");
+    expect(parseDashboardTab("themes")).toBe("themes");
+    expect(parseDashboardTab("analytics")).toBe("analytics");
     expect(parseDashboardTab("inquiries")).toBe("inquiries");
+    expect(parseDashboardTab("subscription")).toBe("overview");
     expect(parseDashboardTab("bogus")).toBe("overview");
   });
 
@@ -126,12 +139,12 @@ describe("Dashboard editor wiring", () => {
     expect(html).not.toContain("Billing");
   });
 
-  it("editor.astro is a server redirect to /dashboard?tab=editor with no second shell", () => {
+  it("editor.astro renders the full-bleed VisualEditorApp with no second shell", () => {
     const source = readFileSync(
       new URL("../src/pages/dashboard/editor.astro", import.meta.url),
       "utf8",
     );
-    expect(source).toContain('Astro.redirect("/dashboard?tab=editor"');
+    expect(source).toContain("<VisualEditorApp");
     expect(source).not.toContain("StudioApp");
     expect(source).not.toContain("ConsoleApp");
     expect(source).not.toContain("BaseLayout");
@@ -139,13 +152,14 @@ describe("Dashboard editor wiring", () => {
     expect(source).not.toContain(legacyStudioPath);
   });
 
-  it("DashboardApp owns the editor tab and never mounts StudioApp", () => {
+  it("DashboardApp routes the editor tab directly to /dashboard/editor with no StudioApp or billing checkout", () => {
     const source = readFileSync(
       new URL("../src/components/dashboard/DashboardApp.tsx", import.meta.url),
       "utf8",
     );
-    expect(source).toContain("<DashboardEditor");
-    expect(source).toContain('tab === "editor"');
+    expect(source).toContain('window.location.href = "/dashboard/editor"');
+    expect(source).not.toContain("<DashboardEditor");
+    expect(source).not.toContain("openBillingCheckout");
     expect(source).toContain("signOut");
     expect(source).toContain("Sign out");
     expect(source).not.toContain("StudioApp");
@@ -163,24 +177,23 @@ describe("Pages.dev path URLs and coming-soon states", () => {
     expect(source).toContain("DEFAULT_APP_HOST");
     expect(source).toContain("buildPortfolioUrl(slug, appHost, devPort)");
     expect(source).toContain("buildPortfolioPath(");
-    expect(source).toContain("billingAvailable = true");
     expect(source).toContain("domainsAvailable = true");
-    expect(source).toContain("Paid plans are coming soon. Your Free page works now.");
-    expect(source).toContain("if (!billingAvailable)");
+    expect(source).not.toContain("Upgrade to Pro");
+    expect(source).not.toContain("Manage subscription");
     expect(source).not.toContain(legacyDomain);
     expect(source).not.toContain(".${appHost}");
   });
 
-  it("dashboard/index.astro passes billing and domain availability from runtime helpers", () => {
+  it("dashboard/index.astro passes domain availability and omits billing/subscription copy", () => {
     const source = readFileSync(
       new URL("../src/pages/dashboard/index.astro", import.meta.url),
       "utf8",
     );
     expect(source).toContain("getAppHost");
-    expect(source).toContain("isBillingConfigured");
     expect(source).toContain("isSaasConfigured");
-    expect(source).toContain("billingAvailable={billingAvailable}");
     expect(source).toContain("domainsAvailable={domainsAvailable}");
+    expect(source).not.toContain("billingAvailable");
+    expect(source).not.toContain("subscription, and account");
     expect(source).toContain('encodeURIComponent("/dashboard")');
     expect(source).toContain('redirect_url=\${encodeURIComponent("/dashboard")}');
     expect(source).not.toContain(legacyDomain);

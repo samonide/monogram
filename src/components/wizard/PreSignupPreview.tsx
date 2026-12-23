@@ -155,15 +155,6 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
                 }`}
               >
                 {theme.name}
-                {theme.tier === "pro" && (
-                  <span
-                    class={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase ${
-                      selected ? "bg-white/20 text-white" : "bg-amber-100 text-amber-800"
-                    }`}
-                  >
-                    Pro
-                  </span>
-                )}
               </button>
             );
           })}
@@ -216,8 +207,7 @@ export function PreSignupPreview({ draft: draftProp }: PreSignupPreviewProps) {
       </div>
 
       <p class="mt-4 text-center text-sm text-slate-400">
-        Preview only — create your free account to publish at {DEFAULT_APP_HOST}/p/{slug}. Free includes Aurelia,
-        Meridian, and Monograph; Pro adds the other six themes. Paid plans and custom domains are coming soon.
+        Preview only — create your free account to publish at {DEFAULT_APP_HOST}/p/{slug}. All nine editorial themes are included free.
       </p>
     </div>
   );

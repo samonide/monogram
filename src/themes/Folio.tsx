@@ -1,5 +1,7 @@
 import type { CSSProperties } from "preact";
+import { isSectionVisible } from "../lib/schema/portfolio";
 import type { ThemeProps } from "./registry";
+import { OrderedSections, ThemeFrame } from "./components/ThemeFrame";
 import { FooterBadge } from "./components/FooterBadge";
 import { FramedMedia } from "./components/FramedMedia";
 import { InquiryForm } from "./components/InquiryForm";
@@ -43,11 +45,12 @@ export function Folio({
       ? identity.avatar.imageUrl ?? null
       : previewAvatarDataUrl ?? null;
   const monogram = identity.avatar.initials || initialsOf(identity.fullName);
-  const bio = profile.about.enabled ? bioParagraphs(profile.about.bio) : [];
-  const highlights = profile.highlights.enabled ? profile.highlights.items : [];
-  const workItems = profile.work.enabled ? profile.work.items : [];
-  const services = profile.services.enabled ? profile.services.items : [];
-  const credentials = profile.credentials.enabled ? profile.credentials.items : [];
+  const bio = isSectionVisible(profile, "about") ? bioParagraphs(profile.about.bio) : [];
+  const highlights = isSectionVisible(profile, "highlights") ? profile.highlights.items : [];
+  const workItems = isSectionVisible(profile, "work") ? profile.work.items : [];
+  const services = isSectionVisible(profile, "services") ? profile.services.items : [];
+  const credentials = isSectionVisible(profile, "credentials") ? profile.credentials.items : [];
+  const showContact = isSectionVisible(profile, "contact");
   const publications = profile.publications ?? [];
   const testimonials = profile.testimonials ?? [];
   const faq = profile.faq ?? [];
@@ -64,9 +67,6 @@ export function Folio({
   const hasPublications = publications.length > 0;
   const hasTestimonials = testimonials.length > 0;
   const hasFaq = faq.length > 0;
-  const hasSide = hasAbout || hasHighlights || hasServices;
-  const hasChron =
-    hasWork || hasCredentials || hasPublications || hasTestimonials || hasFaq;
 
   const presentKeys: string[] = [];
   if (hasAbout) presentKeys.push("about");
@@ -124,10 +124,11 @@ export function Folio({
   } as CSSProperties;
 
   return (
+    <ThemeFrame profile={profile}>
     <div id="top" class="theme-folio" style={style}>
       <a class="folio-skip" href="#folio-main">Skip to content</a>
       <div class="folio-sheet">
-        <header class="folio-header">
+        <header class="folio-header" data-editor-section="identity">
           <div class="folio-header-main" data-reveal="masthead">
             <div class="folio-masthead">
               <MonogramAvatar
@@ -150,8 +151,8 @@ export function Folio({
                 {availability}
               </p>
             )}
-            <h1 class="folio-name">{identity.fullName}</h1>
-            <p class="folio-headline">{identity.headline}</p>
+            <h1 class="folio-name" data-editor-field="fullName">{identity.fullName}</h1>
+            <p class="folio-headline" data-editor-field="headline">{identity.headline}</p>
             {(identity.location || profile.languages?.length) && (
               <p class="folio-identity-meta">
                 {identity.location && (
@@ -198,16 +199,15 @@ export function Folio({
         </header>
 
         <main id="folio-main" class="folio-main">
-          {(hasSide || hasChron) && (
-            <div class={`folio-columns${hasSide && hasChron ? " folio-columns--split" : ""}`}>
-              {hasSide && (
-                <aside class="folio-side" aria-label="Profile and details">
+          <OrderedSections order={profile.sectionOrder}>
                   {hasAbout && (
                     <section
                       id="about"
                       class="folio-section"
                       data-section
                       aria-labelledby="folio-about-heading"
+                      data-editor-section="about"
+                      data-editor-field="bio"
                     >
                       <div class="folio-section-head" data-reveal="section-head">
                         <span class="folio-section-no">{numberOf("about")}</span>
@@ -229,6 +229,7 @@ export function Folio({
                       class="folio-section"
                       data-section
                       aria-labelledby="folio-figures-heading"
+                      data-editor-section="highlights"
                     >
                       <div class="folio-section-head" data-reveal="section-head">
                         <span class="folio-section-no">{numberOf("figures")}</span>
@@ -262,6 +263,7 @@ export function Folio({
                       class="folio-section"
                       data-section
                       aria-labelledby="folio-services-heading"
+                      data-editor-section="services"
                     >
                       <div class="folio-section-head" data-reveal="section-head">
                         <span class="folio-section-no">{numberOf("services")}</span>
@@ -291,17 +293,14 @@ export function Folio({
                       </ol>
                     </section>
                   )}
-                </aside>
-              )}
 
-              {hasChron && (
-                <div class="folio-chron">
                   {hasWork && (
                     <section
                       id="work"
                       class="folio-section"
                       data-section
                       aria-labelledby="folio-work-heading"
+                      data-editor-section="work"
                     >
                       <div class="folio-section-head" data-reveal="section-head">
                         <span class="folio-section-no">{numberOf("work")}</span>
@@ -437,6 +436,7 @@ export function Folio({
                       class="folio-section"
                       data-section
                       aria-labelledby="folio-credentials-heading"
+                      data-editor-section="credentials"
                     >
                       <div class="folio-section-head" data-reveal="section-head">
                         <span class="folio-section-no">{numberOf("credentials")}</span>
@@ -583,16 +583,14 @@ export function Folio({
                       </div>
                     </section>
                   )}
-                </div>
-              )}
-            </div>
-          )}
 
+          {showContact && (
           <section
             id="contact"
             class="folio-contact"
             data-section
             aria-labelledby="folio-contact-heading"
+            data-editor-section="contact"
           >
             <div class="folio-section-head" data-reveal="section-head">
               <span class="folio-section-no">{numberOf("contact")}</span>
@@ -637,6 +635,8 @@ export function Folio({
               )}
             </div>
           </section>
+          )}
+          </OrderedSections>
 
           <div class="folio-footer">
             <p class="folio-colophon">
@@ -648,6 +648,7 @@ export function Folio({
         </main>
       </div>
     </div>
+    </ThemeFrame>
   );
 }
 

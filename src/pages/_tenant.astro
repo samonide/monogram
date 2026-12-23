@@ -1,11 +1,11 @@
 ---
-import { DEFAULT_THEME_ID, FREE_THEME_IDS } from "../lib/schema/portfolio";
+import { DEFAULT_THEME_ID } from "../lib/schema/portfolio";
 import type { PortfolioSchemaV1 } from "../lib/schema/portfolio";
 import { THEME_REGISTRY } from "../themes/registry";
-import { formatSafeHttpsUrl } from "../themes/components/SafeLink";
 import { buildPersonJsonLd, buildSeoMeta, serializeJsonLd } from "../themes/seo";
 import { TENANT_INTERACTIVE_SCRIPT } from "../themes/tenant-interactive";
 import { readInquiryFormState, type InquiryFormState } from "../lib/api/inquiry-service";
+import { recordPortfolioView, type D1Like } from "../lib/api/analytics-service";
 import { KvInquiryDraftStore } from "../lib/api/kv-inquiry-store";
 import { DEFAULT_APP_HOST, inquiryActionHost } from "../lib/routing/host";
 import "../styles/global.css";
@@ -21,6 +21,7 @@ const profile: PortfolioSchemaV1 | null =
 
 const inquiryQuery = Astro.url.searchParams.has("inquiry");
 const inquiryEnabled = profile?.inquiry?.enabled === true;
+const isNoIndex = profile?.seo?.noIndex === true;
 // Inquiry-enabled pages render a fill timestamp for spam control; keep them
 // uncached so the timestamp is fresh for no-JS submissions.
 if (profile && !inquiryQuery && !inquiryEnabled) {
@@ -28,12 +29,15 @@ if (profile && !inquiryQuery && !inquiryEnabled) {
     "Cache-Control",
     "public, max-age=60, stale-while-revalidate=300",
   );
-  Astro.response.headers.set("X-Robots-Tag", "index, follow");
+  Astro.response.headers.set(
+    "X-Robots-Tag",
+    isNoIndex ? "noindex, nofollow" : "index, follow",
+  );
 } else if (profile) {
   Astro.response.headers.set("Cache-Control", "no-store");
   Astro.response.headers.set(
     "X-Robots-Tag",
-    inquiryQuery ? "noindex, nofollow" : "index, follow",
+    inquiryQuery || isNoIndex ? "noindex, nofollow" : "index, follow",
   );
 } else {
   Astro.response.status = 404;
@@ -41,19 +45,13 @@ if (profile && !inquiryQuery && !inquiryEnabled) {
   Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 }
 
-// Server-derived plan/badge (resolver-owned; defaults protect legacy
-// payloads). Free tenants never render a Pro theme, even if the stored
-// profile was published while Pro.
-const plan = tenant?.status === "found" ? (tenant.plan ?? "free") : "free";
+// Open-access rendering: all 9 themes and footer badge visibility are
+// honored directly from the published profile for every plan.
 const showBadge =
   tenant?.status === "found"
-    ? (tenant.showBadge ??
-      (plan === "pro" && profile ? !profile.theme.hideFooterBadge : true))
+    ? (tenant.showBadge ?? (profile ? !profile.theme.hideFooterBadge : true))
     : true;
-const effectiveThemeId =
-  profile && plan === "free" && !FREE_THEME_IDS.includes(profile.theme.id)
-    ? DEFAULT_THEME_ID
-    : (profile?.theme.id ?? DEFAULT_THEME_ID);
+const effectiveThemeId = profile?.theme.id ?? DEFAULT_THEME_ID;
 const ThemeComponent = THEME_REGISTRY[effectiveThemeId].Component;
 
 const host =
@@ -64,14 +62,28 @@ const canonical =
     : `https://${host}/`;
 const seo = profile ? buildSeoMeta(profile, canonical) : null;
 const jsonLd = profile ? serializeJsonLd(buildPersonJsonLd(profile, canonical)) : null;
-const ogImage =
-  profile?.identity.avatar.mode === "image"
-    ? formatSafeHttpsUrl(profile.identity.avatar.imageUrl)
-    : null;
+const ogImage = seo?.image ?? null;
 
-const runtimeEnv = (
-  Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
-).runtime?.env;
+const runtimeObj = (
+  Astro.locals as App.Locals & {
+    runtime?: { env?: Partial<Env>; ctx?: { waitUntil?: (p: Promise<unknown>) => void } };
+  }
+).runtime;
+const runtimeEnv = runtimeObj?.env;
+if (tenant?.status === "found" && tenant.portfolioId) {
+  const d1 = runtimeEnv?.DB as unknown as D1Like | undefined;
+  const trackPromise = recordPortfolioView(
+    d1,
+    tenant.portfolioId,
+    Astro.request,
+    host,
+  );
+  if (runtimeObj?.ctx?.waitUntil) {
+    runtimeObj.ctx.waitUntil(trackPromise);
+  } else {
+    void trackPromise;
+  }
+}
 const configuredAppHost =
   runtimeEnv?.APP_HOST?.trim().toLowerCase().replace(/\.$/, "") || DEFAULT_APP_HOST;
 // Pages previews and local dev serve /p/<slug> + /api/inquiries on the
@@ -93,8 +105,10 @@ const inquiryFormState: InquiryFormState = profile
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{seo ? seo.title : `Page not found — ${DEFAULT_APP_HOST}`}</title>
     {seo && <meta name="description" content={seo.description} />}
+    {seo?.noIndex && <meta name="robots" content="noindex, nofollow" />}
     {seo && <link rel="canonical" href={seo.canonical} />}
     {seo && <meta property="og:title" content={seo.title} />}
     {seo && <meta property="og:description" content={seo.description} />}
