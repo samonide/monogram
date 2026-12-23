@@ -168,6 +168,9 @@ export function WizardFlow({
   const [currentStep, setCurrentStep] = useState<number>(stepProp ?? (presetProp ? 2 : 1));
   const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">("desktop");
   const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
+  const [previewStageWidth, setPreviewStageWidth] = useState(640);
+  const previewStageRef = useRef<HTMLDivElement>(null);
+  const previewViewportLockedRef = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [profile, setProfile] = useState<Profile | null>(null);
   const [pendingAvatarDataUrl, setPendingAvatarDataUrl] = useState<string | undefined>(undefined);
@@ -278,6 +281,25 @@ export function WizardFlow({
     // Run once on mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const el = previewStageRef.current;
+    if (!el) return;
+    const measure = () => {
+      const width = el.getBoundingClientRect().width;
+      if (width > 0) {
+        setPreviewStageWidth(width);
+        if (!previewViewportLockedRef.current) {
+          setPreviewViewport(width < 460 ? "mobile" : "desktop");
+        }
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [mobilePreviewOpen]);
 
   // Persist edits (skip the very first pre-hydration render).
   useEffect(() => {
@@ -1337,7 +1359,10 @@ export function WizardFlow({
               <button
                 type="button"
                 aria-pressed={previewViewport === "desktop"}
-                onClick={() => setPreviewViewport("desktop")}
+                onClick={() => {
+                  previewViewportLockedRef.current = true;
+                  setPreviewViewport("desktop");
+                }}
                 class={`rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
                   previewViewport === "desktop"
                     ? "bg-[#0099FF] text-white"
@@ -1349,7 +1374,10 @@ export function WizardFlow({
               <button
                 type="button"
                 aria-pressed={previewViewport === "mobile"}
-                onClick={() => setPreviewViewport("mobile")}
+                onClick={() => {
+                  previewViewportLockedRef.current = true;
+                  setPreviewViewport("mobile");
+                }}
                 class={`rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
                   previewViewport === "mobile"
                     ? "bg-[#0099FF] text-white"
@@ -1383,6 +1411,7 @@ export function WizardFlow({
           </div>
 
           <div
+            ref={previewStageRef}
             class="flex justify-center overflow-hidden p-4 sm:p-6"
             style={{
               backgroundImage:
@@ -1390,28 +1419,35 @@ export function WizardFlow({
               backgroundSize: "16px 16px",
             }}
           >
-            <div
-              class={`overflow-hidden rounded-xl border border-[#27272A] bg-white shadow-2xl transition-all duration-200 ${
+            {(() => {
+              const innerWidth = Math.max(220, previewStageWidth - 32);
+              const contentWidth = previewViewport === "mobile" ? 390 : 1200;
+              const boxWidth =
                 previewViewport === "mobile"
-                  ? "h-[540px] w-[280px]"
-                  : "h-[540px] w-full"
-              }`}
-            >
-              <div
-                class="pointer-events-none select-none origin-top-left"
-                style={
-                  previewViewport === "mobile"
-                    ? { width: "390px", transform: "scale(0.71)" }
-                    : { width: "1200px", transform: "scale(0.62)" }
-                }
-              >
-                <LiveThemeComponent
-                  profile={livePreviewProfile}
-                  showBadge={true}
-                  previewAvatarDataUrl={pendingAvatarDataUrl}
-                />
-              </div>
-            </div>
+                  ? Math.min(280, innerWidth)
+                  : innerWidth;
+              const scale = Math.min(1, boxWidth / contentWidth);
+              return (
+                <div
+                  class="h-[540px] overflow-hidden rounded-xl border border-[#27272A] bg-white shadow-2xl transition-all duration-200"
+                  style={{ width: `${boxWidth}px`, maxWidth: "100%" }}
+                >
+                  <div
+                    class="pointer-events-none select-none origin-top-left"
+                    style={{
+                      width: `${contentWidth}px`,
+                      transform: `scale(${scale})`,
+                    }}
+                  >
+                    <LiveThemeComponent
+                      profile={livePreviewProfile}
+                      showBadge={true}
+                      previewAvatarDataUrl={pendingAvatarDataUrl}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </aside>
       </div>

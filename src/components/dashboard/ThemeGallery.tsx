@@ -5,6 +5,7 @@ import type {
   ThemeId,
 } from "../../lib/schema/portfolio";
 import { THEME_LIST, THEME_REGISTRY } from "../../themes/registry";
+import { LiveThumbnail } from "./LiveThumbnail";
 
 type RoleFilter = "all" | ProfessionPreset;
 
@@ -50,62 +51,66 @@ export function ThemeGallery({ profile, onApplyTheme }: ThemeGalleryProps) {
   };
 
   return (
-    <div class="space-y-5">
-      <section class="rounded-2xl border border-[#E7E1D8] bg-white p-5 sm:p-6">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p class="font-mono text-[11px] uppercase tracking-wider text-[#6F665D]">
-              Themes Gallery
-            </p>
-            <h1 class="mk-display mt-1 text-2xl font-bold tracking-tight text-[#1A1714] sm:text-3xl">
-              Preview all 9 editorial themes with your own content
-            </h1>
-            <p class="mt-1 text-sm text-[#57534E]">
-              Every theme is included. Apply in one click or fine-tune typography, spacing, and accent tokens in the Visual Editor.
-            </p>
-          </div>
-          <a
-            href="/dashboard/editor"
-            class="inline-flex min-h-[40px] items-center justify-center rounded-full border border-[#D6CEC2] bg-white px-4 py-2 text-sm font-semibold text-[#1A1714] hover:bg-[#F6F2EC]"
+    <div>
+      {/* Header Row */}
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-5">
+        <div>
+          <h1 class="text-[20px] font-semibold tracking-[-0.02em] text-[#FAFAFA]">
+            Themes
+          </h1>
+          <p class="mt-0.5 text-[13px] text-[#A1A1AA]">
+            All 9 editorial layouts rendered live with your profile content.
+          </p>
+        </div>
+        <a href="/dashboard/editor" class="db-btn-secondary">
+          Open Visual Editor →
+        </a>
+      </div>
+
+      {/* Filter Pills */}
+      <div
+        class="mt-4 flex flex-wrap gap-1.5"
+        role="group"
+        aria-label="Filter themes by profession"
+      >
+        {FILTER_OPTIONS.map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            aria-pressed={filter === opt.id}
+            onClick={() => setFilter(opt.id)}
+            class={`rounded-full px-3 py-1 text-[12px] font-medium transition ${
+              filter === opt.id
+                ? "bg-[#FAFAFA] text-[#09090B]"
+                : "border border-white/[0.08] bg-[#131316] text-[#A1A1AA] hover:border-white/[0.16] hover:text-[#FAFAFA]"
+            }`}
           >
-            Customize in Editor →
-          </a>
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      {statusMsg && (
+        <div
+          role="status"
+          class="mt-4 rounded-[10px] border border-[#22C55E]/30 bg-[#22C55E]/10 px-4 py-2.5 text-[13px] text-[#86EFAC]"
+        >
+          {statusMsg}
         </div>
-
-        <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter themes by profession">
-          {FILTER_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              aria-pressed={filter === opt.id}
-              onClick={() => setFilter(opt.id)}
-              class={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                filter === opt.id
-                  ? "bg-[#1A1714] text-white"
-                  : "border border-[#E7E1D8] bg-[#FAF8F5] text-[#57534E] hover:bg-[#F6F2EC]"
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+      )}
+      {errorMsg && (
+        <div
+          role="alert"
+          class="mt-4 rounded-[10px] border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-2.5 text-[13px] text-[#FCA5A5]"
+        >
+          {errorMsg}
         </div>
+      )}
 
-        {statusMsg && (
-          <div role="status" class="mt-4 rounded-xl border border-emerald-200 bg-[#ECFDF5] px-4 py-2.5 text-sm text-[#047857]">
-            {statusMsg}
-          </div>
-        )}
-        {errorMsg && (
-          <div role="alert" class="mt-4 rounded-xl border border-red-200 bg-[#FEF2F2] px-4 py-2.5 text-sm text-[#B91C1C]">
-            {errorMsg}
-          </div>
-        )}
-      </section>
-
-      <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+      {/* Strict 3-Column Grid */}
+      <div class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {visibleThemes.map((theme) => {
           const isActive = profile.theme.id === theme.id;
-          const ThemeComponent = theme.Component;
           const previewProfile: PortfolioProfile = {
             ...profile,
             theme: {
@@ -118,64 +123,53 @@ export function ThemeGallery({ profile, onApplyTheme }: ThemeGalleryProps) {
           return (
             <article
               key={theme.id}
-              class={`flex flex-col overflow-hidden rounded-2xl border bg-white transition ${
-                isActive ? "border-[#9F1D2C] ring-1 ring-[#9F1D2C]/20" : "border-[#E7E1D8]"
+              class={`db-card flex flex-col overflow-hidden transition hover:border-white/[0.16] ${
+                isActive ? "border-[#3B82F6]/70 ring-1 ring-[#3B82F6]/25" : ""
               }`}
             >
-              <div class="relative aspect-[16/10] w-full overflow-hidden border-b border-[#E7E1D8] bg-[#FAF8F5]">
-                <div
-                  class="pointer-events-none select-none origin-top-left"
-                  style={{
-                    width: "1200px",
-                    height: "750px",
-                    transform: "scale(0.27)",
-                  }}
-                  aria-hidden="true"
-                >
-                  <ThemeComponent
-                    profile={previewProfile}
-                    showBadge={!profile.theme.hideFooterBadge}
-                  />
-                </div>
-              </div>
+              <LiveThumbnail
+                profile={previewProfile}
+                class="border-b border-white/[0.08]"
+              />
 
-              <div class="flex flex-1 flex-col p-4">
-                <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center justify-between gap-3 p-3.5">
+                <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2">
                     <span
-                      class="h-3 w-3 rounded-full border border-black/10"
+                      class="h-2.5 w-2.5 shrink-0 rounded-full border border-white/20"
                       style={{ backgroundColor: theme.defaultAccent }}
                       aria-hidden="true"
                     />
-                    <h2 class="text-base font-bold text-[#1A1714]">{theme.name}</h2>
+                    <h2 class="truncate text-[14px] font-semibold tracking-[-0.01em] text-[#FAFAFA]">
+                      {theme.name}
+                    </h2>
                   </div>
-                  {isActive && (
-                    <span class="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#047857]">
-                      Active
-                    </span>
-                  )}
+                  <p class="mt-0.5 truncate text-[12px] text-[#8E8E98]" title={theme.tagline}>
+                    {theme.tagline}
+                  </p>
                 </div>
 
-                <p class="mt-1.5 flex-1 text-xs leading-relaxed text-[#57534E]">
-                  {theme.tagline}
-                </p>
-
-                <div class="mt-4 flex items-center gap-2">
+                <div class="flex shrink-0 items-center gap-1.5">
                   {isActive ? (
-                    <a
-                      href="/dashboard/editor"
-                      class="inline-flex min-h-[38px] flex-1 items-center justify-center rounded-full bg-[#1A1714] px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
-                    >
-                      Customize in Editor →
-                    </a>
+                    <>
+                      <span class="rounded-full bg-[#22C55E]/[0.12] px-2 py-0.5 text-[11px] font-medium text-[#86EFAC]">
+                        Active
+                      </span>
+                      <a
+                        href="/dashboard/editor"
+                        class="inline-flex h-[30px] items-center rounded-[7px] border border-white/[0.08] bg-[#1A1A1F] px-2.5 text-[12px] font-medium text-[#FAFAFA] hover:border-white/[0.16]"
+                      >
+                        Edit
+                      </a>
+                    </>
                   ) : (
                     <button
                       type="button"
                       disabled={applyingId !== null}
                       onClick={() => void handleApply(theme.id)}
-                      class="inline-flex min-h-[38px] flex-1 items-center justify-center rounded-full bg-[#9F1D2C] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#7F1522] disabled:opacity-40"
+                      class="inline-flex h-[30px] items-center rounded-[7px] bg-[#FAFAFA] px-3 text-[12px] font-semibold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-45"
                     >
-                      {applyingId === theme.id ? "Applying..." : "Apply theme"}
+                      {applyingId === theme.id ? "..." : "Apply"}
                     </button>
                   )}
                 </div>

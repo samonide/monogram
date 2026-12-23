@@ -1,4 +1,4 @@
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type {
   ProfessionPreset,
   SectionKey,
@@ -38,13 +38,76 @@ const QUICK_SECTIONS: ReadonlyArray<HeroSectionId> = [
   "credentials",
 ];
 
+export interface HeroMiniScale {
+  frameWidth: number;
+  contentWidth: number;
+  scale: number;
+}
+
+/**
+ * Pure scale helper for HeroMiniEditor: fits the rendered theme cleanly
+ * inside any stage width (including 390px mobile) with zero clipping.
+ */
+export function computeHeroMiniScale(
+  stageWidth: number,
+  viewport: "desktop" | "mobile",
+): HeroMiniScale {
+  const safeStage = Number.isFinite(stageWidth) && stageWidth > 0 ? stageWidth : 580;
+  const contentWidth = viewport === "mobile" ? 390 : 1120;
+  const frameWidth =
+    viewport === "mobile"
+      ? Math.min(280, Math.max(200, Math.floor(safeStage)))
+      : Math.max(240, Math.floor(safeStage));
+  const scale = Math.min(1, frameWidth / contentWidth);
+  return { frameWidth, contentWidth, scale };
+}
+
+interface SectionRect {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
 export function HeroMiniEditor() {
   const [preset, setPreset] = useState<ProfessionPreset>("doctor");
   const [themeId, setThemeId] = useState<ThemeId>("aurelia");
   const [accentOverride, setAccentOverride] = useState<string | null>(null);
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
   const [selectedSection, setSelectedSection] = useState<HeroSectionId>("identity");
+  const [hoveredSection, setHoveredSection] = useState<HeroSectionId | null>(null);
   const [hiddenSections, setHiddenSections] = useState<SectionKey[]>([]);
+  const [stageWidth, setStageWidth] = useState<number>(580);
+  const [selectedRect, setSelectedRect] = useState<SectionRect | null>(null);
+  const [hoveredRect, setHoveredRect] = useState<SectionRect | null>(null);
+
+  const stageRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const userChoseViewportRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 640 && !userChoseViewportRef.current) {
+      setViewport("mobile");
+    }
+    const el = stageRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const width = el.getBoundingClientRect().width;
+      if (width > 0) {
+        setStageWidth(width);
+        if (!userChoseViewportRef.current) {
+          setViewport(width < 520 ? "mobile" : "desktop");
+        }
+      }
+    };
+
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const profile = useMemo(() => {
     const base = buildDefaultPreviewProfile(preset, themeId);
@@ -58,10 +121,35 @@ export function HeroMiniEditor() {
     };
   }, [preset, themeId, accentOverride, hiddenSections]);
 
+  const { frameWidth, contentWidth, scale } = computeHeroMiniScale(stageWidth, viewport);
   const ThemeComponent = THEME_REGISTRY[themeId].Component;
   const activeAccent = profile.theme.accentColor;
   const isSelectedHidden =
     selectedSection !== "identity" && hiddenSections.includes(selectedSection);
+
+  const measureSectionRect = (sectionId: HeroSectionId | null): SectionRect | null => {
+    const frame = frameRef.current;
+    if (!frame || !sectionId) return null;
+    const target = frame.querySelector(`[data-editor-section="${sectionId}"]`) as HTMLElement | null;
+    if (!target) return null;
+    const frameBox = frame.getBoundingClientRect();
+    const targetBox = target.getBoundingClientRect();
+    if (frameBox.width === 0 || targetBox.width === 0) return null;
+    return {
+      top: Math.max(0, targetBox.top - frameBox.top),
+      left: Math.max(0, targetBox.left - frameBox.left),
+      width: Math.min(frameBox.width, targetBox.width),
+      height: Math.min(frameBox.height, targetBox.height),
+    };
+  };
+
+  useEffect(() => {
+    setSelectedRect(measureSectionRect(selectedSection));
+  }, [selectedSection, themeId, preset, viewport, stageWidth, hiddenSections]);
+
+  useEffect(() => {
+    setHoveredRect(hoveredSection && hoveredSection !== selectedSection ? measureSectionRect(hoveredSection) : null);
+  }, [hoveredSection, selectedSection, themeId, preset, viewport, stageWidth]);
 
   const handleCanvasClick = (event: MouseEvent) => {
     const target = event.target as HTMLElement | null;
@@ -71,6 +159,17 @@ export function HeroMiniEditor() {
     const key = sectionEl.getAttribute("data-editor-section") as HeroSectionId | null;
     if (key && key in SECTION_LABELS) {
       setSelectedSection(key);
+    }
+  };
+
+  const handleCanvasMove = (event: MouseEvent) => {
+    const target = event.target as HTMLElement | null;
+    const sectionEl = target?.closest?.("[data-editor-section]") as HTMLElement | null;
+    const key = sectionEl?.getAttribute("data-editor-section") as HeroSectionId | null;
+    if (key && key in SECTION_LABELS) {
+      if (hoveredSection !== key) setHoveredSection(key);
+    } else if (hoveredSection !== null) {
+      setHoveredSection(null);
     }
   };
 
@@ -122,7 +221,10 @@ export function HeroMiniEditor() {
             <button
               type="button"
               aria-pressed={viewport === "desktop"}
-              onClick={() => setViewport("desktop")}
+              onClick={() => {
+                userChoseViewportRef.current = true;
+                setViewport("desktop");
+              }}
               class={`rounded-md px-2 py-1 font-mono text-[10.5px] font-semibold transition ${
                 viewport === "desktop"
                   ? "bg-[#0099FF] text-white"
@@ -134,7 +236,10 @@ export function HeroMiniEditor() {
             <button
               type="button"
               aria-pressed={viewport === "mobile"}
-              onClick={() => setViewport("mobile")}
+              onClick={() => {
+                userChoseViewportRef.current = true;
+                setViewport("mobile");
+              }}
               class={`rounded-md px-2 py-1 font-mono text-[10.5px] font-semibold transition ${
                 viewport === "mobile"
                   ? "bg-[#0099FF] text-white"
@@ -249,32 +354,63 @@ export function HeroMiniEditor() {
         </div>
 
         {/* Live Scaled Portfolio Frame */}
-        <div class="flex justify-center">
+        <div ref={stageRef} class="flex w-full justify-center">
           <div
+            ref={frameRef}
             onClick={handleCanvasClick}
+            onMouseMove={handleCanvasMove}
+            onMouseLeave={() => setHoveredSection(null)}
             data-selected-section={selectedSection}
-            class={`relative overflow-hidden rounded-xl border-2 border-[#0099FF] bg-white shadow-2xl transition-all duration-200 ${
-              viewport === "mobile"
-                ? "h-[360px] w-[260px]"
-                : "h-[360px] w-full"
-            }`}
+            class="relative h-[360px] overflow-hidden rounded-xl border border-white/15 bg-white shadow-2xl transition-all duration-200"
+            style={{ width: `${frameWidth}px`, maxWidth: "100%" }}
           >
-            <div class="pointer-events-none absolute top-2 left-2 z-10 rounded bg-[#0099FF] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white shadow">
-              {SECTION_LABELS[selectedSection]} · {THEME_REGISTRY[themeId].name}
-            </div>
+            {/* Per-section Hover Bounding Box */}
+            {hoveredRect && hoveredSection && (
+              <div
+                aria-hidden="true"
+                class="pointer-events-none absolute z-20 border border-dashed border-[#0099FF]/80 bg-[#0099FF]/[0.05]"
+                style={{
+                  top: `${hoveredRect.top}px`,
+                  left: `${hoveredRect.left}px`,
+                  width: `${hoveredRect.width}px`,
+                  height: `${hoveredRect.height}px`,
+                }}
+              >
+                <span class="absolute top-0 left-0 rounded-br bg-[#0099FF]/90 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-white">
+                  {SECTION_LABELS[hoveredSection]}
+                </span>
+              </div>
+            )}
+
+            {/* Per-section Selection Bounding Box */}
+            {selectedRect ? (
+              <div
+                aria-hidden="true"
+                data-selection-box
+                class="pointer-events-none absolute z-30 border-2 border-[#0099FF] bg-[#0099FF]/[0.06]"
+                style={{
+                  top: `${selectedRect.top}px`,
+                  left: `${selectedRect.left}px`,
+                  width: `${selectedRect.width}px`,
+                  height: `${selectedRect.height}px`,
+                }}
+              >
+                <span class="absolute top-0 left-0 rounded-br bg-[#0099FF] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white shadow">
+                  {SECTION_LABELS[selectedSection]} · {THEME_REGISTRY[themeId].name}
+                </span>
+              </div>
+            ) : (
+              <div class="pointer-events-none absolute top-2 left-2 z-10 rounded bg-[#0099FF] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white shadow">
+                {SECTION_LABELS[selectedSection]} · {THEME_REGISTRY[themeId].name}
+              </div>
+            )}
+
             <div
               class="origin-top-left cursor-pointer"
-              style={
-                viewport === "mobile"
-                  ? {
-                      width: "390px",
-                      transform: "scale(0.66)",
-                    }
-                  : {
-                      width: "1120px",
-                      transform: "scale(0.51)",
-                    }
-              }
+              style={{
+                width: `${contentWidth}px`,
+                transform: `scale(${scale})`,
+              }}
             >
               <ThemeComponent profile={profile} showBadge={true} />
             </div>

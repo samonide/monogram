@@ -6,7 +6,10 @@ import {
   buildDefaultPreviewProfile,
 } from "../../themes/registry";
 
-const ROLE_FILTERS: ReadonlyArray<{ id: ProfessionPreset; label: string }> = [
+type RoleFilter = "all" | ProfessionPreset;
+
+const ROLE_FILTERS: ReadonlyArray<{ id: RoleFilter; label: string }> = [
+  { id: "all", label: "All" },
   { id: "doctor", label: "Doctor" },
   { id: "researcher", label: "Researcher" },
   { id: "consultant", label: "Consultant" },
@@ -16,7 +19,12 @@ const ROLE_FILTERS: ReadonlyArray<{ id: ProfessionPreset; label: string }> = [
 ];
 
 export function LandingThemeGallery() {
-  const [role, setRole] = useState<ProfessionPreset>("doctor");
+  const [filter, setFilter] = useState<RoleFilter>("all");
+  const activePreset: ProfessionPreset = filter === "all" ? "doctor" : filter;
+  const visibleThemes =
+    filter === "all"
+      ? THEME_LIST
+      : THEME_LIST.filter((t) => t.recommendedPresets.includes(filter));
 
   return (
     <div>
@@ -28,7 +36,7 @@ export function LandingThemeGallery() {
           </h2>
         </div>
         <p class="max-w-[44ch] text-[15.5px] leading-[1.6] text-slate-600">
-          Every theme is unlocked free at launch. Pick a profession below to preview all nine layouts live, then open one directly in the studio wizard.
+          Every theme is unlocked free at launch. Filter by profession to preview layouts live, then open one directly in the studio wizard.
         </p>
       </div>
 
@@ -42,10 +50,10 @@ export function LandingThemeGallery() {
           <button
             key={item.id}
             type="button"
-            aria-pressed={role === item.id}
-            onClick={() => setRole(item.id)}
+            aria-pressed={filter === item.id}
+            onClick={() => setFilter(item.id)}
             class={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-              role === item.id
+              filter === item.id
                 ? "bg-[#1A1714] text-white"
                 : "border border-[#D6CEC2] bg-white text-[#57534E] hover:border-[#1A1714] hover:text-[#1A1714]"
             }`}
@@ -55,12 +63,12 @@ export function LandingThemeGallery() {
         ))}
       </div>
 
-      {/* Live 9-Theme Grid */}
+      {/* Live Theme Grid */}
       <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {THEME_LIST.map((theme) => {
-          const profile = buildDefaultPreviewProfile(role, theme.id);
+        {visibleThemes.map((theme) => {
+          const profile = buildDefaultPreviewProfile(activePreset, theme.id);
           const ThemeComponent = THEME_REGISTRY[theme.id].Component;
-          const wizardHref = `/wizard?theme=${theme.id}&preset=${role}`;
+          const wizardHref = `/wizard?theme=${theme.id}&preset=${activePreset}`;
 
           return (
             <article
@@ -101,7 +109,7 @@ export function LandingThemeGallery() {
                   </p>
                 </div>
 
-                <div class="mt-4 pt-3 border-t border-[#F1ECE4]">
+                <div class="mt-4 border-t border-[#F1ECE4] pt-3">
                   <a
                     href={wizardHref}
                     class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#9F1D2C] hover:underline"

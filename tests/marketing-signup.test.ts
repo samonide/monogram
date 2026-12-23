@@ -67,9 +67,6 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(buildSignUpHref({ handle: "Dr. Maya Chen" })).toBe(
       "/sign-up?handle=dr-maya-chen",
     );
-    expect(buildSignUpHref({ plan: "pro", cycle: "annual" })).toBe(
-      "/sign-up?plan=pro&cycle=annual",
-    );
     expect(deriveHandleFromName("Dr. Maya Chen")).toBe("dr-maya-chen");
     expect(deriveHandleFromName("admin")).toBe("your-portfolio");
   });
@@ -180,16 +177,15 @@ describe("Marketing landing page & dedicated auth/plan funnel", () => {
     expect(indexSrc).not.toContain("CUSTOMER_TESTIMONIALS");
     expect(indexSrc).toContain("Build a preview");
 
-    expect(pricingSrc).toContain("Up to 4 work items");
-    expect(pricingSrc).toContain("Up to 8 work items");
-    expect(pricingSrc).toContain("Custom domain via CNAME");
-    expect(pricingSrc).toContain("Hide the Monogram footer badge");
-    expect(pricingSrc).toContain("Paid plans are coming soon.");
+    expect(pricingSrc).not.toContain("PricingSection");
+    expect(pricingSrc).not.toContain("Pro — coming soon");
     expect(pricingSrc).not.toContain("Start Pro Account");
     expect(pricingSrc).not.toContain(legacyDomain);
     expect(pricingSrc).not.toContain("Team");
     expect(pricingSrc).not.toMatch(/\$\d/);
 
+    expect(dataSrc).not.toContain("BillingCycle");
+    expect(dataSrc).not.toContain("SignupPlanId");
     expect(dataSrc).not.toContain("CUSTOMER_TESTIMONIALS");
     expect(dataSrc).not.toContain("getProPricingDisplay");
     expect(dataSrc).not.toContain("buildStudioCustomizeHref");

@@ -16,9 +16,6 @@ export {
   type AccountSignupValidationResult,
 };
 
-export type BillingCycle = "monthly" | "annual";
-export type SignupPlanId = "free" | "pro";
-
 export const RESERVED_HANDLES = new Set([
   "admin",
   "studio",
@@ -82,19 +79,11 @@ export function deriveHandleFromName(fullName: string): string {
 
 export function buildSignUpHref(opts?: {
   handle?: string;
-  plan?: SignupPlanId;
-  cycle?: BillingCycle;
 }): string {
   const params = new URLSearchParams();
   if (opts?.handle) {
     const clean = normalizeHandleInput(opts.handle);
     if (clean) params.set("handle", clean);
-  }
-  if (opts?.plan) {
-    params.set("plan", opts.plan);
-  }
-  if (opts?.cycle) {
-    params.set("cycle", opts.cycle);
   }
   const qs = params.toString();
   return qs ? `/sign-up?${qs}` : "/sign-up";

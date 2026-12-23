@@ -82,10 +82,63 @@ function signOut(): void {
     });
 }
 
-const focusRing =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900";
-const secondaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`;
-const primaryBtn = `inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--mk-accent)] px-5 py-2 text-sm font-semibold text-white hover:bg-[var(--mk-accent-strong)] disabled:opacity-40 ${focusRing}`;
+const secondaryBtn = "db-btn-secondary";
+const primaryBtn = "db-btn-primary";
+
+function NavIcon({ id }: { id: DashboardTab }) {
+  const cls = "h-[15px] w-[15px] shrink-0";
+  switch (id) {
+    case "overview":
+      return (
+        <svg viewBox="0 0 16 16" fill="none" class={cls} aria-hidden="true">
+          <rect x="2" y="2" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+          <rect x="9" y="2" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+          <rect x="2" y="9" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+          <rect x="9" y="9" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+        </svg>
+      );
+    case "editor":
+      return (
+        <svg viewBox="0 0 16 16" fill="none" class={cls} aria-hidden="true">
+          <path d="M11.3 2.7a1.5 1.5 0 0 1 2.1 2.1L5.8 12.4 2.5 13.5l1.1-3.3 7.7-7.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+        </svg>
+      );
+    case "themes":
+      return (
+        <svg viewBox="0 0 16 16" fill="none" class={cls} aria-hidden="true">
+          <rect x="2" y="2.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.4" />
+          <path d="M2 6h12M6.5 6v7.5" stroke="currentColor" stroke-width="1.4" />
+        </svg>
+      );
+    case "inquiries":
+      return (
+        <svg viewBox="0 0 16 16" fill="none" class={cls} aria-hidden="true">
+          <rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.4" />
+          <path d="m2.5 4.5 5.5 4 5.5-4" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+        </svg>
+      );
+    case "analytics":
+      return (
+        <svg viewBox="0 0 16 16" fill="none" class={cls} aria-hidden="true">
+          <path d="M3 13V8.5M8 13V4M13 13V6.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        </svg>
+      );
+    case "domains":
+      return (
+        <svg viewBox="0 0 16 16" fill="none" class={cls} aria-hidden="true">
+          <circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.4" />
+          <path d="M2.5 8h11M8 2.5c1.7 1.7 2.2 3.6 2.2 5.5S9.7 11.8 8 13.5C6.3 11.8 5.8 9.9 5.8 8S6.3 4.2 8 2.5Z" stroke="currentColor" stroke-width="1.3" />
+        </svg>
+      );
+    case "account":
+      return (
+        <svg viewBox="0 0 16 16" fill="none" class={cls} aria-hidden="true">
+          <circle cx="8" cy="5.5" r="2.5" stroke="currentColor" stroke-width="1.4" />
+          <path d="M3 13.5c.7-2.4 2.6-3.5 5-3.5s4.3 1.1 5 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        </svg>
+      );
+  }
+}
 
 export function DashboardApp({
   appHost = DEFAULT_APP_HOST,
@@ -447,120 +500,162 @@ export function DashboardApp({
   };
 
   const shell = (content: ComponentChildren) => (
-    <div class="flex min-h-screen flex-col bg-[var(--mk-paper)] text-slate-900">
-      <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
-        <div class="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div class="flex min-w-0 items-center gap-3">
-            <a href="/" class={`mk-display flex items-center gap-2 text-[17px] font-extrabold tracking-[-0.02em] ${focusRing}`}>
-              <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--mk-accent)] text-[13px] font-extrabold text-white">
-                M
-              </span>
-              <span>Monogram</span>
-            </a>
-            <span class="hidden h-4 w-px bg-slate-200 sm:block" aria-hidden="true" />
-            <span class="hidden text-[13px] font-semibold text-slate-500 sm:block">Dashboard</span>
-          </div>
-          <div class="flex items-center gap-2 text-sm font-medium">
-            {isAdmin && (
-              <a href="/admin" class={`${secondaryBtn} hidden sm:inline-flex`}>
-                Admin
-              </a>
-            )}
-            {isPublished && liveUrl && (
-              <a
-                href={liveUrl}
-                target="_blank"
-                rel="noreferrer"
-                class={secondaryBtn}
-              >
-                View site
-              </a>
-            )}
-            {authenticated && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => changeTab("account")}
-                  aria-label="Open account"
-                  class={`flex min-h-[44px] items-center gap-2 rounded-full py-1 pl-1 pr-1 sm:pr-3 ${focusRing}`}
-                >
-                  <MonogramAvatar
-                    avatar={accountAvatar}
-                    fullName={accountName}
-                    size={36}
-                    class="h-9 w-9 rounded-full object-cover ring-2 ring-white"
-                  />
-                  <span class="hidden max-w-[150px] truncate text-[12.5px] font-semibold text-slate-700 sm:block">
-                    {accountName}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={signOut}
-                  class={secondaryBtn}
-                >
-                  Sign out
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
+    <div class="db-shell min-h-screen bg-[#09090B] text-[#FAFAFA] lg:grid lg:grid-cols-[228px_minmax(0,1fr)]">
+      {/* Desktop Left Sidebar (228px) */}
+      <aside class="hidden border-r border-white/[0.08] bg-[#0E0E11] lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:p-3">
+        <a
+          href="/"
+          class="flex h-10 items-center gap-2.5 rounded-[8px] px-2 text-[14px] font-semibold tracking-[-0.02em] text-[#FAFAFA] hover:bg-white/[0.04]"
+        >
+          <span class="flex h-6 w-6 items-center justify-center rounded-[6px] bg-[#FAFAFA] text-[12px] font-bold text-[#09090B]">
+            M
+          </span>
+          <span>Monogram</span>
+        </a>
 
-      <div class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row">
-        <nav aria-label="Dashboard sections" class="w-full min-w-0 shrink-0 lg:w-56">
-          <div class="flex gap-1 overflow-x-auto rounded-[22px] border border-slate-200 bg-white p-2 shadow-[0_1px_2px_rgb(26_23_20/0.04)] lg:flex-col lg:overflow-visible">
-            {DASHBOARD_TABS.map((item) => (
+        <nav aria-label="Dashboard sections" class="mt-3 flex-1 space-y-0.5">
+          {DASHBOARD_TABS.map((item) => {
+            const active = tab === item.id;
+            return (
               <button
                 key={item.id}
                 id={`dashboard-tab-${item.id}`}
                 type="button"
-                aria-current={tab === item.id ? "page" : undefined}
+                aria-current={active ? "page" : undefined}
                 onClick={() => changeTab(item.id)}
-                class={`min-h-[44px] shrink-0 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition lg:w-full ${
-                  tab === item.id
-                    ? "bg-[var(--mk-accent-soft)] text-[var(--mk-accent-strong)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--mk-accent)_18%,transparent)]"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                } ${focusRing}`}
+                class={`flex h-9 w-full items-center justify-between gap-2 rounded-[8px] px-2.5 text-left text-[13px] font-medium transition ${
+                  active
+                    ? "border border-white/[0.08] bg-[#1A1A1F] text-[#FAFAFA]"
+                    : "border border-transparent text-[#A1A1AA] hover:bg-white/[0.04] hover:text-[#FAFAFA]"
+                }`}
               >
-                <span class="flex items-center gap-2">
-                  <span class="block">{item.label}</span>
-                  {item.id === "editor" && dirty && (
-                    <span class="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-                  )}
+                <span class="flex min-w-0 items-center gap-2.5">
+                  <NavIcon id={item.id} />
+                  <span class="truncate">{item.label}</span>
                 </span>
-                <span
-                  class={`block text-[11px] font-normal ${
-                    tab === item.id ? "text-[var(--mk-accent-strong)] opacity-75" : "text-slate-500"
-                  }`}
-                >
-                  {item.hint}
-                </span>
+                {item.id === "editor" && dirty && (
+                  <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" aria-hidden="true" />
+                )}
               </button>
-            ))}
-          </div>
+            );
+          })}
         </nav>
 
-        <main class="min-w-0 flex-1">
-          {notice && (
-            <div
-              role="status"
-              class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+        <div class="border-t border-white/[0.08] pt-3">
+          {isAdmin && (
+            <a
+              href="/admin"
+              class="mb-2 flex h-8 items-center rounded-[8px] px-2.5 text-[12px] font-medium text-[#A1A1AA] hover:bg-white/[0.04] hover:text-[#FAFAFA]"
             >
-              {notice}
+              Admin console
+            </a>
+          )}
+          {authenticated && (
+            <div class="flex items-center justify-between gap-2 px-1">
+              <button
+                type="button"
+                onClick={() => changeTab("account")}
+                aria-label="Open account"
+                class="flex min-w-0 flex-1 items-center gap-2 rounded-[8px] py-1 text-left hover:bg-white/[0.04]"
+              >
+                <MonogramAvatar
+                  avatar={accountAvatar}
+                  fullName={accountName}
+                  size={28}
+                  class="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-white/15"
+                />
+                <span class="truncate text-[12.5px] font-medium text-[#FAFAFA]">
+                  {accountName}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={signOut}
+                title="Sign out"
+                aria-label="Sign out"
+                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[#8E8E98] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
+              >
+                <svg viewBox="0 0 16 16" fill="none" class="h-3.5 w-3.5" aria-hidden="true">
+                  <path d="M6 2.5H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1H6M10.5 11.5 14 8l-3.5-3.5M14 8H6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
             </div>
           )}
-          {error && (
-            <div
-              role="alert"
-              class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-            >
-              {error}
-            </div>
-          )}
-          {content}
-        </main>
+        </div>
+      </aside>
+
+      {/* Mobile Top Bar + Horizontal Tab Rail (< 1024px) */}
+      <div class="sticky top-0 z-20 lg:hidden">
+        <header class="flex h-12 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0E0E11] px-4">
+          <a href="/" class="flex items-center gap-2 text-[14px] font-semibold tracking-[-0.02em] text-[#FAFAFA]">
+            <span class="flex h-6 w-6 items-center justify-center rounded-[6px] bg-[#FAFAFA] text-[12px] font-bold text-[#09090B]">
+              M
+            </span>
+            <span>Monogram</span>
+          </a>
+          <div class="flex items-center gap-2">
+            {isAdmin && (
+              <a href="/admin" class="text-[12px] font-medium text-[#A1A1AA] hover:text-[#FAFAFA]">
+                Admin
+              </a>
+            )}
+            {authenticated && (
+              <button
+                type="button"
+                onClick={signOut}
+                class="rounded-[6px] border border-white/[0.08] bg-[#1A1A1F] px-2.5 py-1 text-[12px] font-medium text-[#FAFAFA]"
+              >
+                Sign out
+              </button>
+            )}
+          </div>
+        </header>
+        <nav
+          aria-label="Dashboard sections mobile"
+          class="flex gap-1 overflow-x-auto border-b border-white/[0.08] bg-[#09090B] px-4 py-2"
+        >
+          {DASHBOARD_TABS.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={active ? "page" : undefined}
+                onClick={() => changeTab(item.id)}
+                class={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] px-2.5 text-[12.5px] font-medium transition ${
+                  active
+                    ? "border border-white/[0.08] bg-[#1A1A1F] text-[#FAFAFA]"
+                    : "text-[#A1A1AA] hover:text-[#FAFAFA]"
+                }`}
+              >
+                <NavIcon id={item.id} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
+
+      {/* Main Content Container */}
+      <main class="mx-auto w-full max-w-[1160px] min-w-0 px-4 py-6 sm:px-6 lg:px-8 lg:py-7">
+        {notice && (
+          <div
+            role="status"
+            class="mb-4 rounded-[10px] border border-[#22C55E]/30 bg-[#22C55E]/10 px-4 py-2.5 text-[13px] text-[#86EFAC]"
+          >
+            {notice}
+          </div>
+        )}
+        {error && (
+          <div
+            role="alert"
+            class="mb-4 rounded-[10px] border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-2.5 text-[13px] text-[#FCA5A5]"
+          >
+            {error}
+          </div>
+        )}
+        {content}
+      </main>
 
       {showQr && liveUrl && (
         <QrModal url={liveUrl} slug={slug} onClose={() => setShowQr(false)} />
@@ -588,22 +683,17 @@ export function DashboardApp({
 
   if (status === "loading") {
     return shell(
-      <div aria-busy="true" aria-label="Loading dashboard" class="space-y-6">
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div class="h-4 w-24 animate-pulse rounded bg-slate-200" />
-          <div class="mt-3 h-8 w-48 animate-pulse rounded bg-slate-200" />
-          <div class="mt-4 h-4 w-64 max-w-full animate-pulse rounded bg-slate-100" />
-          <div class="mt-5 flex gap-2">
-            <div class="h-10 w-28 animate-pulse rounded-full bg-slate-100" />
-            <div class="h-10 w-24 animate-pulse rounded-full bg-slate-100" />
-          </div>
+      <div aria-busy="true" aria-label="Loading dashboard" class="space-y-4">
+        <div class="db-card p-5">
+          <div class="h-4 w-28 animate-pulse rounded bg-white/[0.08]" />
+          <div class="mt-3 h-7 w-48 animate-pulse rounded bg-white/[0.08]" />
+          <div class="mt-4 h-3.5 w-64 max-w-full animate-pulse rounded bg-white/[0.05]" />
         </div>
-        <div class="grid gap-6 md:grid-cols-2">
-          {[0, 1].map((card) => (
-            <div key={card} class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div class="h-4 w-24 animate-pulse rounded bg-slate-200" />
-              <div class="mt-3 h-6 w-36 animate-pulse rounded bg-slate-200" />
-              <div class="mt-3 h-4 w-full animate-pulse rounded bg-slate-100" />
+        <div class="grid gap-4 md:grid-cols-3">
+          {[0, 1, 2].map((card) => (
+            <div key={card} class="db-card p-4">
+              <div class="h-3.5 w-24 animate-pulse rounded bg-white/[0.08]" />
+              <div class="mt-3 h-6 w-20 animate-pulse rounded bg-white/[0.08]" />
             </div>
           ))}
         </div>
@@ -613,22 +703,24 @@ export function DashboardApp({
 
   if (status === "empty") {
     return shell(
-      <div class="rounded-[28px] border border-slate-200 bg-white px-6 py-12 text-center shadow-[0_24px_48px_-32px_rgb(26_23_20/0.25)] sm:px-12 sm:py-16">
-        <p class="mk-eyebrow justify-center">Let&rsquo;s get your page live</p>
-        <h1 class="mk-display mt-4 text-[36px] font-extrabold leading-[1.05] tracking-[-0.025em] sm:text-[46px]">
+      <div class="db-card px-6 py-12 text-center sm:px-12 sm:py-16">
+        <p class="db-mono text-[11px] uppercase tracking-[0.08em] text-[#8E8E98]">
+          Let&rsquo;s get your page live
+        </p>
+        <h1 class="mt-3 text-[28px] font-semibold tracking-[-0.025em] text-[#FAFAFA] sm:text-[34px]">
           Your portfolio starts here.
         </h1>
-        <p class="mx-auto mt-4 max-w-[48ch] text-[15.5px] leading-[1.65] text-slate-600">
+        <p class="mx-auto mt-3 max-w-[46ch] text-[14px] leading-relaxed text-[#A1A1AA]">
           Pick your profession, choose a theme, and confirm the basics. We&rsquo;ll set up the page with sample content you can edit at any time.
         </p>
-        <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <div class="mt-7 flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
             onClick={() => {
               setOnboardingDismissed(false);
               setOnboardingOpen(true);
             }}
-            class={`${primaryBtn} px-6 py-3`}
+            class={primaryBtn}
           >
             Open setup →
           </button>
@@ -643,23 +735,25 @@ export function DashboardApp({
   if (status === "conflict" && conflict) {
     return shell(
       <div
-        class="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10"
+        class="db-card p-6 sm:p-8"
         role="alertdialog"
         aria-label="Handle already taken"
       >
-        <h1 class="text-2xl font-extrabold tracking-tight">That handle is taken</h1>
-        <p class="mt-3 leading-relaxed text-slate-600">
-          {appHost}{buildPortfolioPath(conflict.slug)} was just claimed by someone else. Pick a different handle and
-          we&rsquo;ll publish your preview under it straight away — your answers are saved.
+        <h1 class="text-[20px] font-semibold tracking-[-0.02em] text-[#FAFAFA]">
+          That handle is taken
+        </h1>
+        <p class="mt-2 text-[13.5px] leading-relaxed text-[#A1A1AA]">
+          <span class="db-mono text-[#FAFAFA]">{appHost}{buildPortfolioPath(conflict.slug)}</span> was just claimed by someone else. Pick a different handle and
+          we&rsquo;ll publish your preview under it straight away.
         </p>
-        <label class="mt-6 block text-left">
-          <span class="block text-xs font-semibold tracking-wide text-slate-500 uppercase">
+        <label class="mt-5 block text-left">
+          <span class="db-mono block text-[11px] uppercase tracking-[0.06em] text-[#8E8E98]">
             New handle
           </span>
-          <span class="mt-1 flex items-center gap-2">
-            <span class="shrink-0 font-mono text-sm text-slate-400">{appHost}/p/</span>
+          <span class="mt-1.5 flex items-center gap-2">
+            <span class="db-mono shrink-0 text-[13px] text-[#8E8E98]">{appHost}/p/</span>
             <input
-              class="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-slate-900 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              class="db-input db-mono h-9 w-full max-w-xs px-3"
               value={retrySlug}
               placeholder="your-name"
               aria-label="New handle"
@@ -671,7 +765,7 @@ export function DashboardApp({
           type="button"
           disabled={busy || !retrySlug.trim()}
           onClick={claimWithRetrySlug}
-          class={`mt-6 w-full ${primaryBtn} py-3`}
+          class={`mt-5 ${primaryBtn}`}
         >
           {busy ? "Claiming…" : "Claim this handle →"}
         </button>
@@ -681,16 +775,15 @@ export function DashboardApp({
 
   if (status === "error" || !portfolio || !profile) {
     return shell(
-      <div
-        role="alert"
-        class="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm"
-      >
-        <h1 class="text-2xl font-extrabold tracking-tight">We couldn&rsquo;t load your dashboard</h1>
-        <p class="mt-3 text-slate-600">{error ?? "Please try again."}</p>
+      <div role="alert" class="db-card p-8 text-center">
+        <h1 class="text-[18px] font-semibold text-[#FAFAFA]">
+          We couldn&rsquo;t load your dashboard
+        </h1>
+        <p class="mt-2 text-[13.5px] text-[#A1A1AA]">{error ?? "Please try again."}</p>
         <button
           type="button"
           onClick={() => void load()}
-          class={`mt-6 ${primaryBtn} px-6 py-3`}
+          class={`mt-5 ${primaryBtn}`}
         >
           Try again
         </button>
@@ -732,16 +825,25 @@ export function DashboardApp({
   ) : null;
 
   const domainsTab = (
-    <div class="space-y-6">
-      <section class="rounded-2xl border border-[#E7E1D8] bg-white p-5 sm:p-6">
+    <div class="space-y-5">
+      <div class="border-b border-white/[0.08] pb-5">
+        <h1 class="text-[20px] font-semibold tracking-[-0.02em] text-[#FAFAFA]">
+          Domains
+        </h1>
+        <p class="mt-0.5 text-[13px] text-[#A1A1AA]">
+          Manage your Monogram handle, QR code, and custom domain DNS.
+        </p>
+      </div>
+
+      <section class="db-card p-5">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p class="font-mono text-[11px] uppercase tracking-wider text-[#6F665D]">
+            <p class="db-mono text-[11px] uppercase tracking-[0.06em] text-[#8E8E98]">
               Page Address &amp; Share
             </p>
-            <h2 class="mt-1 text-lg font-bold text-[#1A1714]">Your Monogram handle</h2>
-            <p class="mt-1 text-sm text-[#57534E]">
-              Share <span class="font-mono text-[#1A1714]">{appHost}{buildPortfolioPath(slug)}</span> or download a crisp QR code.
+            <h2 class="mt-1 text-[15px] font-semibold text-[#FAFAFA]">Your Monogram handle</h2>
+            <p class="mt-1 text-[13px] text-[#A1A1AA]">
+              Share <span class="db-mono text-[#FAFAFA]">{appHost}{buildPortfolioPath(slug)}</span> or download a crisp QR code.
             </p>
           </div>
           <div class="flex flex-wrap gap-2">
@@ -754,10 +856,10 @@ export function DashboardApp({
           </div>
         </div>
         <div class="mt-4 flex flex-wrap items-center gap-2">
-          <span class="font-mono text-sm text-[#6F665D]">{appHost}/p/</span>
+          <span class="db-mono text-[13px] text-[#8E8E98]">{appHost}/p/</span>
           <input
             id="domains-page-address"
-            class="min-h-[42px] w-52 rounded-lg border border-[#D6CEC2] bg-[#FAF8F5] px-3 py-2 font-mono text-sm text-[#1A1714] focus:border-[#1A1714] focus:outline-none"
+            class="db-input db-mono h-9 w-52 px-3"
             value={slugInput}
             aria-label="Page address handle"
             onInput={(e) => setSlugInput((e.target as HTMLInputElement).value)}
@@ -781,12 +883,12 @@ export function DashboardApp({
           <p
             role="status"
             aria-live="polite"
-            class={`mt-2 text-xs font-medium ${
+            class={`mt-2 text-[12px] font-medium ${
               slugCheck.status === "available"
-                ? "text-[#047857]"
+                ? "text-[#86EFAC]"
                 : slugCheck.status === "unavailable"
-                  ? "text-[#B91C1C]"
-                  : "text-[#6F665D]"
+                  ? "text-[#FCA5A5]"
+                  : "text-[#8E8E98]"
             }`}
           >
             {slugCheck.status === "checking"
@@ -812,86 +914,95 @@ export function DashboardApp({
   );
 
   const accountTab = (
-    <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <section class="rounded-[22px] border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgb(26_23_20/0.04)] sm:p-8">
-        <div class="flex flex-wrap items-center gap-4">
-          <MonogramAvatar
-            avatar={accountAvatar}
-            fullName={accountName}
-            size={72}
-            class="h-[72px] w-[72px] rounded-2xl object-cover"
-          />
-          <div class="min-w-0">
-            <p class="mk-eyebrow">Your account</p>
-            <h2 class="mk-display mt-1.5 text-[28px] font-bold leading-tight tracking-[-0.02em]">
-              {accountName}
-            </h2>
-            {email && <p class="mt-1 break-all text-sm text-slate-600">{email}</p>}
-          </div>
-        </div>
-
-        <dl class="mt-7 grid gap-4 border-t border-slate-100 pt-6 text-sm sm:grid-cols-2">
-          <div>
-            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Email</dt>
-            <dd class="mt-1 break-all font-semibold text-slate-900">{email ?? "Not available"}</dd>
-          </div>
-          <div>
-            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Access</dt>
-            <dd class="mt-1 font-semibold text-slate-900">All 9 themes included</dd>
-          </div>
-          <div>
-            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Page address</dt>
-            <dd class="mt-1 break-all font-mono text-[12.5px] font-semibold text-slate-900">
-              {appHost}{buildPortfolioPath(slug)}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Status</dt>
-            <dd class="mt-1 inline-flex items-center gap-2 font-semibold text-slate-900">
-              <span class={`h-2 w-2 rounded-full ${isPublished ? "bg-emerald-500" : "bg-amber-500"}`} aria-hidden="true" />
-              {statusLabel}
-            </dd>
-          </div>
-        </dl>
-
-        <div class="mt-7 flex flex-wrap gap-2 border-t border-slate-100 pt-6">
-          <a
-            href="/dashboard/editor?select=identity"
-            class={primaryBtn}
-          >
-            Edit profile content
-          </a>
-          <button type="button" onClick={signOut} class={secondaryBtn}>
-            Sign out
-          </button>
-          {isAdmin && (
-            <a href="/admin" class={secondaryBtn}>
-              Admin console
-            </a>
-          )}
-        </div>
-      </section>
-
-      <aside class="rounded-[22px] border border-slate-200 bg-[var(--mk-accent-soft)] p-6 sm:p-8">
-        <p class="mk-eyebrow">Profile image</p>
-        <div class="mt-5 flex justify-center">
-          <MonogramAvatar
-            avatar={accountAvatar}
-            fullName={accountName}
-            size={128}
-            class="h-32 w-32 rounded-[28px] object-cover shadow-[0_18px_36px_-24px_rgb(26_23_20/0.4)]"
-          />
-        </div>
-        <p class="mt-5 text-center text-[13px] leading-[1.55] text-slate-600">
-          This image appears in your dashboard, account page, and chosen theme. Add a photo or update your monogram in the editor.
+    <div class="space-y-5">
+      <div class="border-b border-white/[0.08] pb-5">
+        <h1 class="text-[20px] font-semibold tracking-[-0.02em] text-[#FAFAFA]">
+          Account
+        </h1>
+        <p class="mt-0.5 text-[13px] text-[#A1A1AA]">
+          Profile details, session controls, and avatar settings.
         </p>
-        <a
-          href="/dashboard/editor?select=identity"
-          class={`mt-5 w-full ${secondaryBtn}`}
-        >
-          Change profile image
-        </a>
-      </aside>
+      </div>
+
+      <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <section class="db-card p-5 sm:p-6">
+          <div class="flex flex-wrap items-center gap-4">
+            <MonogramAvatar
+              avatar={accountAvatar}
+              fullName={accountName}
+              size={64}
+              class="h-16 w-16 rounded-[12px] object-cover ring-1 ring-white/10"
+            />
+            <div class="min-w-0">
+              <p class="db-mono text-[11px] uppercase tracking-[0.06em] text-[#8E8E98]">
+                Your account
+              </p>
+              <h2 class="mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[#FAFAFA]">
+                {accountName}
+              </h2>
+              {email && <p class="mt-0.5 break-all text-[13px] text-[#A1A1AA]">{email}</p>}
+            </div>
+          </div>
+
+          <dl class="mt-6 grid gap-4 border-t border-white/[0.08] pt-5 text-[13px] sm:grid-cols-2">
+            <div>
+              <dt class="db-mono text-[11px] uppercase tracking-[0.06em] text-[#8E8E98]">Email</dt>
+              <dd class="mt-1 break-all font-medium text-[#FAFAFA]">{email ?? "Not available"}</dd>
+            </div>
+            <div>
+              <dt class="db-mono text-[11px] uppercase tracking-[0.06em] text-[#8E8E98]">Access</dt>
+              <dd class="mt-1 font-medium text-[#FAFAFA]">All 9 themes included</dd>
+            </div>
+            <div>
+              <dt class="db-mono text-[11px] uppercase tracking-[0.06em] text-[#8E8E98]">Page address</dt>
+              <dd class="db-mono mt-1 break-all text-[12.5px] font-medium text-[#FAFAFA]">
+                {appHost}{buildPortfolioPath(slug)}
+              </dd>
+            </div>
+            <div>
+              <dt class="db-mono text-[11px] uppercase tracking-[0.06em] text-[#8E8E98]">Status</dt>
+              <dd class="mt-1 inline-flex items-center gap-2 font-medium text-[#FAFAFA]">
+                <span class={`h-2 w-2 rounded-full ${isPublished ? "bg-[#22C55E]" : "bg-[#8E8E98]"}`} aria-hidden="true" />
+                {statusLabel}
+              </dd>
+            </div>
+          </dl>
+
+          <div class="mt-6 flex flex-wrap gap-2 border-t border-white/[0.08] pt-5">
+            <a href="/dashboard/editor?select=identity" class={primaryBtn}>
+              Edit profile content
+            </a>
+            <button type="button" onClick={signOut} class={secondaryBtn}>
+              Sign out
+            </button>
+            {isAdmin && (
+              <a href="/admin" class={secondaryBtn}>
+                Admin console
+              </a>
+            )}
+          </div>
+        </section>
+
+        <aside class="db-card p-5">
+          <p class="db-mono text-[11px] uppercase tracking-[0.06em] text-[#8E8E98]">
+            Profile image
+          </p>
+          <div class="mt-4 flex justify-center">
+            <MonogramAvatar
+              avatar={accountAvatar}
+              fullName={accountName}
+              size={112}
+              class="h-28 w-28 rounded-[16px] object-cover ring-1 ring-white/10"
+            />
+          </div>
+          <p class="mt-4 text-center text-[12.5px] leading-relaxed text-[#A1A1AA]">
+            This image appears in your dashboard, account page, and chosen theme.
+          </p>
+          <a href="/dashboard/editor?select=identity" class={`mt-4 w-full ${secondaryBtn}`}>
+            Change profile image
+          </a>
+        </aside>
+      </div>
     </div>
   );
 

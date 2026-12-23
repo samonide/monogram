@@ -113,193 +113,217 @@ export function AnalyticsSeoPanel({
   };
 
   return (
-    <div class="space-y-6">
-      {/* First-Party Analytics Card */}
-      <section class="rounded-2xl border border-[#E7E1D8] bg-white p-5 sm:p-6">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p class="font-mono text-[11px] uppercase tracking-wider text-[#6F665D]">
-              First-party analytics
-            </p>
-            <h1 class="mk-display mt-1 text-2xl font-bold text-[#1A1714]">
-              Page views &amp; inquiries
-            </h1>
-          </div>
-          <div class="inline-flex rounded-full border border-[#E7E1D8] bg-[#FAF8F5] p-1" role="group" aria-label="Analytics range">
-            {(["7d", "14d", "30d"] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                aria-pressed={range === r}
-                onClick={() => setRange(r)}
-                class={`rounded-full px-3 py-1 font-mono text-xs font-medium transition ${
-                  range === r ? "bg-[#1A1714] text-white" : "text-[#57534E] hover:text-[#1A1714]"
-                }`}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
+    <div class="space-y-5">
+      {/* Header Row */}
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-5">
+        <div>
+          <h1 class="text-[20px] font-semibold tracking-[-0.02em] text-[#FAFAFA]">
+            Analytics &amp; SEO
+          </h1>
+          <p class="mt-0.5 text-[13px] text-[#A1A1AA]">
+            First-party analytics, search metadata, and OpenGraph social card.
+          </p>
         </div>
-
-        {analyticsError && (
-          <div
-            role="alert"
-            class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"
-          >
-            <span>{analyticsError}</span>
-            <div class="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setReloadTick((n) => n + 1)}
-                class="rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-semibold text-[#B91C1C] hover:bg-red-50"
-              >
-                Retry
-              </button>
-              <button
-                type="button"
-                aria-label="Dismiss analytics error"
-                onClick={() => setAnalyticsError(null)}
-                class="rounded-lg px-2 py-1 text-xs font-semibold text-[#B91C1C] hover:bg-red-100"
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
-        )}
-
-        {!isPublished && (
-          <div class="mt-4 rounded-xl border border-[#E7E1D8] bg-[#FAF8F5] px-4 py-3 text-sm text-[#57534E]">
-            Publish your page to start tracking privacy-friendly views. No cookies or third-party scripts are used.
-          </div>
-        )}
-
-        <div class="mt-4 grid gap-4 sm:grid-cols-3">
-          <div class="rounded-xl border border-[#E7E1D8] bg-[#FAF8F5] p-4">
-            <p class="font-mono text-[11px] uppercase text-[#6F665D]">Views ({range})</p>
-            <p class="mt-1 font-mono text-2xl font-semibold text-[#1A1714]">
-              {loadingAnalytics ? "..." : (analytics?.totalViews ?? 0).toLocaleString()}
-            </p>
-            {analytics?.viewsDeltaPct !== null && analytics?.viewsDeltaPct !== undefined && (
-              <p class="mt-0.5 font-mono text-xs text-[#57534E]">
-                {analytics.viewsDeltaPct >= 0 ? "+" : ""}
-                {analytics.viewsDeltaPct}% vs prior {range}
-              </p>
-            )}
-          </div>
-          <div class="rounded-xl border border-[#E7E1D8] bg-[#FAF8F5] p-4">
-            <p class="font-mono text-[11px] uppercase text-[#6F665D]">Total inquiries</p>
-            <p class="mt-1 font-mono text-2xl font-semibold text-[#1A1714]">
-              {analytics?.totalInquiries ?? 0}
-            </p>
-          </div>
-          <div class="rounded-xl border border-[#E7E1D8] bg-[#FAF8F5] p-4">
-            <p class="font-mono text-[11px] uppercase text-[#6F665D]">Unread inquiries</p>
-            <p class="mt-1 font-mono text-2xl font-semibold text-[#9F1D2C]">
-              {analytics?.unreadInquiries ?? 0}
-            </p>
-          </div>
-        </div>
-
-        {/* Inline Preact SVG bar chart */}
-        <div class="mt-5">
-          <div class="flex items-center justify-between text-xs text-[#6F665D] font-mono mb-2">
-            <span>Daily views</span>
-            <span>Peak: {analytics && analytics.totalViews > 0 ? maxViews : 0}</span>
-          </div>
-          <div class="rounded-xl border border-[#E7E1D8] bg-[#FAF8F5] p-4">
-            <svg
-              viewBox="0 0 600 140"
-              class="h-36 w-full overflow-visible"
-              role="img"
-              aria-label={`Daily views over the last ${range}`}
+        <div
+          class="inline-flex rounded-[8px] border border-white/[0.08] bg-[#131316] p-0.5"
+          role="group"
+          aria-label="Analytics range"
+        >
+          {(["7d", "14d", "30d"] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={range === r}
+              onClick={() => setRange(r)}
+              class={`db-mono rounded-[6px] px-2.5 py-1 text-[12px] font-medium transition ${
+                range === r
+                  ? "bg-[#1A1A1F] text-[#FAFAFA]"
+                  : "text-[#8E8E98] hover:text-[#FAFAFA]"
+              }`}
             >
-              <line x1="0" y1="120" x2="600" y2="120" stroke="#D6CEC2" stroke-width="1" />
-              {series.length > 0 ? (
-                series.map((pt, idx) => {
-                  const slot = 600 / series.length;
-                  const barW = Math.max(4, slot * 0.62);
-                  const h = pt.views > 0 ? Math.max(4, Math.round((pt.views / maxViews) * 104)) : 2;
-                  const x = idx * slot + (slot - barW) / 2;
-                  const y = 120 - h;
-                  return (
-                    <g key={pt.day}>
-                      <rect
-                        x={x}
-                        y={y}
-                        width={barW}
-                        height={h}
-                        rx="3"
-                        fill={pt.views > 0 ? "#9F1D2C" : "#E7E1D8"}
-                      >
-                        <title>{`${pt.day}: ${pt.views} views`}</title>
-                      </rect>
-                    </g>
-                  );
-                })
-              ) : (
-                <text x="300" y="72" text-anchor="middle" fill="#6F665D" font-size="12">
-                  No view data yet
-                </text>
-              )}
-            </svg>
-            {series.length > 0 && (
-              <div class="mt-1 flex justify-between font-mono text-[10.5px] text-[#6F665D]">
-                <span>{series[0]?.day}</span>
-                <span>{series[Math.floor(series.length / 2)]?.day}</span>
-                <span>{series[series.length - 1]?.day}</span>
-              </div>
-            )}
+              {r}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {analyticsError && (
+        <div
+          role="alert"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-2.5 text-[13px] text-[#FCA5A5]"
+        >
+          <span>{analyticsError}</span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setReloadTick((n) => n + 1)}
+              class="rounded-[6px] border border-[#EF4444]/40 bg-[#1A1A1F] px-2.5 py-1 text-xs font-medium text-[#FAFAFA] hover:bg-[#222229]"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss analytics error"
+              onClick={() => setAnalyticsError(null)}
+              class="rounded-[6px] px-2 py-1 text-xs font-medium text-[#FCA5A5] hover:bg-[#EF4444]/20"
+            >
+              Dismiss
+            </button>
           </div>
+        </div>
+      )}
+
+      {!isPublished && (
+        <div class="rounded-[10px] border border-white/[0.08] bg-[#131316] px-4 py-3 text-[13px] text-[#A1A1AA]">
+          Publish your page to start tracking privacy-friendly views. No cookies or third-party scripts are used.
+        </div>
+      )}
+
+      {/* Top 3-Up Stat Strip */}
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="db-card p-4">
+          <p class="db-mono text-[11px] uppercase tracking-[0.06em] text-[#8E8E98]">
+            Views ({range})
+          </p>
+          <p class="db-mono mt-2 text-[24px] font-semibold leading-none text-[#FAFAFA]">
+            {loadingAnalytics ? "..." : (analytics?.totalViews ?? 0).toLocaleString()}
+          </p>
+          {analytics?.viewsDeltaPct !== null && analytics?.viewsDeltaPct !== undefined && (
+            <p class="db-mono mt-2 text-[11.5px] text-[#A1A1AA]">
+              {analytics.viewsDeltaPct >= 0 ? "+" : ""}
+              {analytics.viewsDeltaPct}% vs prior {range}
+            </p>
+          )}
+        </div>
+        <div class="db-card p-4">
+          <p class="db-mono text-[11px] uppercase tracking-[0.06em] text-[#8E8E98]">
+            Total inquiries
+          </p>
+          <p class="db-mono mt-2 text-[24px] font-semibold leading-none text-[#FAFAFA]">
+            {analytics?.totalInquiries ?? 0}
+          </p>
+        </div>
+        <div class="db-card p-4">
+          <p class="db-mono text-[11px] uppercase tracking-[0.06em] text-[#8E8E98]">
+            Unread inquiries
+          </p>
+          <p class="db-mono mt-2 text-[24px] font-semibold leading-none text-[#3B82F6]">
+            {analytics?.unreadInquiries ?? 0}
+          </p>
+        </div>
+      </div>
+
+      {/* Full-Width Chart Card */}
+      <section class="db-card p-5">
+        <div class="mb-3 flex items-center justify-between text-[12px] text-[#8E8E98]">
+          <span class="font-medium text-[#FAFAFA]">Daily views</span>
+          <span class="db-mono">
+            Peak: {analytics && analytics.totalViews > 0 ? maxViews : 0}
+          </span>
+        </div>
+
+        <div class="rounded-[10px] border border-white/[0.06] bg-[#0C0C0F] p-4">
+          <svg
+            viewBox="0 0 600 150"
+            class="h-40 w-full overflow-visible"
+            role="img"
+            aria-label={`Daily views over the last ${range}`}
+          >
+            <defs>
+              <linearGradient id="db-bar-glow" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#3B82F6" stop-opacity="1" />
+                <stop offset="100%" stop-color="#3B82F6" stop-opacity="0.18" />
+              </linearGradient>
+            </defs>
+            {/* 3 horizontal dashed gridlines */}
+            <line x1="0" y1="26" x2="600" y2="26" stroke="rgba(255,255,255,0.06)" stroke-dasharray="4 4" stroke-width="1" />
+            <line x1="0" y1="76" x2="600" y2="76" stroke="rgba(255,255,255,0.06)" stroke-dasharray="4 4" stroke-width="1" />
+            <line x1="0" y1="126" x2="600" y2="126" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+
+            {series.length > 0 ? (
+              series.map((pt, idx) => {
+                const slot = 600 / series.length;
+                const barW = Math.max(4, slot * 0.58);
+                const h = pt.views > 0 ? Math.max(4, Math.round((pt.views / maxViews) * 100)) : 2;
+                const x = idx * slot + (slot - barW) / 2;
+                const y = 126 - h;
+                return (
+                  <g key={pt.day}>
+                    <rect
+                      x={x}
+                      y={y}
+                      width={barW}
+                      height={h}
+                      rx="3"
+                      fill={pt.views > 0 ? "url(#db-bar-glow)" : "rgba(255,255,255,0.08)"}
+                    >
+                      <title>{`${pt.day}: ${pt.views} views`}</title>
+                    </rect>
+                  </g>
+                );
+              })
+            ) : (
+              <text x="300" y="76" text-anchor="middle" fill="#8E8E98" font-size="12">
+                No view data yet
+              </text>
+            )}
+          </svg>
+          {series.length > 0 && (
+            <div class="db-mono mt-1.5 flex justify-between text-[11px] text-[#8E8E98]">
+              <span>{series[0]?.day}</span>
+              <span>{series[Math.floor(series.length / 2)]?.day}</span>
+              <span>{series[series.length - 1]?.day}</span>
+            </div>
+          )}
         </div>
 
         {/* Top referrers */}
-        <div class="mt-5">
-          <h2 class="text-sm font-semibold text-[#1A1714]">Top referrers</h2>
+        <div class="mt-4 border-t border-white/[0.08] pt-4">
+          <h2 class="text-[13px] font-semibold text-[#FAFAFA]">Top referrers</h2>
           {analytics && analytics.topReferrers.length > 0 ? (
-            <ul class="mt-2 divide-y divide-[#E7E1D8] rounded-xl border border-[#E7E1D8]">
+            <ul class="mt-2 divide-y divide-white/[0.06] rounded-[8px] border border-white/[0.08] bg-[#0C0C0F]">
               {analytics.topReferrers.map((ref) => (
-                <li key={ref.referrer} class="flex items-center justify-between px-4 py-2.5 text-sm">
-                  <span class="font-mono text-xs text-[#1A1714]">{ref.referrer}</span>
-                  <span class="font-mono text-xs text-[#57534E]">{ref.views}</span>
+                <li key={ref.referrer} class="flex items-center justify-between px-3.5 py-2 text-[12.5px]">
+                  <span class="db-mono text-[#FAFAFA]">{ref.referrer}</span>
+                  <span class="db-mono text-[#A1A1AA]">{ref.views}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p class="mt-2 text-xs text-[#6F665D]">
+            <p class="mt-1.5 text-[12.5px] text-[#8E8E98]">
               No external referrers recorded yet. Direct visits and shared links will appear here.
             </p>
           )}
         </div>
       </section>
 
-      {/* SEO & Live OpenGraph Editor */}
-      <section class="rounded-2xl border border-[#E7E1D8] bg-white p-5 sm:p-6">
-        <p class="font-mono text-[11px] uppercase tracking-wider text-[#6F665D]">
-          Search &amp; Social
-        </p>
-        <h2 class="mk-display mt-1 text-2xl font-bold text-[#1A1714]">
-          SEO &amp; OpenGraph preview
-        </h2>
+      {/* Locked 12-Column SEO & OpenGraph Row */}
+      <section class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* 6-Col Form */}
+        <div class="db-card p-5 lg:col-span-6">
+          <h2 class="text-[15px] font-semibold tracking-[-0.01em] text-[#FAFAFA]">
+            SEO &amp; OpenGraph preview
+          </h2>
+          <p class="mt-0.5 text-[12.5px] text-[#8E8E98]">
+            Customize how your page appears on Google, X, LinkedIn, and Slack.
+          </p>
 
-        {seoNotice && (
-          <div role="status" class="mt-3 rounded-xl border border-emerald-200 bg-[#ECFDF5] px-4 py-2.5 text-sm text-[#047857]">
-            {seoNotice}
-          </div>
-        )}
-        {seoError && (
-          <div role="alert" class="mt-3 rounded-xl border border-red-200 bg-[#FEF2F2] px-4 py-2.5 text-sm text-[#B91C1C]">
-            {seoError}
-          </div>
-        )}
+          {seoNotice && (
+            <div role="status" class="mt-3 rounded-[8px] border border-[#22C55E]/30 bg-[#22C55E]/10 px-3.5 py-2 text-[12.5px] text-[#86EFAC]">
+              {seoNotice}
+            </div>
+          )}
+          {seoError && (
+            <div role="alert" class="mt-3 rounded-[8px] border border-[#EF4444]/30 bg-[#EF4444]/10 px-3.5 py-2 text-[12.5px] text-[#FCA5A5]">
+              {seoError}
+            </div>
+          )}
 
-        <div class="mt-5 grid gap-6 lg:grid-cols-2">
-          {/* Left: Form */}
-          <div class="space-y-4">
+          <div class="mt-4 space-y-3.5">
             <label class="block">
-              <span class="flex items-center justify-between text-xs font-semibold text-[#57534E]">
+              <span class="flex items-center justify-between text-[12px] font-medium text-[#A1A1AA]">
                 <span>SEO Title</span>
-                <span class={`font-mono ${seoTitle.length > 60 ? "text-[#9A4D0A]" : "text-[#6F665D]"}`}>
+                <span class={`db-mono text-[11px] ${seoTitle.length > 60 ? "text-[#FCA5A5]" : "text-[#8E8E98]"}`}>
                   {seoTitle.length}/60
                 </span>
               </span>
@@ -308,14 +332,14 @@ export function AnalyticsSeoPanel({
                 value={seoTitle}
                 placeholder={previewTitle}
                 onInput={(e) => setSeoTitle((e.currentTarget as HTMLInputElement).value)}
-                class="mt-1.5 w-full rounded-xl border border-[#D6CEC2] bg-[#FAF8F5] px-3.5 py-2.5 text-sm text-[#1A1714] focus:border-[#1A1714] focus:outline-none"
+                class="db-input mt-1.5 w-full px-3 py-2"
               />
             </label>
 
             <label class="block">
-              <span class="flex items-center justify-between text-xs font-semibold text-[#57534E]">
+              <span class="flex items-center justify-between text-[12px] font-medium text-[#A1A1AA]">
                 <span>Meta Description</span>
-                <span class={`font-mono ${seoDesc.length > 160 ? "text-[#9A4D0A]" : "text-[#6F665D]"}`}>
+                <span class={`db-mono text-[11px] ${seoDesc.length > 160 ? "text-[#FCA5A5]" : "text-[#8E8E98]"}`}>
                   {seoDesc.length}/160
                 </span>
               </span>
@@ -324,12 +348,12 @@ export function AnalyticsSeoPanel({
                 value={seoDesc}
                 placeholder={previewDesc}
                 onInput={(e) => setSeoDesc((e.currentTarget as HTMLTextAreaElement).value)}
-                class="mt-1.5 w-full rounded-xl border border-[#D6CEC2] bg-[#FAF8F5] px-3.5 py-2.5 text-sm text-[#1A1714] focus:border-[#1A1714] focus:outline-none"
+                class="db-input mt-1.5 w-full px-3 py-2"
               />
             </label>
 
             <div>
-              <label class="block text-xs font-semibold text-[#57534E]" for="dash-seo-og">
+              <label class="block text-[12px] font-medium text-[#A1A1AA]" for="dash-seo-og">
                 Social OG Image (1.91:1)
               </label>
               <div class="mt-1.5 flex gap-2">
@@ -339,7 +363,7 @@ export function AnalyticsSeoPanel({
                   value={ogImageUrl}
                   placeholder="https://..."
                   onInput={(e) => setOgImageUrl((e.currentTarget as HTMLInputElement).value)}
-                  class="min-w-0 flex-1 rounded-xl border border-[#D6CEC2] bg-[#FAF8F5] px-3.5 py-2 text-sm text-[#1A1714] focus:border-[#1A1714] focus:outline-none"
+                  class="db-input min-w-0 flex-1 px-3 py-2"
                 />
                 <input
                   ref={ogFileRef}
@@ -356,21 +380,22 @@ export function AnalyticsSeoPanel({
                   type="button"
                   disabled={uploadingOg}
                   onClick={() => ogFileRef.current?.click()}
-                  class="rounded-xl border border-[#D6CEC2] bg-white px-3.5 py-2 text-xs font-semibold text-[#1A1714] hover:bg-[#F6F2EC] disabled:opacity-40"
+                  class="db-btn-secondary shrink-0"
                 >
                   {uploadingOg ? "Uploading..." : "Upload WebP"}
                 </button>
               </div>
             </div>
 
-            <label class="flex items-center justify-between gap-3 rounded-xl border border-[#E7E1D8] bg-[#FAF8F5] px-3.5 py-2.5 cursor-pointer">
-              <span class="text-xs font-medium text-[#1A1714]">
+            <label class="flex cursor-pointer items-center justify-between gap-3 rounded-[8px] border border-white/[0.08] bg-[#0C0C0F] px-3 py-2.5">
+              <span class="text-[12.5px] font-medium text-[#FAFAFA]">
                 Hide from search engines (noindex)
               </span>
               <input
                 type="checkbox"
                 checked={noIndex}
                 onChange={(e) => setNoIndex((e.currentTarget as HTMLInputElement).checked)}
+                class="accent-[#3B82F6]"
               />
             </label>
 
@@ -378,38 +403,38 @@ export function AnalyticsSeoPanel({
               type="button"
               disabled={savingSeo}
               onClick={() => void handleSaveSeo()}
-              class="inline-flex min-h-[42px] items-center justify-center rounded-full bg-[#9F1D2C] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#7F1522] disabled:opacity-40"
+              class="db-btn-primary"
             >
               {savingSeo ? "Saving..." : "Save SEO settings"}
             </button>
           </div>
+        </div>
 
-          {/* Right: Live Google Snippet + 1.91:1 OpenGraph Card */}
-          <div class="space-y-4">
-            <div class="rounded-xl border border-[#E7E1D8] bg-[#FAF8F5] p-4">
-              <p class="font-mono text-[10.5px] uppercase tracking-wider text-[#6F665D]">
-                Google Search Preview
-              </p>
-              <p class="mt-2 truncate font-mono text-xs text-[#57534E]">https://{displayUrl}</p>
-              <p class="mt-0.5 text-base font-semibold text-[#1A0DAB]">{previewTitle}</p>
-              <p class="mt-1 line-clamp-2 text-xs text-[#57534E]">{previewDesc}</p>
+        {/* 6-Col Previews */}
+        <div class="flex flex-col gap-4 lg:col-span-6">
+          <div class="db-card p-4">
+            <p class="db-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8E8E98]">
+              Google Search Preview
+            </p>
+            <p class="db-mono mt-2 truncate text-[12px] text-[#8E8E98]">https://{displayUrl}</p>
+            <p class="mt-0.5 text-[15px] font-medium text-[#60A5FA]">{previewTitle}</p>
+            <p class="mt-1 line-clamp-2 text-[12.5px] text-[#A1A1AA]">{previewDesc}</p>
+          </div>
+
+          <div class="db-card overflow-hidden">
+            <div class="flex aspect-[1.91/1] w-full items-center justify-center overflow-hidden bg-[#0C0C0F]">
+              {previewImg ? (
+                <img src={previewImg} alt="OpenGraph preview" class="h-full w-full object-cover" />
+              ) : (
+                <span class="text-3xl font-semibold tracking-tight text-[#FAFAFA]">
+                  {profile.identity.avatar.initials}
+                </span>
+              )}
             </div>
-
-            <div class="overflow-hidden rounded-xl border border-[#E7E1D8] bg-[#FAF8F5]">
-              <div class="aspect-[1.91/1] w-full bg-[#18181B] flex items-center justify-center overflow-hidden">
-                {previewImg ? (
-                  <img src={previewImg} alt="OpenGraph preview" class="h-full w-full object-cover" />
-                ) : (
-                  <span class="mk-display text-4xl font-semibold text-[#F4F4F5]">
-                    {profile.identity.avatar.initials}
-                  </span>
-                )}
-              </div>
-              <div class="p-3.5">
-                <p class="font-mono text-[10.5px] uppercase text-[#6F665D]">{displayUrl}</p>
-                <p class="mt-0.5 text-sm font-bold text-[#1A1714]">{previewTitle}</p>
-                <p class="mt-0.5 line-clamp-2 text-xs text-[#57534E]">{previewDesc}</p>
-              </div>
+            <div class="border-t border-white/[0.08] p-3.5">
+              <p class="db-mono text-[10.5px] uppercase text-[#8E8E98]">{displayUrl}</p>
+              <p class="mt-0.5 text-[13.5px] font-semibold text-[#FAFAFA]">{previewTitle}</p>
+              <p class="mt-0.5 line-clamp-2 text-[12px] text-[#A1A1AA]">{previewDesc}</p>
             </div>
           </div>
         </div>

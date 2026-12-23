@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { render } from "preact-render-to-string";
-import { HeroMiniEditor } from "../src/components/marketing/HeroMiniEditor";
+import {
+  HeroMiniEditor,
+  computeHeroMiniScale,
+} from "../src/components/marketing/HeroMiniEditor";
+import { computeThumbnailScale } from "../src/components/dashboard/LiveThumbnail";
 import { LandingThemeGallery } from "../src/components/marketing/LandingThemeGallery";
 import {
   FreeLaunchFeaturesSection,
@@ -27,8 +31,27 @@ describe("Slice 3 Landing Page components & zero pricing/paywall", () => {
     expect(html).toContain("#0099FF");
   });
 
-  it("renders LandingThemeGallery with all 9 themes and /wizard deep links", () => {
+  it("computes HeroMiniEditor and LiveThumbnail scale cleanly without clipping on 390px mobile", () => {
+    const mobile = computeHeroMiniScale(342, "mobile");
+    expect(mobile.contentWidth).toBe(390);
+    expect(mobile.frameWidth).toBeLessThanOrEqual(342);
+    expect(mobile.scale).toBeCloseTo(mobile.frameWidth / 390, 4);
+    expect(mobile.scale).toBeGreaterThan(0);
+    expect(mobile.scale).toBeLessThanOrEqual(1);
+
+    const desktop = computeHeroMiniScale(640, "desktop");
+    expect(desktop.contentWidth).toBe(1120);
+    expect(desktop.frameWidth).toBe(640);
+    expect(desktop.scale).toBeCloseTo(640 / 1120, 4);
+
+    // LiveThumbnail fills container width edge-to-edge at 1280px stage
+    expect(computeThumbnailScale(640)).toBe(0.5);
+    expect(computeThumbnailScale(320)).toBe(0.25);
+  });
+
+  it("renders LandingThemeGallery with All pill, all 9 themes, and /wizard deep links", () => {
     const html = render(<LandingThemeGallery />);
+    expect(html).toContain(">All<");
     for (const id of ALL_THEME_IDS) {
       expect(html).toContain(`/wizard?theme=${id}&amp;preset=doctor`);
     }

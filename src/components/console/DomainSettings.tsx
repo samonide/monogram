@@ -48,9 +48,9 @@ async function fetchDomainJson(
 }
 
 function pillCls(value: string): string {
-  if (value === "active") return "bg-emerald-100 text-emerald-800";
-  if (value === "error") return "bg-red-100 text-red-800";
-  return "bg-amber-100 text-amber-800";
+  if (value === "active") return "bg-[#22C55E]/[0.12] text-[#86EFAC]";
+  if (value === "error") return "bg-[#EF4444]/[0.12] text-[#FCA5A5]";
+  return "bg-amber-500/15 text-amber-300";
 }
 
 export function domainStatusLabel(status: string): string {
@@ -143,32 +143,32 @@ export function DomainSettings({
   return (
     <section
       aria-label="Custom domain"
-      class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      class="db-card p-5"
     >
-      <h2 class="text-lg font-bold text-slate-900">Custom domain</h2>
+      <h2 class="text-[15px] font-semibold text-[#FAFAFA]">Custom domain</h2>
 
       {!domainsAvailable ? (
-        <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+        <div class="mt-3 rounded-[8px] border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[13px] text-amber-200" role="status">
           <strong>Custom domains are coming soon.</strong>{" "}
           Custom domain setup is not enabled in this environment yet. Your page keeps working at{" "}
-          <span class="font-mono">{pageAddress}</span>.
+          <span class="db-mono text-[#FAFAFA]">{pageAddress}</span>.
         </div>
       ) : null}
 
       {domain ? (
         <div class="mt-4 space-y-3">
-          <p class="flex flex-wrap items-center gap-2 font-mono text-base font-bold text-slate-900">
+          <p class="db-mono flex flex-wrap items-center gap-2 text-[14px] font-semibold text-[#FAFAFA]">
             {domain.hostname}
-            <span class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${pillCls(domain.status)}`}>
+            <span class={`rounded-full px-2 py-0.5 font-sans text-[11px] font-medium ${pillCls(domain.status)}`}>
               {domainStatusLabel(domain.status)}
             </span>
-            <span class={`rounded-full px-2 py-0.5 text-[11px] font-bold ${pillCls(domain.sslStatus)}`}>
+            <span class={`rounded-full px-2 py-0.5 font-sans text-[11px] font-medium ${pillCls(domain.sslStatus)}`}>
               {domainSslStatusLabel(domain.sslStatus)}
             </span>
           </p>
 
           {domain.status === "suspended" && (
-            <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p class="rounded-[8px] border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[13px] text-amber-200">
               This domain is currently paused.{" "}
               {!domainsAvailable
                 ? "Custom domain management is coming soon."
@@ -177,30 +177,30 @@ export function DomainSettings({
           )}
 
           {domainsAvailable && (
-            <div class="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
+            <div class="rounded-[8px] border border-white/[0.08] bg-[#0C0C0F] px-4 py-3 text-[13px] text-[#A1A1AA]">
               <p>
-                Point your domain at us with a <strong>CNAME</strong> record:{" "}
-                <code class="rounded bg-white px-1.5 py-0.5 font-mono text-slate-900">@</code> or{" "}
-                <code class="rounded bg-white px-1.5 py-0.5 font-mono text-slate-900">www</code>{" "}
-                → <code class="rounded bg-white px-1.5 py-0.5 font-mono text-slate-900">{cnameTarget}</code>
+                Point your domain at us with a <strong class="text-[#FAFAFA]">CNAME</strong> record:{" "}
+                <code class="db-mono rounded bg-[#1A1A1F] px-1.5 py-0.5 text-[#FAFAFA]">@</code> or{" "}
+                <code class="db-mono rounded bg-[#1A1A1F] px-1.5 py-0.5 text-[#FAFAFA]">www</code>{" "}
+                → <code class="db-mono rounded bg-[#1A1A1F] px-1.5 py-0.5 text-[#FAFAFA]">{cnameTarget}</code>
               </p>
-              <p class="mt-2 text-slate-600">
-                For an apex (root) domain like <span class="font-mono">{domain.hostname}</span>,
+              <p class="mt-2 text-[#8E8E98]">
+                For an apex (root) domain like <span class="db-mono text-[#FAFAFA]">{domain.hostname}</span>,
                 use CNAME flattening / ALIAS at your DNS provider so the root points to{" "}
-                <span class="font-mono">{cnameTarget}</span>. Then choose{" "}
-                <strong>Verify DNS &amp; SSL</strong> below — HTTPS is issued automatically.
+                <span class="db-mono text-[#FAFAFA]">{cnameTarget}</span>. Then choose{" "}
+                <strong class="text-[#FAFAFA]">Verify DNS &amp; SSL</strong> below — HTTPS is issued automatically.
               </p>
             </div>
           )}
 
           {domain.lastError && (
-            <p role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <p role="alert" class="rounded-[8px] border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-[13px] text-[#FCA5A5]">
               {domain.lastError}
             </p>
           )}
 
           {!isPublished && (
-            <p class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+            <p class="rounded-[8px] border border-white/[0.08] bg-[#0C0C0F] px-4 py-3 text-[13px] text-[#A1A1AA]">
               {isActive
                 ? "This domain is active — publish your site and it will go live at this address too."
                 : "Remember to publish your site: the custom domain only serves your portfolio once it is published."}
@@ -213,7 +213,7 @@ export function DomainSettings({
                 type="button"
                 disabled={busy}
                 onClick={verify}
-                class="min-h-[44px] rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                class="db-btn-primary"
               >
                 {busy ? "Working…" : "Verify DNS & SSL"}
               </button>
@@ -222,7 +222,7 @@ export function DomainSettings({
               type="button"
               disabled={busy}
               onClick={disconnect}
-              class="min-h-[44px] rounded-full border border-red-200 bg-red-50 px-5 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              class="db-btn-danger"
             >
               Disconnect
             </button>
@@ -231,22 +231,22 @@ export function DomainSettings({
       ) : (
         domainsAvailable && (
           <div class="mt-4 space-y-3">
-            <p class="text-sm text-slate-600">
+            <p class="text-[13px] text-[#A1A1AA]">
               Use your own domain instead of your free page at{" "}
-              <span class="font-mono">{pageAddress}</span>. After
-              connecting, add a <strong>CNAME</strong> record for{" "}
-              <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono">@</code> /{" "}
-              <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono">www</code> pointing to{" "}
-              <span class="font-mono">{cnameTarget}</span> — apex domains use CNAME flattening /
-              ALIAS to <span class="font-mono">{cnameTarget}</span>.
+              <span class="db-mono text-[#FAFAFA]">{pageAddress}</span>. After
+              connecting, add a <strong class="text-[#FAFAFA]">CNAME</strong> record for{" "}
+              <code class="db-mono rounded bg-[#1A1A1F] px-1.5 py-0.5 text-[#FAFAFA]">@</code> /{" "}
+              <code class="db-mono rounded bg-[#1A1A1F] px-1.5 py-0.5 text-[#FAFAFA]">www</code> pointing to{" "}
+              <span class="db-mono text-[#FAFAFA]">{cnameTarget}</span> — apex domains use CNAME flattening /
+              ALIAS to <span class="db-mono text-[#FAFAFA]">{cnameTarget}</span>.
             </p>
             <label class="block">
-              <span class="block text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              <span class="db-mono block text-[11px] uppercase tracking-[0.06em] text-[#8E8E98]">
                 Your domain
               </span>
-              <span class="mt-1 flex flex-wrap gap-2">
+              <span class="mt-1.5 flex flex-wrap gap-2">
                 <input
-                  class="min-h-[44px] w-full max-w-sm rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-slate-900 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 sm:w-80"
+                  class="db-input h-9 w-full max-w-sm px-3 sm:w-80"
                   value={hostnameInput}
                   placeholder="yourdomain.com"
                   aria-label="Custom domain hostname"
@@ -256,7 +256,7 @@ export function DomainSettings({
                   type="button"
                   disabled={busy || !hostnameInput.trim()}
                   onClick={connect}
-                  class="min-h-[44px] rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                  class="db-btn-primary"
                 >
                   {busy ? "Connecting…" : "Connect domain"}
                 </button>
@@ -267,7 +267,7 @@ export function DomainSettings({
       )}
 
       {error && (
-        <p role="alert" class="mt-3 text-sm text-red-600">
+        <p role="alert" class="mt-3 text-[13px] text-[#FCA5A5]">
           {error}
         </p>
       )}
