@@ -36,7 +36,6 @@ import { SafeLink, formatPrimaryActionHref, formatSafeHttpsUrl } from "../src/th
 import { ThemeIcon } from "../src/themes/components/ThemeIcons";
 import {
   TENANT_INTERACTIVE_SCRIPT,
-  bootPortfolioInteractive,
   initPortfolioInteractive,
 } from "../src/themes/tenant-interactive";
 import {
@@ -962,10 +961,12 @@ describe("_tenant.astro shell contract (source assertions)", () => {
 });
 
 describe("motion runtime & CSS contract", () => {
-  it("inline tenant script is generated from the same boot function as preview runtime", () => {
+  it("inline tenant script is bundler-safe (no __name), syntactically valid, and sets data-motion=ready", () => {
     expect(typeof initPortfolioInteractive).toBe("function");
-    expect(TENANT_INTERACTIVE_SCRIPT).toBe(`(${bootPortfolioInteractive.toString()})(document);`);
+    expect(TENANT_INTERACTIVE_SCRIPT).not.toContain("__name(");
+    expect(TENANT_INTERACTIVE_SCRIPT).not.toContain("bootPortfolioInteractive.toString()");
     expect(TENANT_INTERACTIVE_SCRIPT).not.toContain("import ");
+    expect(TENANT_INTERACTIVE_SCRIPT).not.toContain("</script>");
     for (const token of [
       "data-reveal",
       "IntersectionObserver",
@@ -984,6 +985,28 @@ describe("motion runtime & CSS contract", () => {
     ]) {
       expect(TENANT_INTERACTIVE_SCRIPT).toContain(token);
     }
+
+    // Syntax check + minimal runtime execution against a stub Document
+    const attrs = new Map<string, string>();
+    const docStub = {
+      documentElement: {
+        clientHeight: 800,
+        scrollHeight: 1600,
+        scrollTop: 0,
+        setAttribute: (k: string, v: string) => attrs.set(k, v),
+        getAttribute: (k: string) => attrs.get(k) ?? null,
+        removeAttribute: (k: string) => attrs.delete(k),
+        hasAttribute: (k: string) => attrs.has(k),
+      },
+      body: { style: {} },
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    };
+    const runner = new Function("document", TENANT_INTERACTIVE_SCRIPT);
+    expect(() => runner(docStub)).not.toThrow();
+    expect(attrs.get("data-motion")).toBe("ready");
   });
 
   it("CSS reveal contract is JS-off visible and has per-theme motion + reduced-motion overrides", () => {

@@ -2,9 +2,9 @@ import { useState } from "preact/hooks";
 import type { ProfessionPreset } from "../../lib/schema/portfolio";
 import {
   THEME_LIST,
-  THEME_REGISTRY,
   buildDefaultPreviewProfile,
 } from "../../themes/registry";
+import { LiveThumbnail } from "../dashboard/LiveThumbnail";
 
 type RoleFilter = "all" | ProfessionPreset;
 
@@ -67,7 +67,6 @@ export function LandingThemeGallery() {
       <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
         {visibleThemes.map((theme) => {
           const profile = buildDefaultPreviewProfile(activePreset, theme.id);
-          const ThemeComponent = THEME_REGISTRY[theme.id].Component;
           const wizardHref = `/wizard?theme=${theme.id}&preset=${activePreset}`;
 
           return (
@@ -75,19 +74,11 @@ export function LandingThemeGallery() {
               key={theme.id}
               class="flex flex-col overflow-hidden rounded-2xl border border-[#E7E1D8] bg-white shadow-[0_1px_2px_rgb(26_23_20/0.04)] transition hover:border-[#C7BCAE] hover:shadow-md"
             >
-              <div class="relative aspect-[16/10] w-full overflow-hidden border-b border-[#E7E1D8] bg-[#FAF8F5]">
-                <div
-                  class="pointer-events-none select-none origin-top-left"
-                  style={{
-                    width: "1200px",
-                    height: "750px",
-                    transform: "scale(0.31)",
-                  }}
-                  aria-hidden="true"
-                >
-                  <ThemeComponent profile={profile} showBadge={true} />
-                </div>
-              </div>
+              <LiveThumbnail
+                profile={profile}
+                showBadge={true}
+                class="border-b border-[#E7E1D8] bg-[#FAF8F5]"
+              />
 
               <div class="flex flex-1 flex-col justify-between p-5">
                 <div>

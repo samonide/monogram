@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { DomainRecord, PortfolioRecord, UserRecord } from "../../lib/repos/types";
 import { deriveMonogramInitials } from "../../lib/presets/roles";
 import {
@@ -140,6 +140,128 @@ function NavIcon({ id }: { id: DashboardTab }) {
   }
 }
 
+export const UNREAD_INQUIRIES_POLL_MS = 30_000;
+
+interface UnreadRefreshOptions {
+  fetchImpl?: typeof fetch;
+  win?: Pick<Window, "addEventListener" | "removeEventListener" | "setInterval" | "clearInterval">;
+  doc?: Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">;
+  intervalMs?: number;
+  getEpoch?: () => number;
+  onCount: (count: number) => void;
+}
+
+/**
+ * Keeps the sidebar Inquiries unread badge live while /dashboard stays open:
+ * fetches immediately, refetches on window focus / visible visibilitychange,
+ * polls every 30s only while visible, aborts overlapping requests, and skips
+ * stale responses when a newer local unread count arrived via onUnreadChange.
+ */
+export function subscribeUnreadInquiriesRefresh({
+  fetchImpl = fetch,
+  win = typeof window !== "undefined" ? window : undefined,
+  doc = typeof document !== "undefined" ? document : undefined,
+  intervalMs = UNREAD_INQUIRIES_POLL_MS,
+  getEpoch = () => 0,
+  onCount,
+}: UnreadRefreshOptions): () => void {
+  let disposed = false;
+  let activeController: AbortController | null = null;
+  let timer: number | null = null;
+
+  const isVisible = () => !doc || doc.visibilityState !== "hidden";
+
+  const stopPolling = () => {
+    if (timer !== null && win) {
+      win.clearInterval(timer);
+    }
+    timer = null;
+  };
+
+  const abortInFlight = () => {
+    if (activeController) {
+      activeController.abort();
+      activeController = null;
+    }
+  };
+
+  const refresh = () => {
+    if (disposed || !isVisible()) return;
+    abortInFlight();
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    activeController = controller;
+    const startEpoch = getEpoch();
+
+    void Promise.resolve(
+      fetchImpl("/api/inquiries", {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+        signal: controller?.signal,
+      }),
+    )
+      .then((res) =>
+        res.ok
+          ? (res.json() as Promise<{ inquiries?: Array<{ status?: string }> }>)
+          : null,
+      )
+      .then((data) => {
+        if (
+          disposed ||
+          controller?.signal.aborted ||
+          getEpoch() !== startEpoch ||
+          !Array.isArray(data?.inquiries)
+        ) {
+          return;
+        }
+        onCount(data.inquiries.filter((row) => row.status === "unread").length);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (activeController === controller) activeController = null;
+      });
+  };
+
+  const syncPolling = () => {
+    if (!win) return;
+    if (!isVisible()) {
+      stopPolling();
+      return;
+    }
+    if (timer === null) {
+      timer = win.setInterval(refresh, intervalMs);
+    }
+  };
+
+  const onFocus = () => {
+    if (!isVisible()) return;
+    syncPolling();
+    refresh();
+  };
+
+  const onVisibilityChange = () => {
+    if (isVisible()) {
+      syncPolling();
+      refresh();
+    } else {
+      stopPolling();
+      abortInFlight();
+    }
+  };
+
+  refresh();
+  syncPolling();
+  win?.addEventListener("focus", onFocus);
+  doc?.addEventListener("visibilitychange", onVisibilityChange);
+
+  return () => {
+    disposed = true;
+    stopPolling();
+    abortInFlight();
+    win?.removeEventListener("focus", onFocus);
+    doc?.removeEventListener("visibilitychange", onVisibilityChange);
+  };
+}
+
 export function DashboardApp({
   appHost = DEFAULT_APP_HOST,
   authenticated = false,
@@ -180,6 +302,13 @@ export function DashboardApp({
   const [accountUser, setAccountUser] = useState<ConsoleUserLike | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const [unreadInquiries, setUnreadInquiries] = useState(0);
+  const unreadEpochRef = useRef(0);
+
+  const handleUnreadChange = useCallback((count: number) => {
+    unreadEpochRef.current += 1;
+    setUnreadInquiries(count);
+  }, []);
 
   const applyPortfolio = (
     nextPortfolio: PortfolioRecord,
@@ -258,6 +387,14 @@ export function DashboardApp({
   useEffect(() => {
     if (status === "empty" && !onboardingDismissed) setOnboardingOpen(true);
   }, [status, onboardingDismissed]);
+
+  useEffect(() => {
+    if (!authenticated || status !== "ready" || typeof fetch !== "function") return;
+    return subscribeUnreadInquiriesRefresh({
+      getEpoch: () => unreadEpochRef.current,
+      onCount: setUnreadInquiries,
+    });
+  }, [authenticated, status, tab]);
 
   const handleOnboardingCreated = (payload: {
     portfolio: unknown;
@@ -536,6 +673,15 @@ export function DashboardApp({
                 {item.id === "editor" && dirty && (
                   <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" aria-hidden="true" />
                 )}
+                {item.id === "inquiries" && unreadInquiries > 0 && (
+                  <span
+                    data-testid="sidebar-inquiries-badge"
+                    class="db-mono inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[#3B82F6] px-1.5 text-[10.5px] font-semibold text-white"
+                    aria-label={`${unreadInquiries} unread`}
+                  >
+                    {unreadInquiries > 99 ? "99+" : unreadInquiries}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -630,6 +776,14 @@ export function DashboardApp({
               >
                 <NavIcon id={item.id} />
                 <span>{item.label}</span>
+                {item.id === "inquiries" && unreadInquiries > 0 && (
+                  <span
+                    class="db-mono inline-flex h-[16px] min-w-[16px] shrink-0 items-center justify-center rounded-full bg-[#3B82F6] px-1 text-[10px] font-semibold text-white"
+                    aria-label={`${unreadInquiries} unread`}
+                  >
+                    {unreadInquiries > 99 ? "99+" : unreadInquiries}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -812,7 +966,12 @@ export function DashboardApp({
     <ThemeGallery profile={profile} onApplyTheme={applyThemeFromGallery} />
   ) : null;
 
-  const inquiriesTab = <DashboardInquiries enabled={Boolean(profile?.inquiry?.enabled)} />;
+  const inquiriesTab = (
+    <DashboardInquiries
+      enabled={Boolean(profile?.inquiry?.enabled)}
+      onUnreadChange={handleUnreadChange}
+    />
+  );
 
   const analyticsTab = profile ? (
     <AnalyticsSeoPanel

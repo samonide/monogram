@@ -49,9 +49,11 @@ describe("Slice 3 Landing Page components & zero pricing/paywall", () => {
     expect(computeThumbnailScale(320)).toBe(0.25);
   });
 
-  it("renders LandingThemeGallery with All pill, all 9 themes, and /wizard deep links", () => {
+  it("renders LandingThemeGallery with All pill, LiveThumbnail frames, all 9 themes, and /wizard deep links", () => {
     const html = render(<LandingThemeGallery />);
     expect(html).toContain(">All<");
+    expect(html).toContain("data-live-thumb");
+    expect(html).not.toContain("scale(0.31)");
     for (const id of ALL_THEME_IDS) {
       expect(html).toContain(`/wizard?theme=${id}&amp;preset=doctor`);
     }
@@ -60,6 +62,24 @@ describe("Slice 3 Landing Page components & zero pricing/paywall", () => {
     }
     expect(html).not.toContain("Pro only");
     expect(html).not.toContain("Upgrade to Pro");
+  });
+
+  it("removes stale 3 Free · 6 Pro copy from AuthPage and hides all theme skip links in thumbnails", () => {
+    const authSource = readFileSync(
+      new URL("../src/components/auth/AuthPage.astro", import.meta.url),
+      "utf8",
+    );
+    expect(authSource).not.toContain("3 Free · 6 Pro");
+    expect(authSource).toContain("All included free");
+
+    const globalCss = readFileSync(
+      new URL("../src/styles/global.css", import.meta.url),
+      "utf8",
+    );
+    expect(globalCss).toContain(".noct-skip");
+    expect(globalCss).toContain(".salon-skip");
+    expect(globalCss).toContain(".folio-skip");
+    expect(globalCss).toContain('[class$="-skip"]');
   });
 
   it("renders FreeLaunchFeaturesSection and FaqSection with zero pricing/Pro paywall copy", () => {

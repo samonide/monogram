@@ -1,3 +1,4 @@
+import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
   isSectionVisible,
@@ -48,6 +49,28 @@ function baseSectionOf(node: SelectedNode): "identity" | SectionKey | null {
   return node as "identity" | SectionKey;
 }
 
+function syncHeadIntoFrame(frameDoc: Document): void {
+  if (!frameDoc.head || frameDoc.head.getAttribute("data-ve-synced") === "true") return;
+  frameDoc.head.setAttribute("data-ve-synced", "true");
+
+  if (typeof window !== "undefined") {
+    const base = frameDoc.createElement("base");
+    base.href = `${window.location.origin}/`;
+    frameDoc.head.appendChild(base);
+  }
+
+  document.head
+    .querySelectorAll('link[rel="stylesheet"], style')
+    .forEach((node) => {
+      frameDoc.head.appendChild(node.cloneNode(true));
+    });
+
+  const reset = frameDoc.createElement("style");
+  reset.textContent =
+    "html, body { margin: 0; padding: 0; overflow-x: hidden; background: #fff; } #ve-frame-root { width: 100%; }";
+  frameDoc.head.appendChild(reset);
+}
+
 export function EditorCanvas({
   profile,
   breakpoint,
@@ -64,9 +87,31 @@ export function EditorCanvas({
 }: EditorCanvasProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const frameRootRef = useRef<HTMLDivElement | null>(null);
+  const latestCallbacksRef = useRef({
+    previewMode,
+    profile,
+    effectiveZoom,
+    onSelectNode,
+    onComputedFitZoom,
+    setHoveredSection: (_key: string | null) => {},
+    setInlineEdit: (_val: {
+      field: EditableField;
+      rect: RectBox;
+      value: string;
+      fontStyle: {
+        fontFamily: string;
+        fontSize: string;
+        fontWeight: string;
+        lineHeight: string;
+        color: string;
+      };
+    } | null) => {},
+  });
 
   const [contentHeight, setContentHeight] = useState(960);
+  const [frameReady, setFrameReady] = useState(false);
   const [hoveredSection, setHoveredSection] = useState<string | null>(null);
   const [hoverRect, setHoverRect] = useState<RectBox | null>(null);
   const [selectRect, setSelectRect] = useState<RectBox | null>(null);
@@ -83,151 +128,183 @@ export function EditorCanvas({
     };
   } | null>(null);
 
+  latestCallbacksRef.current = {
+    previewMode,
+    profile,
+    effectiveZoom,
+    onSelectNode,
+    onComputedFitZoom,
+    setHoveredSection,
+    setInlineEdit,
+  };
+
   const logicalWidth = BREAKPOINT_WIDTHS[breakpoint];
   const ThemeComponent = THEME_REGISTRY[profile.theme.id].Component;
   const activeSection = baseSectionOf(selectedNode);
 
-  // Measure stage width for Fit zoom and content height for scaled scroll box
+  // Initialize same-origin iframe so theme @media queries, vw, and clamp()
+  // evaluate against the true breakpoint width (390px / 768px / 1280px).
+  const initFrame = () => {
+    const iframe = iframeRef.current;
+    if (!iframe) return;
+    const frameDoc = iframe.contentDocument;
+    if (!frameDoc || !frameDoc.body) return;
+
+    syncHeadIntoFrame(frameDoc);
+    let root = frameDoc.getElementById("ve-frame-root") as HTMLDivElement | null;
+    if (!root) {
+      root = frameDoc.createElement("div");
+      root.id = "ve-frame-root";
+      frameDoc.body.appendChild(root);
+    }
+    frameRootRef.current = root;
+    setFrameReady(true);
+  };
+
+  useEffect(() => {
+    initFrame();
+    const mount = frameRootRef.current;
+    return () => {
+      if (mount) {
+        try {
+          render(null, mount);
+        } catch {
+          // Frame may already be detached on route navigation.
+        }
+      }
+      frameRootRef.current = null;
+    };
+  }, []);
+
+  // Measure outer stage width for Fit zoom and iframe content height
   useEffect(() => {
     const stageEl = stageRef.current;
-    const contentEl = contentRef.current;
-    if (!stageEl || !contentEl || typeof ResizeObserver === "undefined") return;
+    if (!stageEl || typeof ResizeObserver === "undefined") return;
 
-    const updateSizes = () => {
+    const updateStage = () => {
       const available = Math.max(280, stageEl.clientWidth - 64);
       const fit = Math.min(1, Math.max(0.25, available / logicalWidth));
       onComputedFitZoom(fit);
-      const nextH = Math.max(540, Math.ceil(contentEl.scrollHeight));
+    };
+
+    updateStage();
+    const ro = new ResizeObserver(updateStage);
+    ro.observe(stageEl);
+    return () => ro.disconnect();
+  }, [logicalWidth, onComputedFitZoom]);
+
+  useEffect(() => {
+    const mount = frameRootRef.current;
+    if (!frameReady || !mount || typeof ResizeObserver === "undefined") return;
+
+    const updateHeight = () => {
+      const nextH = Math.max(540, Math.ceil(mount.scrollHeight));
       setContentHeight(nextH);
     };
 
-    updateSizes();
-    const ro = new ResizeObserver(updateSizes);
-    ro.observe(stageEl);
-    ro.observe(contentEl);
+    updateHeight();
+    const ro = new ResizeObserver(updateHeight);
+    ro.observe(mount);
     return () => ro.disconnect();
-  }, [logicalWidth, onComputedFitZoom, profile.theme.id]);
+  }, [frameReady, logicalWidth, profile.theme.id]);
 
-  // Project section bounding boxes into unscaled sibling overlay coordinates
-  const measureSectionRect = (sectionKey: string | null): RectBox | null => {
-    if (!sectionKey || !shellRef.current || !contentRef.current) return null;
-    const target = contentRef.current.querySelector(
-      `[data-editor-section="${sectionKey}"]`,
-    ) as HTMLElement | null;
-    if (!target) return null;
-    const shellBounds = shellRef.current.getBoundingClientRect();
-    const targetBounds = target.getBoundingClientRect();
-    return {
-      top: targetBounds.top - shellBounds.top,
-      left: targetBounds.left - shellBounds.left,
-      width: targetBounds.width,
-      height: targetBounds.height,
-    };
-  };
-
+  // Wire canvas selection, hover, and double-click inline editing inside the iframe
   useEffect(() => {
-    if (previewMode) {
-      setSelectRect(null);
-      setHoverRect(null);
-      setInlineEdit(null);
-      return;
-    }
-    const raf = requestAnimationFrame(() => {
-      setSelectRect(measureSectionRect(activeSection));
-      setHoverRect(
-        hoveredSection && hoveredSection !== activeSection
-          ? measureSectionRect(hoveredSection)
-          : null,
-      );
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [
-    activeSection,
-    hoveredSection,
-    effectiveZoom,
-    breakpoint,
-    contentHeight,
-    previewMode,
-    profile,
-  ]);
+    const iframe = iframeRef.current;
+    const frameDoc = iframe?.contentDocument;
+    const frameWin = iframe?.contentWindow;
+    if (!frameReady || !frameDoc || !frameWin) return;
 
-  // Scroll selected section into view when selection changes from left rail
-  useEffect(() => {
-    if (previewMode || !activeSection || !contentRef.current) return;
-    const el = contentRef.current.querySelector(
-      `[data-editor-section="${activeSection}"]`,
-    ) as HTMLElement | null;
-    if (el && typeof el.scrollIntoView === "function") {
-      el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
-  }, [activeSection, previewMode]);
-
-  const handleCanvasClick = (e: MouseEvent) => {
-    if (previewMode) return;
-    const target = e.target as HTMLElement | null;
-    if (!target) return;
-    // Prevent navigating away on anchor clicks inside the edit canvas
-    const anchor = target.closest("a");
-    if (anchor) e.preventDefault();
-
-    const sectionEl = target.closest("[data-editor-section]") as HTMLElement | null;
-    if (sectionEl) {
-      const key = sectionEl.getAttribute("data-editor-section");
-      if (key) {
-        e.stopPropagation();
-        onSelectNode(key as SelectedNode);
+    const onClick = (e: MouseEvent) => {
+      const { previewMode: isPreview, onSelectNode: select } = latestCallbacksRef.current;
+      if (isPreview) return;
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const anchor = target.closest("a");
+      if (anchor) e.preventDefault();
+      const sectionEl = target.closest("[data-editor-section]") as HTMLElement | null;
+      if (sectionEl) {
+        const key = sectionEl.getAttribute("data-editor-section");
+        if (key) {
+          e.stopPropagation();
+          select(key as SelectedNode);
+        }
       }
-    }
-  };
+    };
 
-  const handleCanvasDoubleClick = (e: MouseEvent) => {
-    if (previewMode) return;
-    const target = e.target as HTMLElement | null;
-    const fieldEl = target?.closest("[data-editor-field]") as HTMLElement | null;
-    if (!fieldEl || !shellRef.current) return;
-    const field = fieldEl.getAttribute("data-editor-field") as EditableField | null;
-    if (!field || !["fullName", "headline", "bio"].includes(field)) return;
+    const onDblClick = (e: MouseEvent) => {
+      const {
+        previewMode: isPreview,
+        profile: currentProfile,
+        effectiveZoom: zoom,
+        setInlineEdit: openInline,
+      } = latestCallbacksRef.current;
+      if (isPreview) return;
+      const target = e.target as HTMLElement | null;
+      const fieldEl = target?.closest("[data-editor-field]") as HTMLElement | null;
+      if (!fieldEl) return;
+      const field = fieldEl.getAttribute("data-editor-field") as EditableField | null;
+      if (!field || !["fullName", "headline", "bio"].includes(field)) return;
 
-    e.preventDefault();
-    e.stopPropagation();
-    const shellBounds = shellRef.current.getBoundingClientRect();
-    const fieldBounds = fieldEl.getBoundingClientRect();
-    const initialValue =
-      field === "fullName"
-        ? profile.identity.fullName
-        : field === "headline"
-          ? profile.identity.headline
-          : profile.about.bio;
+      e.preventDefault();
+      e.stopPropagation();
+      const bounds = fieldEl.getBoundingClientRect();
+      const initialValue =
+        field === "fullName"
+          ? currentProfile.identity.fullName
+          : field === "headline"
+            ? currentProfile.identity.headline
+            : currentProfile.about.bio;
 
-    const computed = window.getComputedStyle(fieldEl);
-    setInlineEdit({
-      field,
-      rect: {
-        top: fieldBounds.top - shellBounds.top,
-        left: fieldBounds.left - shellBounds.left,
-        width: Math.max(220, fieldBounds.width),
-        height: Math.max(36, fieldBounds.height),
-      },
-      value: initialValue,
-      fontStyle: {
-        fontFamily: computed.fontFamily,
-        fontSize: computed.fontSize,
-        fontWeight: computed.fontWeight,
-        lineHeight: computed.lineHeight,
-        color: computed.color,
-      },
-    });
-  };
+      const computed = frameWin.getComputedStyle(fieldEl);
+      openInline({
+        field,
+        rect: {
+          top: bounds.top * zoom,
+          left: bounds.left * zoom,
+          width: Math.max(220, bounds.width * zoom),
+          height: Math.max(36, bounds.height * zoom),
+        },
+        value: initialValue,
+        fontStyle: {
+          fontFamily: computed.fontFamily,
+          fontSize: `${(parseFloat(computed.fontSize) || 16) * zoom}px`,
+          fontWeight: computed.fontWeight,
+          lineHeight: computed.lineHeight,
+          color: computed.color,
+        },
+      });
+    };
 
-  const handleCanvasPointerMove = (e: PointerEvent) => {
-    if (previewMode) return;
-    const target = e.target as HTMLElement | null;
-    const sectionEl = target?.closest("[data-editor-section]") as HTMLElement | null;
-    const key = sectionEl?.getAttribute("data-editor-section") ?? null;
-    if (key !== hoveredSection) {
-      setHoveredSection(key);
-    }
-  };
+    let lastHover: string | null = null;
+    const onPointerMove = (e: PointerEvent) => {
+      const { previewMode: isPreview, setHoveredSection: setHover } = latestCallbacksRef.current;
+      if (isPreview) return;
+      const target = e.target as HTMLElement | null;
+      const sectionEl = target?.closest("[data-editor-section]") as HTMLElement | null;
+      const key = sectionEl?.getAttribute("data-editor-section") ?? null;
+      if (key !== lastHover) {
+        lastHover = key;
+        setHover(key);
+      }
+    };
+
+    const onPointerLeave = () => {
+      lastHover = null;
+      latestCallbacksRef.current.setHoveredSection(null);
+    };
+
+    frameDoc.addEventListener("click", onClick);
+    frameDoc.addEventListener("dblclick", onDblClick);
+    frameDoc.addEventListener("pointermove", onPointerMove);
+    frameDoc.addEventListener("pointerleave", onPointerLeave);
+    return () => {
+      frameDoc.removeEventListener("click", onClick);
+      frameDoc.removeEventListener("dblclick", onDblClick);
+      frameDoc.removeEventListener("pointermove", onPointerMove);
+      frameDoc.removeEventListener("pointerleave", onPointerLeave);
+    };
+  }, [frameReady]);
 
   const emptyVisibleSections: Array<{ key: SectionKey; label: string }> = [];
   if (!previewMode) {
@@ -244,6 +321,107 @@ export function EditorCanvas({
       emptyVisibleSections.push({ key: "credentials", label: "Credentials" });
     }
   }
+
+  // Render live Preact theme directly into the isolated breakpoint iframe
+  useEffect(() => {
+    const mount = frameRootRef.current;
+    if (!frameReady || !mount) return;
+
+    render(
+      <>
+        <ThemeComponent
+          profile={profile}
+          showBadge={!profile.theme.hideFooterBadge}
+        />
+        {emptyVisibleSections.map((sec) => (
+          <div
+            key={sec.key}
+            class="ve-empty-section-placeholder"
+            data-editor-section={sec.key}
+          >
+            <span>No {sec.label.toLowerCase()} items yet. Add one in the inspector.</span>
+            <button
+              type="button"
+              class="ve-btn ve-btn--surface"
+              style={{ color: "#f4f4f5", background: "#18181b" }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectNode(sec.key);
+              }}
+            >
+              Edit {sec.label}
+            </button>
+          </div>
+        ))}
+      </>,
+      mount,
+    );
+
+    const raf = requestAnimationFrame(() => {
+      const nextH = Math.max(540, Math.ceil(mount.scrollHeight));
+      setContentHeight(nextH);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [frameReady, profile, previewMode, breakpoint, ThemeComponent, onSelectNode]);
+
+  // Project section bounding boxes from iframe coordinates to outer scaled overlay
+  const measureSectionRect = (sectionKey: string | null): RectBox | null => {
+    const mount = frameRootRef.current;
+    if (!sectionKey || !mount) return null;
+    const target = mount.querySelector(
+      `[data-editor-section="${sectionKey}"]`,
+    ) as HTMLElement | null;
+    if (!target) return null;
+    const targetBounds = target.getBoundingClientRect();
+    return {
+      top: targetBounds.top * effectiveZoom,
+      left: targetBounds.left * effectiveZoom,
+      width: targetBounds.width * effectiveZoom,
+      height: targetBounds.height * effectiveZoom,
+    };
+  };
+
+  useEffect(() => {
+    if (previewMode || !frameReady) {
+      setSelectRect(null);
+      setHoverRect(null);
+      setInlineEdit(null);
+      return;
+    }
+    const raf = requestAnimationFrame(() => {
+      setSelectRect(measureSectionRect(activeSection));
+      setHoverRect(
+        hoveredSection && hoveredSection !== activeSection
+          ? measureSectionRect(hoveredSection)
+          : null,
+      );
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [
+    frameReady,
+    activeSection,
+    hoveredSection,
+    effectiveZoom,
+    breakpoint,
+    contentHeight,
+    previewMode,
+    profile,
+  ]);
+
+  // Scroll outer stage to selected section when selection changes from left rail
+  useEffect(() => {
+    if (previewMode || !frameReady || !activeSection || !stageRef.current) return;
+    const raf = requestAnimationFrame(() => {
+      const rect = measureSectionRect(activeSection);
+      if (rect && stageRef.current && typeof stageRef.current.scrollTo === "function") {
+        stageRef.current.scrollTo({
+          top: Math.max(0, rect.top - 48),
+          behavior: "smooth",
+        });
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [activeSection, frameReady, previewMode]);
 
   const scaledWidth = Math.round(logicalWidth * effectiveZoom);
   const scaledHeight = Math.round(contentHeight * effectiveZoom);
@@ -275,41 +453,27 @@ export function EditorCanvas({
         onPointerLeave={() => setHoveredSection(null)}
       >
         <div
-          ref={contentRef}
           class="ve-canvas-viewport"
           style={{
-            width: `${logicalWidth}px`,
-            transform: `scale(${effectiveZoom})`,
+            width: `${scaledWidth}px`,
+            height: `${scaledHeight}px`,
           }}
-          onClick={handleCanvasClick}
-          onDblClick={handleCanvasDoubleClick}
-          onPointerMove={handleCanvasPointerMove}
         >
-          <ThemeComponent
-            profile={profile}
-            showBadge={!profile.theme.hideFooterBadge}
+          <iframe
+            ref={iframeRef}
+            title="Portfolio breakpoint preview"
+            onLoad={initFrame}
+            data-editor-breakpoint={breakpoint}
+            style={{
+              border: "0",
+              display: "block",
+              width: `${logicalWidth}px`,
+              height: `${contentHeight}px`,
+              transform: `scale(${effectiveZoom})`,
+              transformOrigin: "top left",
+              background: "#ffffff",
+            }}
           />
-
-          {emptyVisibleSections.map((sec) => (
-            <div
-              key={sec.key}
-              class="ve-empty-section-placeholder"
-              data-editor-section={sec.key}
-            >
-              <span>No {sec.label.toLowerCase()} items yet. Add one in the inspector.</span>
-              <button
-                type="button"
-                class="ve-btn ve-btn--surface"
-                style={{ color: "#f4f4f5", background: "#18181b" }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectNode(sec.key);
-                }}
-              >
-                Edit {sec.label}
-              </button>
-            </div>
-          ))}
         </div>
 
         {/* Unscaled sibling overlay layer for crisp 1px/2px selection & floating quick bar */}

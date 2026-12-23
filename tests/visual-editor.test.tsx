@@ -524,4 +524,66 @@ describe("Slice 1 Trust Pyramid — all 9 themes section hooks, visibility, and 
       }
     }
   });
+
+  it("renders Inquiry Form enable toggle and config fields in the Contact inspector", () => {
+    const disabledProfile = makeValidProfile({ inquiry: { enabled: false } });
+    const disabledHtml = render(
+      <EditorInspector
+        profile={disabledProfile}
+        slug="jane-doe"
+        appHost="monogram-cv.pages.dev"
+        selectedNode="contact"
+        fieldErrors={{}}
+        onUpdateProfile={noop}
+        onToggleVisibility={noop}
+        onMoveSection={noop}
+        onOpenStylesTab={noop}
+        onSelectNode={noop}
+        onRenameSlug={async () => {}}
+      />,
+    );
+    expect(disabledHtml).toContain("field-inquiry-enabled");
+    expect(disabledHtml).toContain("Enable inquiry form on live page");
+    expect(disabledHtml).not.toContain("field-inquiry-heading");
+
+    const enabledProfile = makeValidProfile({
+      inquiry: {
+        enabled: true,
+        heading: "Say hello",
+        intro: "Send a note",
+        topics: ["Consulting", "Speaking"],
+        allowPhone: true,
+        allowOrganisation: true,
+        successMessage: "Got it!",
+      },
+    });
+    const enabledHtml = render(
+      <EditorInspector
+        profile={enabledProfile}
+        slug="jane-doe"
+        appHost="monogram-cv.pages.dev"
+        selectedNode="contact"
+        fieldErrors={{}}
+        onUpdateProfile={noop}
+        onToggleVisibility={noop}
+        onMoveSection={noop}
+        onOpenStylesTab={noop}
+        onSelectNode={noop}
+        onRenameSlug={async () => {}}
+      />,
+    );
+    for (const id of [
+      "field-inquiry-enabled",
+      "field-inquiry-heading",
+      "field-inquiry-intro",
+      "field-inquiry-topics",
+      "field-inquiry-allowPhone",
+      "field-inquiry-allowOrganisation",
+      "field-inquiry-successMessage",
+    ]) {
+      expect(enabledHtml).toContain(id);
+    }
+    expect(enabledHtml).toContain("Say hello");
+    expect(enabledHtml).toContain("Consulting");
+  });
 });
