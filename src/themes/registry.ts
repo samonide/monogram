@@ -35,6 +35,12 @@ export interface ThemeProps {
    * image. The tenant renderer never passes this prop.
    */
   previewAvatarDataUrl?: string;
+  /**
+   * When true (multi-theme galleries & miniature previews), omit static DOM
+   * `id` and `aria-labelledby` attributes so multiple theme renders never
+   * produce duplicate IDs in the same document.
+   */
+  disableIds?: boolean;
 }
 
 export interface ThemeMeta {

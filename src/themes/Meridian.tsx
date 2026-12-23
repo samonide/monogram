@@ -33,7 +33,9 @@ export function Meridian({
   portfolioId,
   portfolioSlug,
   inquiryFormState,
+  disableIds = false,
 }: ThemeProps) {
+  const tid = (id: string) => (disableIds ? undefined : id);
   const accent = accentOf(profile);
   const identity = profile.identity;
   const contact = profile.contact;
@@ -101,7 +103,7 @@ export function Meridian({
 
   return (
     <ThemeFrame profile={profile}>
-    <div id="top" class="theme-meridian" style={style}>
+    <div id={tid("top")} class="theme-meridian" style={style}>
       <div class="mer-topline" aria-hidden="true" />
       <div class="mer-shell">
         <aside class="mer-rail" aria-label="Portfolio index" data-reveal="rail">
@@ -185,10 +187,10 @@ export function Meridian({
 
           <OrderedSections order={profile.sectionOrder}>
           {bio.length > 0 && (
-            <section id="overview" class="mer-section" aria-labelledby="mer-overview-heading" data-reveal="section" data-editor-section="about" data-editor-field="bio">
+            <section id={tid("overview")} class="mer-section" aria-labelledby={tid("mer-overview-heading")} data-reveal="section" data-editor-section="about" data-editor-field="bio">
               <div class="mer-section-head">
                 <span class="mer-section-no">{nOverview}</span>
-                <h2 id="mer-overview-heading" class="mer-section-title">
+                <h2 id={tid("mer-overview-heading")} class="mer-section-title">
                   {profile.about.titleOverride?.trim() || "Overview"}
                 </h2>
                 <span class="mer-section-rule" aria-hidden="true" />
@@ -202,10 +204,10 @@ export function Meridian({
           )}
 
           {highlights.length > 0 && (
-            <section id="figures" class="mer-section" aria-labelledby="mer-figures-heading" data-reveal="section" data-editor-section="highlights">
+            <section id={tid("figures")} class="mer-section" aria-labelledby={tid("mer-figures-heading")} data-reveal="section" data-editor-section="highlights">
               <div class="mer-section-head">
                 <span class="mer-section-no">{nOverview}</span>
-                <h2 id="mer-figures-heading" class="mer-section-title">
+                <h2 id={tid("mer-figures-heading")} class="mer-section-title">
                   {profile.highlights.titleOverride?.trim() || "At a glance"}
                 </h2>
                 <span class="mer-section-rule" aria-hidden="true" />
@@ -226,10 +228,10 @@ export function Meridian({
           )}
 
           {workItems.length > 0 && (
-            <section id="work" class="mer-section" aria-labelledby="mer-work-heading" data-reveal="section" data-editor-section="work">
+            <section id={tid("work")} class="mer-section" aria-labelledby={tid("mer-work-heading")} data-reveal="section" data-editor-section="work">
               <div class="mer-section-head">
                 <span class="mer-section-no">{nWork}</span>
-                <h2 id="mer-work-heading" class="mer-section-title">
+                <h2 id={tid("mer-work-heading")} class="mer-section-title">
                   {profile.work.titleOverride?.trim() || "Work"}
                 </h2>
                 <span class="mer-section-rule" aria-hidden="true" />
@@ -377,10 +379,10 @@ export function Meridian({
           )}
 
           {services.length > 0 && (
-            <section id="services" class="mer-section" aria-labelledby="mer-services-heading" data-reveal="section" data-editor-section="services">
+            <section id={tid("services")} class="mer-section" aria-labelledby={tid("mer-services-heading")} data-reveal="section" data-editor-section="services">
               <div class="mer-section-head">
                 <span class="mer-section-no">{nServices}</span>
-                <h2 id="mer-services-heading" class="mer-section-title">
+                <h2 id={tid("mer-services-heading")} class="mer-section-title">
                   {profile.services.titleOverride?.trim() || "Services"}
                 </h2>
                 <span class="mer-section-rule" aria-hidden="true" />
@@ -406,10 +408,10 @@ export function Meridian({
           )}
 
           {hasRecords && (
-            <section id="record" class="mer-section" aria-labelledby="mer-record-heading" data-reveal="section" data-editor-section="credentials">
+            <section id={tid("record")} class="mer-section" aria-labelledby={tid("mer-record-heading")} data-reveal="section" data-editor-section="credentials">
               <div class="mer-section-head">
                 <span class="mer-section-no">{nRecords}</span>
-                <h2 id="mer-record-heading" class="mer-section-title">
+                <h2 id={tid("mer-record-heading")} class="mer-section-title">
                   {recordsHeading}
                 </h2>
                 <span class="mer-section-rule" aria-hidden="true" />
@@ -486,10 +488,10 @@ export function Meridian({
           )}
 
           {testimonials.length > 0 && (
-            <section id="voices" class="mer-section" aria-labelledby="mer-voices-heading" data-reveal="section">
+            <section id={tid("voices")} class="mer-section" aria-labelledby={tid("mer-voices-heading")} data-reveal="section">
               <div class="mer-section-head">
                 <span class="mer-section-no">{nVoices}</span>
-                <h2 id="mer-voices-heading" class="mer-section-title">
+                <h2 id={tid("mer-voices-heading")} class="mer-section-title">
                   Testimonials
                 </h2>
                 <span class="mer-section-rule" aria-hidden="true" />
@@ -516,10 +518,10 @@ export function Meridian({
           )}
 
           {faq.length > 0 && (
-            <section id="questions" class="mer-section" aria-labelledby="mer-faq-heading" data-reveal="section">
+            <section id={tid("questions")} class="mer-section" aria-labelledby={tid("mer-faq-heading")} data-reveal="section">
               <div class="mer-section-head">
                 <span class="mer-section-no">{nFaq}</span>
-                <h2 id="mer-faq-heading" class="mer-section-title">
+                <h2 id={tid("mer-faq-heading")} class="mer-section-title">
                   Common questions
                 </h2>
                 <span class="mer-section-rule" aria-hidden="true" />
@@ -542,15 +544,15 @@ export function Meridian({
 
           {showContact && (
           <section
-            id="contact"
+            id={tid("contact")}
             class="mer-section mer-contact"
-            aria-labelledby="mer-contact-heading"
+            aria-labelledby={tid("mer-contact-heading")}
             data-reveal="contact"
             data-editor-section="contact"
           >
             <div class="mer-section-head">
               <span class="mer-section-no">{nContact}</span>
-              <h2 id="mer-contact-heading" class="mer-section-title">
+              <h2 id={tid("mer-contact-heading")} class="mer-section-title">
                 {contactHeading}
               </h2>
               <span class="mer-section-rule" aria-hidden="true" />

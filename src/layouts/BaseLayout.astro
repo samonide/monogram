@@ -6,6 +6,8 @@ interface Props {
   description?: string;
   bodyClass?: string;
   canonical?: string;
+  ogImage?: string;
+  ogType?: "website" | "profile";
   noindex?: boolean;
   /** Set false on dashboard pages that self-host their fonts. */
   marketingFonts?: boolean;
@@ -16,6 +18,8 @@ const {
   description = "A zero-AI portfolio platform for physicians, researchers, architects, executives, and independent designers.",
   bodyClass = "bg-[#F8F8F6] font-sans text-[#111214] antialiased",
   canonical,
+  ogImage,
+  ogType = "website",
   noindex = false,
   marketingFonts = true,
 } = Astro.props;
@@ -29,7 +33,16 @@ const {
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     {canonical && <link rel="canonical" href={canonical} />}
-    {noindex && <meta name="robots" content="noindex,follow" />}
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content={ogType} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    <meta name="twitter:card" content={ogImage ? "summary_large_image" : "summary"} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    {ogImage && <meta name="twitter:image" content={ogImage} />}
     {marketingFonts && (
       <>
         <link rel="preconnect" href="https://fonts.googleapis.com" />

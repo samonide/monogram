@@ -162,6 +162,47 @@
   outline-offset: 2px;
 }
 
+/* Dark Precision pill toggle switch */
+.db-shell .db-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 34px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #222226;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.db-shell .db-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #FAFAFA;
+  transition: transform 150ms ease;
+}
+
+.db-shell .db-switch:checked {
+  background: #3B82F6;
+  border-color: #3B82F6;
+}
+
+.db-shell .db-switch:checked::after {
+  transform: translateX(16px);
+}
+
+.db-shell .db-switch:focus-visible {
+  outline: 2px solid #3B82F6;
+  outline-offset: 2px;
+}
+
 /* Hide skip-to-content links inside miniature scaled theme thumbnails */
 [data-live-thumb] :is(.skip-link, .noct-skip, .salon-skip, .folio-skip, [class$="-skip"]),
 [data-live-thumb] a[href="#main"],

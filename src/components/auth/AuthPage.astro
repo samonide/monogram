@@ -1,6 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import "../../styles/marketing.css";
+import "../../styles/dashboard.css";
 import AuthForm from "./AuthForm";
 import { DEFAULT_APP_HOST } from "../../lib/routing/host";
 
@@ -44,84 +44,96 @@ const copy = isSignUp
 const guarantees = [
   "Switch between all nine themes anytime with zero data loss",
   `Automatic HTTPS on your ${DEFAULT_APP_HOST} page`,
-  "Free forever starter plan — no credit card required",
+  "All 9 editorial themes unlocked free, no credit card required",
 ];
 ---
 
-<BaseLayout title={pageTitle} description={pageDescription} bodyClass="mk-page bg-[var(--mk-paper)] font-sans text-slate-900 antialiased overflow-x-clip">
-  <meta slot="head" name="theme-color" content="#9f1d2c" />
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  bodyClass="db-shell bg-[#09090B] text-[#FAFAFA] antialiased overflow-x-clip"
+  marketingFonts={false}
+>
+  <meta slot="head" name="theme-color" content="#09090B" />
+  <link slot="head" rel="preconnect" href="https://fonts.googleapis.com" />
+  <link slot="head" rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    slot="head"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
 
   <div class="grid min-h-screen grid-cols-1 lg:grid-cols-12">
-    <aside class="mk-auth-aside hidden flex-col justify-between p-10 text-white lg:col-span-5 lg:flex xl:p-14">
+    <aside class="hidden flex-col justify-between border-r border-white/[0.08] bg-[#0E0E11] p-10 text-[#FAFAFA] lg:col-span-5 lg:flex xl:p-14">
       <div class="relative z-10">
         <a
           href="/"
-          class="mk-display inline-flex items-center gap-2.5 text-[18px] font-extrabold tracking-[-0.03em] text-white"
+          class="inline-flex items-center gap-2.5 text-[16px] font-semibold tracking-[-0.02em] text-[#FAFAFA]"
         >
-          <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--mk-accent)] text-[13.5px] font-extrabold text-white">
+          <span class="flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#FAFAFA] text-[13px] font-bold text-[#09090B]">
             M
           </span>
           <span>Monogram</span>
         </a>
 
         <div class="mt-14 max-w-[38ch]">
-          <p class="text-[12.5px] font-semibold uppercase tracking-[0.09em] text-[var(--color-blue-300)]">
+          <p class="db-mono text-[11.5px] font-medium uppercase tracking-[0.08em] text-[#8E8E98]">
             {copy.eyebrow}
           </p>
-          <p class="mk-display mt-3 text-[36px] font-extrabold leading-[1.06] tracking-[-0.025em] text-white [text-wrap:balance] xl:text-[42px]">
+          <p class="mt-3 text-[32px] font-semibold leading-[1.1] tracking-[-0.025em] text-[#FAFAFA] [text-wrap:balance] xl:text-[38px]">
             {copy.headline}
           </p>
-          <p class="mt-4 text-[15px] leading-[1.65] text-slate-300">
+          <p class="mt-4 text-[14.5px] leading-[1.65] text-[#A1A1AA]">
             {copy.supporting}
           </p>
         </div>
 
-        <div class="mt-10 rounded-2xl bg-white/[0.05] p-5 ring-1 ring-white/10 backdrop-blur-sm">
-          <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+        <div class="mt-10 rounded-[12px] border border-white/[0.08] bg-[#131316] p-5">
+          <div class="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
             <div class="flex min-w-0 items-center gap-3">
               <span
                 aria-hidden="true"
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 font-mono text-[12px] font-semibold text-white ring-1 ring-white/15"
+                class="db-mono flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.08] bg-[#0C0C0F] text-[12px] font-semibold text-[#FAFAFA]"
               >
                 SP
               </span>
               <div class="min-w-0">
-                <div class="mk-display truncate text-[15px] font-bold text-white">
+                <div class="truncate text-[14px] font-semibold text-[#FAFAFA]">
                   Sample portfolio
                 </div>
-                <div class="truncate text-[12px] text-slate-400">
+                <div class="truncate text-[12px] text-[#8E8E98]">
                   Sample profile · Aurelia theme
                 </div>
               </div>
             </div>
-            <span class="shrink-0 rounded-full bg-white/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-white ring-1 ring-white/15">
+            <span class="db-mono shrink-0 rounded-full border border-[#22C55E]/25 bg-[#22C55E]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#86EFAC]">
               Free
             </span>
           </div>
 
           <div class="mt-4 grid grid-cols-3 gap-3 text-left studio-tabular">
             <div>
-              <div class="mk-display text-[17px] font-bold text-white">9 themes</div>
-              <div class="text-[11px] text-slate-400">All included free</div>
+              <div class="text-[15px] font-semibold text-[#FAFAFA]">9 themes</div>
+              <div class="text-[11px] text-[#8E8E98]">All included free</div>
             </div>
             <div>
-              <div class="mk-display text-[17px] font-bold text-white">4 / 8</div>
-              <div class="text-[11px] text-slate-400">Work items</div>
+              <div class="db-mono text-[15px] font-semibold text-[#FAFAFA]">8 items</div>
+              <div class="text-[11px] text-[#8E8E98]">Work showcase</div>
             </div>
             <div>
-              <div class="mk-display text-[17px] font-bold text-white">SVG &amp; PNG</div>
-              <div class="text-[11px] text-slate-400">QR download</div>
+              <div class="db-mono text-[15px] font-semibold text-[#FAFAFA]">SVG/PNG</div>
+              <div class="text-[11px] text-[#8E8E98]">QR download</div>
             </div>
           </div>
-          <p class="mt-3 text-[11.5px] leading-[1.5] text-slate-400">
+          <p class="mt-3 text-[11.5px] leading-[1.5] text-[#8E8E98]">
             Sample specimen only — your page will use your own details.
           </p>
         </div>
 
-        <ul class="mt-8 space-y-3 text-[13.5px] text-slate-300">
+        <ul class="mt-8 space-y-3 text-[13.5px] text-[#A1A1AA]">
           {guarantees.map((guarantee) => (
             <li class="flex items-center gap-2.5">
-              <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold text-white">
+              <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#22C55E]/15 text-[11px] font-bold text-[#86EFAC]">
                 ✓
               </span>
               <span>{guarantee}</span>
@@ -130,20 +142,20 @@ const guarantees = [
         </ul>
       </div>
 
-      <div class="relative z-10 mt-12 border-t border-white/10 pt-6">
-        <p class="text-[13.5px] leading-[1.6] text-slate-300">
+      <div class="relative z-10 mt-12 border-t border-white/[0.08] pt-6">
+        <p class="text-[13px] leading-[1.6] text-[#8E8E98]">
           Nine editorial themes, one structured page, and instant publishing — free to launch.
         </p>
       </div>
     </aside>
 
-    <div class="flex min-h-screen flex-col lg:col-span-7">
-      <header class="flex items-center justify-between gap-4 border-b border-slate-200/70 px-5 py-4 sm:px-8 lg:border-b-0">
+    <div class="flex min-h-screen flex-col bg-[#09090B] lg:col-span-7">
+      <header class="flex items-center justify-between gap-4 border-b border-white/[0.08] px-5 py-4 sm:px-8 lg:border-b-0">
         <a
           href="/"
-          class="mk-display flex items-center gap-2 text-[17px] font-extrabold tracking-[-0.03em] text-slate-900 lg:hidden"
+          class="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em] text-[#FAFAFA] lg:hidden"
         >
-          <span class="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--mk-accent)] text-[12px] font-extrabold text-white">
+          <span class="flex h-6 w-6 items-center justify-center rounded-[6px] bg-[#FAFAFA] text-[12px] font-bold text-[#09090B]">
             M
           </span>
           <span>Monogram</span>
@@ -151,33 +163,35 @@ const guarantees = [
 
         <a
           href="/"
-          class="hidden items-center gap-1.5 text-[13.5px] font-medium text-slate-500 transition-colors hover:text-slate-900 lg:inline-flex"
+          class="hidden items-center gap-1.5 text-[13px] font-medium text-[#A1A1AA] transition-colors hover:text-[#FAFAFA] lg:inline-flex"
         >
           <span aria-hidden="true">←</span>
           <span>Back to homepage</span>
         </a>
 
-        <div class="flex items-center gap-2 text-[13px] text-slate-500">
+        <div class="flex items-center gap-2.5 text-[13px] text-[#8E8E98]">
           <span class="hidden sm:inline">
             {isSignUp ? "Already have an account?" : "New to Monogram?"}
           </span>
-          <a href={switchHref} class="mk-btn mk-btn--secondary mk-btn--sm">
+          <a href={switchHref} class="db-btn-secondary">
             {isSignUp ? "Log in" : "Create account"}
           </a>
         </div>
       </header>
 
       <main class="flex flex-1 items-center justify-center px-4 py-10 sm:px-8 sm:py-14">
-        <div class="w-full max-w-[440px]">
-          <p class="mk-eyebrow">{copy.formEyebrow}</p>
-          <h1 class="mk-display mt-3 text-[36px] font-extrabold leading-[1.08] tracking-[-0.025em] text-slate-900 [text-wrap:balance] sm:text-[42px]">
+        <div class="w-full max-w-[420px]">
+          <p class="db-mono text-[11.5px] font-medium uppercase tracking-[0.08em] text-[#8E8E98]">
+            {copy.formEyebrow}
+          </p>
+          <h1 class="mt-2.5 text-[30px] font-semibold leading-[1.1] tracking-[-0.025em] text-[#FAFAFA] [text-wrap:balance] sm:text-[34px]">
             {copy.formTitle}
           </h1>
-          <p class="mt-3 text-[15.5px] leading-[1.65] text-slate-600">
+          <p class="mt-2.5 text-[14px] leading-[1.6] text-[#A1A1AA]">
             {copy.formDescription}
           </p>
 
-          <div class="mt-8">
+          <div class="mt-7">
             <AuthForm
               client:load
               mode={mode}

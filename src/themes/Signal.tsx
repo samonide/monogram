@@ -31,7 +31,9 @@ export function Signal({
   portfolioId,
   portfolioSlug,
   inquiryFormState,
+  disableIds = false,
 }: ThemeProps) {
+  const tid = (id: string) => (disableIds ? undefined : id);
   const accent = themeAccent(profile);
   const identity = profile.identity;
   const availability = availabilityLabel(profile);
@@ -88,7 +90,7 @@ export function Signal({
 
   return (
     <ThemeFrame profile={profile}>
-    <div id="top" class="theme-signal min-h-screen" style={style}>
+    <div id={tid("top")} class="theme-signal min-h-screen" style={style}>
       <div class="signal-shell">
         <header class="signal-header" data-editor-section="identity">
           <div class="signal-topline">
@@ -161,8 +163,8 @@ export function Signal({
           <div class="signal-track">
             <OrderedSections order={profile.sectionOrder}>
             {highlights.length > 0 && (
-              <section class="signal-metrics-wrap" aria-labelledby="signal-metrics-heading" data-editor-section="highlights">
-                <h2 id="signal-metrics-heading" class="signal-visually-hidden">
+              <section class="signal-metrics-wrap" aria-labelledby={tid("signal-metrics-heading")} data-editor-section="highlights">
+                <h2 id={tid("signal-metrics-heading")} class="signal-visually-hidden">
                   {profile.highlights.titleOverride?.trim() || "Key metrics"}
                 </h2>
                 <dl class="signal-metrics">
@@ -187,9 +189,9 @@ export function Signal({
 
             {bio.length > 0 && (
               <section
-                id="about"
+                id={tid("about")}
                 data-section
-                aria-labelledby="signal-about-heading"
+                aria-labelledby={tid("signal-about-heading")}
                 class="signal-chapter"
                 data-editor-section="about"
                 data-editor-field="bio"
@@ -205,7 +207,7 @@ export function Signal({
                       </span>
                       <span class="signal-kicker-label">Profile</span>
                     </p>
-                    <h2 id="signal-about-heading" class="signal-h2">
+                    <h2 id={tid("signal-about-heading")} class="signal-h2">
                       {profile.about.titleOverride?.trim() || "Profile"}
                     </h2>
                   </header>
@@ -222,9 +224,9 @@ export function Signal({
 
             {workItems.length > 0 && (
               <section
-                id="work"
+                id={tid("work")}
                 data-section
-                aria-labelledby="signal-work-heading"
+                aria-labelledby={tid("signal-work-heading")}
                 class="signal-chapter"
                 data-editor-section="work"
               >
@@ -239,7 +241,7 @@ export function Signal({
                       </span>
                       <span class="signal-kicker-label">Work</span>
                     </p>
-                    <h2 id="signal-work-heading" class="signal-h2">
+                    <h2 id={tid("signal-work-heading")} class="signal-h2">
                       {profile.work.titleOverride?.trim() || "Selected work"}
                     </h2>
                   </header>
@@ -355,9 +357,9 @@ export function Signal({
 
             {services.length > 0 && (
               <section
-                id="services"
+                id={tid("services")}
                 data-section
-                aria-labelledby="signal-services-heading"
+                aria-labelledby={tid("signal-services-heading")}
                 class="signal-chapter"
                 data-editor-section="services"
               >
@@ -372,7 +374,7 @@ export function Signal({
                       </span>
                       <span class="signal-kicker-label">Capabilities</span>
                     </p>
-                    <h2 id="signal-services-heading" class="signal-h2">
+                    <h2 id={tid("signal-services-heading")} class="signal-h2">
                       {profile.services.titleOverride?.trim() || "Services"}
                     </h2>
                   </header>
@@ -401,9 +403,9 @@ export function Signal({
 
             {hasRecord && (
               <section
-                id="record"
+                id={tid("record")}
                 data-section
-                aria-labelledby="signal-record-heading"
+                aria-labelledby={tid("signal-record-heading")}
                 class="signal-chapter"
                 data-editor-section="credentials"
               >
@@ -418,7 +420,7 @@ export function Signal({
                       </span>
                       <span class="signal-kicker-label">Record</span>
                     </p>
-                    <h2 id="signal-record-heading" class="signal-h2">
+                    <h2 id={tid("signal-record-heading")} class="signal-h2">
                       {profile.credentials.titleOverride?.trim() || "Experience & publications"}
                     </h2>
                   </header>
@@ -494,9 +496,9 @@ export function Signal({
 
             {testimonials.length > 0 && (
               <section
-                id="testimonials"
+                id={tid("testimonials")}
                 data-section
-                aria-labelledby="signal-testimonials-heading"
+                aria-labelledby={tid("signal-testimonials-heading")}
                 class="signal-chapter"
               >
                 <span class="signal-rail" aria-hidden="true">
@@ -510,7 +512,7 @@ export function Signal({
                       </span>
                       <span class="signal-kicker-label">Testimonials</span>
                     </p>
-                    <h2 id="signal-testimonials-heading" class="signal-h2">
+                    <h2 id={tid("signal-testimonials-heading")} class="signal-h2">
                       In their words
                     </h2>
                   </header>
@@ -536,9 +538,9 @@ export function Signal({
 
             {faq.length > 0 && (
               <section
-                id="questions"
+                id={tid("questions")}
                 data-section
-                aria-labelledby="signal-faq-heading"
+                aria-labelledby={tid("signal-faq-heading")}
                 class="signal-chapter"
               >
                 <span class="signal-rail" aria-hidden="true">
@@ -552,7 +554,7 @@ export function Signal({
                       </span>
                       <span class="signal-kicker-label">Questions</span>
                     </p>
-                    <h2 id="signal-faq-heading" class="signal-h2">
+                    <h2 id={tid("signal-faq-heading")} class="signal-h2">
                       Common questions
                     </h2>
                   </header>
@@ -575,9 +577,9 @@ export function Signal({
 
             {showContact && (
             <section
-              id="contact"
+              id={tid("contact")}
               data-section
-              aria-labelledby="signal-contact-heading"
+              aria-labelledby={tid("signal-contact-heading")}
               class="signal-chapter signal-chapter--contact"
               data-editor-section="contact"
             >
@@ -592,7 +594,7 @@ export function Signal({
                     </span>
                     <span class="signal-kicker-label">Now</span>
                   </p>
-                  <h2 id="signal-contact-heading" class="signal-h2">
+                  <h2 id={tid("signal-contact-heading")} class="signal-h2">
                     {contactHeading}
                   </h2>
                 </header>

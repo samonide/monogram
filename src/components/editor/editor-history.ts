@@ -123,13 +123,13 @@ export function computeProfileDiff(
   if (published.theme.id !== draft.theme.id) {
     items.push({
       group: "Theme",
-      summary: `${THEME_REGISTRY[published.theme.id].name} -> ${THEME_REGISTRY[draft.theme.id].name}`,
+      summary: `${THEME_REGISTRY[published.theme.id].name} → ${THEME_REGISTRY[draft.theme.id].name}`,
     });
   }
   if (published.theme.accentColor.toLowerCase() !== draft.theme.accentColor.toLowerCase()) {
     items.push({
       group: "Theme",
-      summary: `Accent color ${published.theme.accentColor} -> ${draft.theme.accentColor}`,
+      summary: `Accent color ${published.theme.accentColor} → ${draft.theme.accentColor}`,
     });
   }
   if (published.theme.hideFooterBadge !== draft.theme.hideFooterBadge) {

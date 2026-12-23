@@ -52,7 +52,10 @@ export function parseAuthHandle(raw: string | null | undefined): string | null {
 
 /**
  * Pick the safe post-auth destination:
- * 1. explicit same-origin redirect_url (e.g. /dashboard?onboarding=claim)
+ * 1. explicit same-origin redirect_url or next param (e.g. /dashboard?onboarding=claim)
+ *    - When explicitly targeting /dashboard/editor AND a valid handle is present,
+ *      bounce through /dashboard?onboarding=1&handle=<slug>&next=/dashboard/editor
+ *      so the browser draft-claim handshake runs before the editor opens.
  * 2. /dashboard?onboarding=1&handle=<slug> when a valid handle came from the
  *    marketing claim box, so the signed-in dashboard starts its setup modal
  * 3. fallback (/dashboard by default)
@@ -63,9 +66,12 @@ export function resolvePostAuthRedirect(
   fallback = "/dashboard",
 ): string {
   const params = typeof search === "string" ? new URLSearchParams(search) : search;
-  const explicit = sanitizeAuthRedirectUrl(params.get("redirect_url"), origin);
-  if (explicit) return explicit;
+  const explicit = sanitizeAuthRedirectUrl(params.get("redirect_url") ?? params.get("next"), origin);
   const handle = parseAuthHandle(params.get("handle"));
+  if (explicit === "/dashboard/editor" && handle) {
+    return `/dashboard?onboarding=1&handle=${encodeURIComponent(handle)}&next=${encodeURIComponent("/dashboard/editor")}`;
+  }
+  if (explicit) return explicit;
   if (handle) {
     return `/dashboard?onboarding=1&handle=${encodeURIComponent(handle)}`;
   }

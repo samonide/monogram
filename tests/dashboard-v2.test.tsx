@@ -380,8 +380,9 @@ describe("DashboardApp live unread inquiries badge refresh", () => {
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       expect(seenCounts).toEqual([0]);
 
-      // Window focus triggers refresh
+      // Window focus triggers refresh after dedupe cooldown
       unreadCount = 1;
+      await vi.advanceTimersByTimeAsync(600);
       for (const fn of winListeners.get("focus") ?? []) fn(new Event("focus"));
       await flush();
       expect(fetchSpy).toHaveBeenCalledTimes(2);

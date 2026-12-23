@@ -44,6 +44,15 @@ export function LiveThumbnail({
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+    el.querySelectorAll("[aria-labelledby]").forEach((node) =>
+      node.removeAttribute("aria-labelledby"),
+    );
+  }, [profile]);
+
   const ThemeComponent = THEME_REGISTRY[profile.theme.id].Component;
 
   return (
@@ -64,6 +73,7 @@ export function LiveThumbnail({
         <ThemeComponent
           profile={profile}
           showBadge={showBadge ?? !profile.theme.hideFooterBadge}
+          disableIds={true}
         />
       </div>
     </div>

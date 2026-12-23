@@ -113,7 +113,8 @@ export function VisualEditorApp({
           ? 0.75
           : 1;
 
-  const liveUrl = buildPortfolioUrl(slug || "draft", appHost);
+  const devPort = typeof window !== "undefined" ? window.location.port : undefined;
+  const liveUrl = buildPortfolioUrl(slug || "draft", appHost, devPort);
 
   const loadPortfolio = useCallback(async () => {
     setLoading(true);

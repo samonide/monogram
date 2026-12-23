@@ -39,6 +39,7 @@ export function DashboardInquiries({
   const [filter, setFilter] = useState<Filter>("all");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const load = async () => {
     setStatus("loading");
@@ -82,9 +83,9 @@ export function DashboardInquiries({
     }
   };
 
-  const remove = async (id: string) => {
-    if (typeof window !== "undefined" && !window.confirm("Delete this inquiry permanently?")) return;
+  const executeRemove = async (id: string) => {
     setBusyId(id);
+    setConfirmDeleteId(null);
     try {
       const response = await fetch(`/api/inquiries/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!response.ok) throw new Error("Could not delete this inquiry.");
@@ -291,14 +292,45 @@ ${row.message}`;
                     </button>
                   </>
                 )}
-                <button
-                  type="button"
-                  onClick={() => void remove(row.id)}
-                  class="db-btn-danger"
-                  disabled={busyId === row.id}
-                >
-                  Delete
-                </button>
+                {confirmDeleteId === row.id ? (
+                  <div
+                    role="group"
+                    aria-label="Confirm delete inquiry"
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") setConfirmDeleteId(null);
+                    }}
+                    class="inline-flex flex-wrap items-center gap-2 rounded-[8px] border border-[#EF4444]/35 bg-[#EF4444]/10 px-2.5 py-1"
+                  >
+                    <span class="text-[12px] font-medium text-[#FCA5A5]">
+                      Delete permanently?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void executeRemove(row.id)}
+                      class="db-btn-danger h-7 px-2.5 text-[12px]"
+                      disabled={busyId === row.id}
+                    >
+                      Confirm delete
+                    </button>
+                    <button
+                      type="button"
+                      autoFocus
+                      onClick={() => setConfirmDeleteId(null)}
+                      class="db-btn-secondary h-7 px-2.5 text-[12px]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(row.id)}
+                    class="db-btn-danger"
+                    disabled={busyId === row.id}
+                  >
+                    Delete
+                  </button>
+                )}
               </div>
             </li>
           ))}

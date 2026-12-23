@@ -11,12 +11,20 @@ import {
 } from "../components/marketing/PricingAndFaq";
 import { WORKFLOW_STEPS } from "../components/marketing/marketing-data";
 import { DEFAULT_APP_HOST } from "../lib/routing/host";
+import { getAppHost } from "../lib/api/runtime";
 
 export const prerender = false;
+
+const runtimeEnv = (
+  Astro.locals as App.Locals & { runtime?: { env?: Partial<Env> } }
+).runtime?.env;
+const appHost = getAppHost(runtimeEnv ?? {}) || DEFAULT_APP_HOST;
 ---
 <BaseLayout
   title="Monogram — Build a portfolio that wins trust."
   description="Structured portfolios for doctors, researchers, consultants, and designers. Edit visually with nine editorial themes, QR code download as SVG and PNG, and first-party analytics — free to publish."
+  canonical={`https://${appHost}/`}
+  ogImage={`https://${appHost}/og-image.png`}
   bodyClass="mk-page bg-[var(--mk-paper)] font-sans text-slate-900 antialiased overflow-x-clip"
 >
   <meta slot="head" name="theme-color" content="#9f1d2c" />
@@ -87,10 +95,10 @@ export const prerender = false;
                 FAQ
               </a>
               <div class="mt-2 flex flex-col gap-2 border-t border-slate-100 pt-3">
-                <a href="/sign-in" class="mk-btn mk-btn--secondary mk-btn--md mk-btn--block">
+                <a href="/sign-in" class="mk-btn mk-btn--ghost mk-btn--md mk-btn--block border border-slate-200 bg-white text-slate-800">
                   Log in
                 </a>
-                <a href="/sign-up" class="mk-btn mk-btn--secondary mk-btn--md mk-btn--block">
+                <a href="/sign-up" class="mk-btn mk-btn--primary mk-btn--md mk-btn--block">
                   Start free
                 </a>
               </div>
@@ -134,7 +142,7 @@ export const prerender = false;
                 <a href="/wizard" class="font-semibold text-[#9F1D2C] hover:underline">
                   Try the wizard →
                 </a>
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true" class="hidden sm:inline">·</span>
                 <span>9 editorial themes · Visual editor · Free to publish</span>
               </div>
             </div>

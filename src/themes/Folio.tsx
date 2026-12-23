@@ -35,7 +35,9 @@ export function Folio({
   portfolioSlug,
   inquiryFormState,
   previewAvatarDataUrl,
+  disableIds = false,
 }: ThemeProps) {
+  const tid = (id: string) => (disableIds ? undefined : id);
   const accent = accentOf(profile);
   const identity = profile.identity;
   const availability = availabilityLabel(profile);
@@ -125,7 +127,7 @@ export function Folio({
 
   return (
     <ThemeFrame profile={profile}>
-    <div id="top" class="theme-folio" style={style}>
+    <div id={tid("top")} class="theme-folio" style={style}>
       <a class="folio-skip" href="#folio-main">Skip to content</a>
       <div class="folio-sheet">
         <header class="folio-header" data-editor-section="identity">
@@ -198,20 +200,20 @@ export function Folio({
           </figure>
         </header>
 
-        <main id="folio-main" class="folio-main">
+        <main id={tid("folio-main")} class="folio-main">
           <OrderedSections order={profile.sectionOrder}>
                   {hasAbout && (
                     <section
-                      id="about"
+                      id={tid("about")}
                       class="folio-section"
                       data-section
-                      aria-labelledby="folio-about-heading"
+                      aria-labelledby={tid("folio-about-heading")}
                       data-editor-section="about"
                       data-editor-field="bio"
                     >
                       <div class="folio-section-head" data-reveal="section-head">
                         <span class="folio-section-no">{numberOf("about")}</span>
-                        <h2 id="folio-about-heading" class="folio-section-title">
+                        <h2 id={tid("folio-about-heading")} class="folio-section-title">
                           {profile.about.titleOverride?.trim() || "Profile"}
                         </h2>
                       </div>
@@ -225,15 +227,15 @@ export function Folio({
 
                   {hasHighlights && (
                     <section
-                      id="figures"
+                      id={tid("figures")}
                       class="folio-section"
                       data-section
-                      aria-labelledby="folio-figures-heading"
+                      aria-labelledby={tid("folio-figures-heading")}
                       data-editor-section="highlights"
                     >
                       <div class="folio-section-head" data-reveal="section-head">
                         <span class="folio-section-no">{numberOf("figures")}</span>
-                        <h2 id="folio-figures-heading" class="folio-section-title">
+                        <h2 id={tid("folio-figures-heading")} class="folio-section-title">
                           {profile.highlights.titleOverride?.trim() || "Key figures"}
                         </h2>
                       </div>
@@ -259,15 +261,15 @@ export function Folio({
 
                   {hasServices && (
                     <section
-                      id="services"
+                      id={tid("services")}
                       class="folio-section"
                       data-section
-                      aria-labelledby="folio-services-heading"
+                      aria-labelledby={tid("folio-services-heading")}
                       data-editor-section="services"
                     >
                       <div class="folio-section-head" data-reveal="section-head">
                         <span class="folio-section-no">{numberOf("services")}</span>
-                        <h2 id="folio-services-heading" class="folio-section-title">
+                        <h2 id={tid("folio-services-heading")} class="folio-section-title">
                           {profile.services.titleOverride?.trim() || "Services"}
                         </h2>
                       </div>
@@ -296,15 +298,15 @@ export function Folio({
 
                   {hasWork && (
                     <section
-                      id="work"
+                      id={tid("work")}
                       class="folio-section"
                       data-section
-                      aria-labelledby="folio-work-heading"
+                      aria-labelledby={tid("folio-work-heading")}
                       data-editor-section="work"
                     >
                       <div class="folio-section-head" data-reveal="section-head">
                         <span class="folio-section-no">{numberOf("work")}</span>
-                        <h2 id="folio-work-heading" class="folio-section-title">
+                        <h2 id={tid("folio-work-heading")} class="folio-section-title">
                           {profile.work.titleOverride?.trim() || "Selected work"}
                         </h2>
                       </div>
@@ -432,15 +434,15 @@ export function Folio({
 
                   {hasCredentials && (
                     <section
-                      id="credentials"
+                      id={tid("credentials")}
                       class="folio-section"
                       data-section
-                      aria-labelledby="folio-credentials-heading"
+                      aria-labelledby={tid("folio-credentials-heading")}
                       data-editor-section="credentials"
                     >
                       <div class="folio-section-head" data-reveal="section-head">
                         <span class="folio-section-no">{numberOf("credentials")}</span>
-                        <h2 id="folio-credentials-heading" class="folio-section-title">
+                        <h2 id={tid("folio-credentials-heading")} class="folio-section-title">
                           {profile.credentials.titleOverride?.trim() || "Credentials"}
                         </h2>
                       </div>
@@ -477,14 +479,14 @@ export function Folio({
 
                   {hasPublications && (
                     <section
-                      id="publications"
+                      id={tid("publications")}
                       class="folio-section"
                       data-section
-                      aria-labelledby="folio-publications-heading"
+                      aria-labelledby={tid("folio-publications-heading")}
                     >
                       <div class="folio-section-head" data-reveal="section-head">
                         <span class="folio-section-no">{numberOf("publications")}</span>
-                        <h2 id="folio-publications-heading" class="folio-section-title">
+                        <h2 id={tid("folio-publications-heading")} class="folio-section-title">
                           Publications
                         </h2>
                       </div>
@@ -531,14 +533,14 @@ export function Folio({
 
                   {hasTestimonials && (
                     <section
-                      id="testimonials"
+                      id={tid("testimonials")}
                       class="folio-section"
                       data-section
-                      aria-labelledby="folio-testimonials-heading"
+                      aria-labelledby={tid("folio-testimonials-heading")}
                     >
                       <div class="folio-section-head" data-reveal="section-head">
                         <span class="folio-section-no">{numberOf("testimonials")}</span>
-                        <h2 id="folio-testimonials-heading" class="folio-section-title">
+                        <h2 id={tid("folio-testimonials-heading")} class="folio-section-title">
                           References
                         </h2>
                       </div>
@@ -562,14 +564,14 @@ export function Folio({
 
                   {hasFaq && (
                     <section
-                      id="questions"
+                      id={tid("questions")}
                       class="folio-section"
                       data-section
-                      aria-labelledby="folio-questions-heading"
+                      aria-labelledby={tid("folio-questions-heading")}
                     >
                       <div class="folio-section-head" data-reveal="section-head">
                         <span class="folio-section-no">{numberOf("questions")}</span>
-                        <h2 id="folio-questions-heading" class="folio-section-title">
+                        <h2 id={tid("folio-questions-heading")} class="folio-section-title">
                           Common questions
                         </h2>
                       </div>
@@ -586,15 +588,15 @@ export function Folio({
 
           {showContact && (
           <section
-            id="contact"
+            id={tid("contact")}
             class="folio-contact"
             data-section
-            aria-labelledby="folio-contact-heading"
+            aria-labelledby={tid("folio-contact-heading")}
             data-editor-section="contact"
           >
             <div class="folio-section-head" data-reveal="section-head">
               <span class="folio-section-no">{numberOf("contact")}</span>
-              <h2 id="folio-contact-heading" class="folio-section-title">
+              <h2 id={tid("folio-contact-heading")} class="folio-section-title">
                 {contactHeading}
               </h2>
             </div>

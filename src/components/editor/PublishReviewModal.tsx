@@ -153,7 +153,7 @@ export function PublishReviewModal({
                   class="ve-card-box"
                   style={{ margin: 0, display: "flex", alignItems: "baseline", gap: "8px" }}
                 >
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: "10.5px", color: "var(--ed-select)", flexShrink: 0 }}>
+                  <span style={{ fontFamily: "var(--font-mono)", fontSize: "10.5px", color: "#93C5FD", flexShrink: 0 }}>
                     {item.group}
                   </span>
                   <span style={{ fontSize: "12px", color: "var(--text-1)" }}>{item.summary}</span>

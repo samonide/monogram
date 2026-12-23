@@ -1,4 +1,4 @@
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { renderSVG } from "uqr";
 
 /**
@@ -29,10 +29,59 @@ export interface QrModalProps {
   onClose?: () => void;
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function QrModal({ url, slug, onClose }: QrModalProps) {
   const [copied, setCopied] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const svg = useMemo(() => generateQrSvg(url), [url]);
   const stem = (slug ?? "monogram").replace(/[^a-z0-9-_]+/gi, "-").toLowerCase() || "monogram";
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    if (closeBtnRef.current) {
+      closeBtnRef.current.focus();
+    } else if (dialogRef.current) {
+      const first = dialogRef.current.querySelector(FOCUSABLE_SELECTOR) as HTMLElement | null;
+      first?.focus();
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current?.();
+        return;
+      }
+      if (event.key === "Tab" && dialogRef.current) {
+        const items = Array.prototype.slice.call(
+          dialogRef.current.querySelectorAll(FOCUSABLE_SELECTOR),
+        ) as HTMLElement[];
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const active = document.activeElement;
+        if (event.shiftKey && (active === first || !dialogRef.current.contains(active))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (active === last || !dialogRef.current.contains(active))) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      prevFocus?.focus?.();
+    };
+  }, []);
 
   const downloadSvg = () => {
     downloadBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), `${stem}-qr.svg`);
@@ -74,8 +123,14 @@ export function QrModal({ url, slug, onClose }: QrModalProps) {
   };
 
   return (
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+    >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="QR code for your portfolio"
@@ -92,6 +147,7 @@ export function QrModal({ url, slug, onClose }: QrModalProps) {
           </div>
           {onClose && (
             <button
+              ref={closeBtnRef}
               type="button"
               onClick={onClose}
               class="inline-flex h-8 shrink-0 items-center rounded-[8px] border border-white/[0.1] bg-[#1A1A1F] px-3 text-[12.5px] font-medium text-[#FAFAFA] hover:border-white/[0.2]"

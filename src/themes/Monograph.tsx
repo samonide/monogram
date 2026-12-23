@@ -29,7 +29,9 @@ export function Monograph({
   portfolioId,
   portfolioSlug,
   inquiryFormState,
+  disableIds = false,
 }: ThemeProps) {
+  const tid = (id: string) => (disableIds ? undefined : id);
   const accent = accentOf(profile);
   const identity = profile.identity;
   const contact = profile.contact;
@@ -93,7 +95,7 @@ export function Monograph({
 
   return (
     <ThemeFrame profile={profile}>
-    <div id="top" class="theme-monograph" style={style}>
+    <div id={tid("top")} class="theme-monograph" style={style}>
       <div class="mono-page">
         <header class="mono-runninghead" data-reveal="runninghead">
           <span class="mono-runninghead-title">Monograph</span>
@@ -123,9 +125,9 @@ export function Monograph({
 
           <OrderedSections order={profile.sectionOrder}>
           {bio.length > 0 && (
-            <section id="about" class="mono-section" aria-labelledby="mono-about-heading" data-reveal="section" data-editor-section="about" data-editor-field="bio">
+            <section id={tid("about")} class="mono-section" aria-labelledby={tid("mono-about-heading")} data-reveal="section" data-editor-section="about" data-editor-field="bio">
               <div class="mono-abstract">
-                <h2 id="mono-about-heading" class="mono-abstract-label">
+                <h2 id={tid("mono-about-heading")} class="mono-abstract-label">
                   {profile.about.titleOverride?.trim() || "Abstract"}
                 </h2>
                 {bio.map((para, i) => (
@@ -139,13 +141,13 @@ export function Monograph({
 
           {highlights.length > 0 && (
             <section
-              id="figures"
+              id={tid("figures")}
               class="mono-figures-section"
-              aria-labelledby="mono-figures-heading"
+              aria-labelledby={tid("mono-figures-heading")}
               data-reveal="figures"
               data-editor-section="highlights"
             >
-              <h2 id="mono-figures-heading" class="mono-sr-only">
+              <h2 id={tid("mono-figures-heading")} class="mono-sr-only">
                 Key figures
               </h2>
               <dl class="mono-figures">
@@ -164,10 +166,10 @@ export function Monograph({
           )}
 
           {workItems.length > 0 && (
-            <section id="work" class="mono-section" aria-labelledby="mono-work-heading" data-reveal="section" data-editor-section="work">
+            <section id={tid("work")} class="mono-section" aria-labelledby={tid("mono-work-heading")} data-reveal="section" data-editor-section="work">
               <div class="mono-section-head">
                 <p class="mono-section-label">Works</p>
-                <h2 id="mono-work-heading" class="mono-section-title">
+                <h2 id={tid("mono-work-heading")} class="mono-section-title">
                   {profile.work.titleOverride?.trim() || "Selected works"}
                 </h2>
               </div>
@@ -279,10 +281,10 @@ export function Monograph({
           )}
 
           {services.length > 0 && (
-            <section id="services" class="mono-section" aria-labelledby="mono-services-heading" data-reveal="section" data-editor-section="services">
+            <section id={tid("services")} class="mono-section" aria-labelledby={tid("mono-services-heading")} data-reveal="section" data-editor-section="services">
               <div class="mono-section-head">
                 <p class="mono-section-label">Services</p>
-                <h2 id="mono-services-heading" class="mono-section-title">
+                <h2 id={tid("mono-services-heading")} class="mono-section-title">
                   {profile.services.titleOverride?.trim() || "Services"}
                 </h2>
               </div>
@@ -309,10 +311,10 @@ export function Monograph({
           )}
 
           {hasRecords && (
-            <section id="notes" class="mono-section" aria-labelledby="mono-notes-heading" data-reveal="section" data-editor-section="credentials">
+            <section id={tid("notes")} class="mono-section" aria-labelledby={tid("mono-notes-heading")} data-reveal="section" data-editor-section="credentials">
               <div class="mono-section-head">
                 <p class="mono-section-label">Notes</p>
-                <h2 id="mono-notes-heading" class="mono-section-title">
+                <h2 id={tid("mono-notes-heading")} class="mono-section-title">
                   {recordsHeading}
                 </h2>
               </div>
@@ -396,10 +398,10 @@ export function Monograph({
           )}
 
           {testimonials.length > 0 && (
-            <section id="voices" class="mono-section" aria-labelledby="mono-voices-heading" data-reveal="section">
+            <section id={tid("voices")} class="mono-section" aria-labelledby={tid("mono-voices-heading")} data-reveal="section">
               <div class="mono-section-head">
                 <p class="mono-section-label">Testimony</p>
-                <h2 id="mono-voices-heading" class="mono-section-title">
+                <h2 id={tid("mono-voices-heading")} class="mono-section-title">
                   In their words
                 </h2>
               </div>
@@ -425,10 +427,10 @@ export function Monograph({
           )}
 
           {faq.length > 0 && (
-            <section id="questions" class="mono-section" aria-labelledby="mono-faq-heading" data-reveal="section">
+            <section id={tid("questions")} class="mono-section" aria-labelledby={tid("mono-faq-heading")} data-reveal="section">
               <div class="mono-section-head">
                 <p class="mono-section-label">Queries</p>
-                <h2 id="mono-faq-heading" class="mono-section-title">
+                <h2 id={tid("mono-faq-heading")} class="mono-section-title">
                   Questions &amp; answers
                 </h2>
               </div>
@@ -455,15 +457,15 @@ export function Monograph({
 
           {showContact && (
           <section
-            id="contact"
+            id={tid("contact")}
             class="mono-section mono-contact"
-            aria-labelledby="mono-contact-heading"
+            aria-labelledby={tid("mono-contact-heading")}
             data-reveal="contact"
             data-editor-section="contact"
           >
             <div class="mono-section-head">
               <p class="mono-section-label">Correspondence</p>
-              <h2 id="mono-contact-heading" class="mono-section-title">
+              <h2 id={tid("mono-contact-heading")} class="mono-section-title">
                 {contactHeading}
               </h2>
             </div>

@@ -20,7 +20,7 @@ export function AnalyticsSeoPanel({
   isPublished,
   onSaveSeo,
 }: AnalyticsSeoPanelProps) {
-  const [range, setRange] = useState<AnalyticsRange>("14d");
+  const [range, setRange] = useState<AnalyticsRange>("30d");
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
@@ -222,7 +222,7 @@ export function AnalyticsSeoPanel({
           </span>
         </div>
 
-        <div class="rounded-[10px] border border-white/[0.06] bg-[#0C0C0F] p-4">
+        <div class="relative rounded-[10px] border border-white/[0.06] bg-[#0C0C0F] p-4">
           <svg
             viewBox="0 0 600 150"
             class="h-40 w-full overflow-visible"
@@ -240,7 +240,7 @@ export function AnalyticsSeoPanel({
             <line x1="0" y1="76" x2="600" y2="76" stroke="rgba(255,255,255,0.06)" stroke-dasharray="4 4" stroke-width="1" />
             <line x1="0" y1="126" x2="600" y2="126" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
 
-            {series.length > 0 ? (
+            {series.length > 0 && (analytics?.totalViews ?? 0) > 0 &&
               series.map((pt, idx) => {
                 const slot = 600 / series.length;
                 const barW = Math.max(4, slot * 0.58);
@@ -261,13 +261,26 @@ export function AnalyticsSeoPanel({
                     </rect>
                   </g>
                 );
-              })
-            ) : (
-              <text x="300" y="76" text-anchor="middle" fill="#8E8E98" font-size="12">
-                No view data yet
-              </text>
-            )}
+              })}
           </svg>
+          {!loadingAnalytics && (series.length === 0 || (analytics?.totalViews ?? 0) === 0) && (
+            <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
+              <span
+                class="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-[#131316] text-[#8E8E98]"
+                aria-hidden="true"
+              >
+                <svg viewBox="0 0 16 16" fill="none" class="h-3.5 w-3.5">
+                  <path d="M3 13V8.5M8 13V4M13 13V6.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                </svg>
+              </span>
+              <p class="mt-2 text-[13px] font-medium text-[#FAFAFA]">
+                No views yet in the last {range}
+              </p>
+              <p class="mt-0.5 text-[12px] text-[#8E8E98]">
+                Daily views appear here after your first visitors.
+              </p>
+            </div>
+          )}
           {series.length > 0 && (
             <div class="db-mono mt-1.5 flex justify-between text-[11px] text-[#8E8E98]">
               <span>{series[0]?.day}</span>
@@ -323,14 +336,24 @@ export function AnalyticsSeoPanel({
             <label class="block">
               <span class="flex items-center justify-between text-[12px] font-medium text-[#A1A1AA]">
                 <span>SEO Title</span>
-                <span class={`db-mono text-[11px] ${seoTitle.length > 60 ? "text-[#FCA5A5]" : "text-[#8E8E98]"}`}>
-                  {seoTitle.length}/60
+                <span
+                  class={`db-mono text-[11px] ${
+                    seoTitle.trim().length === 0
+                      ? "text-[#8E8E98]"
+                      : seoTitle.length > 60
+                        ? "text-[#FCA5A5]"
+                        : "text-[#A1A1AA]"
+                  }`}
+                >
+                  {seoTitle.trim().length === 0
+                    ? `Auto (${previewTitle.length}/60)`
+                    : `${seoTitle.length}/60`}
                 </span>
               </span>
               <input
                 type="text"
                 value={seoTitle}
-                placeholder={previewTitle}
+                placeholder={`e.g. ${previewTitle}`}
                 onInput={(e) => setSeoTitle((e.currentTarget as HTMLInputElement).value)}
                 class="db-input mt-1.5 w-full px-3 py-2"
               />
@@ -339,14 +362,24 @@ export function AnalyticsSeoPanel({
             <label class="block">
               <span class="flex items-center justify-between text-[12px] font-medium text-[#A1A1AA]">
                 <span>Meta Description</span>
-                <span class={`db-mono text-[11px] ${seoDesc.length > 160 ? "text-[#FCA5A5]" : "text-[#8E8E98]"}`}>
-                  {seoDesc.length}/160
+                <span
+                  class={`db-mono text-[11px] ${
+                    seoDesc.trim().length === 0
+                      ? "text-[#8E8E98]"
+                      : seoDesc.length > 160
+                        ? "text-[#FCA5A5]"
+                        : "text-[#A1A1AA]"
+                  }`}
+                >
+                  {seoDesc.trim().length === 0
+                    ? `Auto (${previewDesc.length}/160)`
+                    : `${seoDesc.length}/160`}
                 </span>
               </span>
               <textarea
                 rows={3}
                 value={seoDesc}
-                placeholder={previewDesc}
+                placeholder={`e.g. ${previewDesc}`}
                 onInput={(e) => setSeoDesc((e.currentTarget as HTMLTextAreaElement).value)}
                 class="db-input mt-1.5 w-full px-3 py-2"
               />
@@ -382,7 +415,7 @@ export function AnalyticsSeoPanel({
                   onClick={() => ogFileRef.current?.click()}
                   class="db-btn-secondary shrink-0"
                 >
-                  {uploadingOg ? "Uploading..." : "Upload WebP"}
+                  {uploadingOg ? "Uploading..." : "Upload image"}
                 </button>
               </div>
             </div>
@@ -395,7 +428,7 @@ export function AnalyticsSeoPanel({
                 type="checkbox"
                 checked={noIndex}
                 onChange={(e) => setNoIndex((e.currentTarget as HTMLInputElement).checked)}
-                class="accent-[#3B82F6]"
+                class="db-switch"
               />
             </label>
 

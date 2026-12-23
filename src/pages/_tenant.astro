@@ -1,5 +1,5 @@
 ---
-import { DEFAULT_THEME_ID } from "../lib/schema/portfolio";
+import { DEFAULT_THEME_ID, validateSlug } from "../lib/schema/portfolio";
 import type { PortfolioSchemaV1 } from "../lib/schema/portfolio";
 import { THEME_REGISTRY } from "../themes/registry";
 import { buildPersonJsonLd, buildSeoMeta, serializeJsonLd } from "../themes/seo";
@@ -95,6 +95,14 @@ const kv = runtimeEnv?.KV as
       put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
     }
   | undefined;
+const requestedSlugMatch = Astro.url.pathname.match(/^\/p\/([^/]+)\/?$/);
+const requestedSlugCheck = requestedSlugMatch ? validateSlug(requestedSlugMatch[1]) : null;
+const missingSlug = requestedSlugCheck?.ok ? requestedSlugCheck.slug : null;
+const missingCtaHref = missingSlug
+  ? `https://${DEFAULT_APP_HOST}/sign-up?handle=${encodeURIComponent(missingSlug)}`
+  : `https://${DEFAULT_APP_HOST}/wizard`;
+const missingCtaLabel = missingSlug ? "Claim this handle" : "Create your page";
+
 const draftStore = kv ? new KvInquiryDraftStore(kv) : undefined;
 const inquiryFormState: InquiryFormState = profile
   ? await readInquiryFormState(Astro.url.searchParams, draftStore)
@@ -127,7 +135,7 @@ const inquiryFormState: InquiryFormState = profile
       rel="stylesheet"
     />
   </head>
-  <body class="min-h-screen">
+  <body class={profile ? "min-h-screen" : "min-h-screen bg-[#09090B] text-[#FAFAFA] antialiased"}>
     {profile ? (
       <ThemeComponent
         profile={profile}
@@ -138,15 +146,35 @@ const inquiryFormState: InquiryFormState = profile
         inquiryFormState={inquiryFormState}
       />
     ) : (
-      <main class="mx-auto max-w-[42rem] px-6 py-24 font-sans text-slate-900">
-        <p class="text-sm font-semibold tracking-wide text-slate-500">{DEFAULT_APP_HOST}</p>
-        <h1 class="mt-4 text-4xl font-extrabold tracking-tight">This page isn&rsquo;t published yet.</h1>
-        <p class="mt-4 text-lg leading-relaxed text-slate-600">
-          The portfolio you&rsquo;re looking for doesn&rsquo;t exist or hasn&rsquo;t been published.
-        </p>
-        <p class="mt-8 text-sm text-slate-500">
-          <a href={`https://${DEFAULT_APP_HOST}`} class="underline">{DEFAULT_APP_HOST}</a>
-        </p>
+      <main class="flex min-h-screen items-center justify-center bg-[#09090B] px-4 py-16 font-sans text-[#FAFAFA]">
+        <div class="w-full max-w-[460px] rounded-[12px] border border-white/[0.08] bg-[#131316] p-7 text-center">
+          <div class="mx-auto flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#FAFAFA] text-[13px] font-bold text-[#09090B]">
+            M
+          </div>
+          <div class="mt-4 inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#0C0C0F] px-2.5 py-0.5 font-mono text-[11px] text-[#8E8E98]">
+            404 · Page not published
+          </div>
+          <h1 class="mt-4 text-[22px] font-semibold tracking-[-0.02em] text-[#FAFAFA]">
+            This page isn&rsquo;t published yet.
+          </h1>
+          <p class="mt-2 text-[13.5px] leading-relaxed text-[#A1A1AA]">
+            The portfolio you&rsquo;re looking for doesn&rsquo;t exist or is currently unpublished.
+          </p>
+          <div class="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            <a
+              href={missingCtaHref}
+              class="inline-flex h-9 items-center justify-center rounded-[8px] bg-[#FAFAFA] px-4 text-[13px] font-semibold text-[#09090B] transition hover:bg-[#E4E4E7]"
+            >
+              {missingCtaLabel}
+            </a>
+            <a
+              href={`https://${DEFAULT_APP_HOST}`}
+              class="inline-flex h-9 items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#1A1A1F] px-4 text-[13px] font-medium text-[#FAFAFA] transition hover:border-white/[0.16]"
+            >
+              Visit Monogram
+            </a>
+          </div>
+        </div>
       </main>
     )}
     {profile && <script is:inline data-tenant-interactive set:html={TENANT_INTERACTIVE_SCRIPT}></script>}

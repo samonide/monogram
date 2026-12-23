@@ -36,7 +36,9 @@ export function Nocturne({
   portfolioSlug,
   inquiryFormState,
   previewAvatarDataUrl,
+  disableIds = false,
 }: ThemeProps) {
+  const tid = (id: string) => (disableIds ? undefined : id);
   const accent = accentOf(profile);
   const identity = profile.identity;
   const availability = availabilityLabel(profile);
@@ -110,7 +112,7 @@ export function Nocturne({
 
   return (
     <ThemeFrame profile={profile}>
-    <div id="top" class="theme-nocturne" style={style}>
+    <div id={tid("top")} class="theme-nocturne" style={style}>
       <a class="noct-skip" href="#noct-main">Skip to content</a>
       <header class="noct-hero" data-editor-section="identity">
         <div class="noct-hero-top" data-reveal="hero-top">
@@ -193,13 +195,13 @@ export function Nocturne({
         </div>
       </header>
 
-      <main id="noct-main" class="noct-main">
+      <main id={tid("noct-main")} class="noct-main">
         <OrderedSections order={profile.sectionOrder}>
         {hasHighlights && (
-          <section id="measures" data-section aria-labelledby="noct-measures-heading" data-editor-section="highlights">
+          <section id={tid("measures")} data-section aria-labelledby={tid("noct-measures-heading")} data-editor-section="highlights">
             <div class="noct-section-head" data-reveal="section-head">
               <p class="noct-index">{numberOf("measures")}</p>
-              <h2 id="noct-measures-heading" class="noct-section-title">
+              <h2 id={tid("noct-measures-heading")} class="noct-section-title">
                 {profile.highlights.titleOverride?.trim() || "At a glance"}
               </h2>
             </div>
@@ -227,10 +229,10 @@ export function Nocturne({
         )}
 
         {hasAbout && (
-          <section id="about" data-section aria-labelledby="noct-about-heading" data-editor-section="about" data-editor-field="bio">
+          <section id={tid("about")} data-section aria-labelledby={tid("noct-about-heading")} data-editor-section="about" data-editor-field="bio">
             <div class="noct-section-head" data-reveal="section-head">
               <p class="noct-index">{numberOf("about")}</p>
-              <h2 id="noct-about-heading" class="noct-section-title">
+              <h2 id={tid("noct-about-heading")} class="noct-section-title">
                 {profile.about.titleOverride?.trim() || "About"}
               </h2>
             </div>
@@ -273,10 +275,10 @@ export function Nocturne({
         )}
 
         {hasWork && (
-          <section id="work" data-section aria-labelledby="noct-work-heading" data-editor-section="work">
+          <section id={tid("work")} data-section aria-labelledby={tid("noct-work-heading")} data-editor-section="work">
             <div class="noct-section-head" data-reveal="section-head">
               <p class="noct-index">{numberOf("work")}</p>
-              <h2 id="noct-work-heading" class="noct-section-title">
+              <h2 id={tid("noct-work-heading")} class="noct-section-title">
                 {profile.work.titleOverride?.trim() || "Selected work"}
               </h2>
             </div>
@@ -396,10 +398,10 @@ export function Nocturne({
         )}
 
         {hasServices && (
-          <section id="services" data-section aria-labelledby="noct-services-heading" data-editor-section="services">
+          <section id={tid("services")} data-section aria-labelledby={tid("noct-services-heading")} data-editor-section="services">
             <div class="noct-section-head" data-reveal="section-head">
               <p class="noct-index">{numberOf("services")}</p>
-              <h2 id="noct-services-heading" class="noct-section-title">
+              <h2 id={tid("noct-services-heading")} class="noct-section-title">
                 {profile.services.titleOverride?.trim() || "Services"}
               </h2>
             </div>
@@ -428,10 +430,10 @@ export function Nocturne({
         )}
 
         {hasRecord && (
-          <section id="record" data-section aria-labelledby="noct-record-heading" data-editor-section="credentials">
+          <section id={tid("record")} data-section aria-labelledby={tid("noct-record-heading")} data-editor-section="credentials">
             <div class="noct-section-head" data-reveal="section-head">
               <p class="noct-index">{numberOf("record")}</p>
-              <h2 id="noct-record-heading" class="noct-section-title">Record</h2>
+              <h2 id={tid("noct-record-heading")} class="noct-section-title">Record</h2>
             </div>
             <div class="noct-record-grid">
               {credentials.length > 0 && (
@@ -497,10 +499,10 @@ export function Nocturne({
         )}
 
         {hasVoices && (
-          <section id="voices" data-section aria-labelledby="noct-voices-heading">
+          <section id={tid("voices")} data-section aria-labelledby={tid("noct-voices-heading")}>
             <div class="noct-section-head" data-reveal="section-head">
               <p class="noct-index">{numberOf("voices")}</p>
-              <h2 id="noct-voices-heading" class="noct-section-title">
+              <h2 id={tid("noct-voices-heading")} class="noct-section-title">
                 In their words
               </h2>
             </div>
@@ -526,10 +528,10 @@ export function Nocturne({
         )}
 
         {hasQuestions && (
-          <section id="questions" data-section aria-labelledby="noct-questions-heading">
+          <section id={tid("questions")} data-section aria-labelledby={tid("noct-questions-heading")}>
             <div class="noct-section-head" data-reveal="section-head">
               <p class="noct-index">{numberOf("questions")}</p>
-              <h2 id="noct-questions-heading" class="noct-section-title">
+              <h2 id={tid("noct-questions-heading")} class="noct-section-title">
                 Common questions
               </h2>
             </div>
@@ -550,10 +552,10 @@ export function Nocturne({
         )}
 
         {showContact && (
-        <section id="contact" data-section aria-labelledby="noct-contact-heading" data-editor-section="contact">
+        <section id={tid("contact")} data-section aria-labelledby={tid("noct-contact-heading")} data-editor-section="contact">
           <div class="noct-section-head" data-reveal="section-head">
             <p class="noct-index">{numberOf("contact")}</p>
-            <h2 id="noct-contact-heading" class="noct-section-title">
+            <h2 id={tid("noct-contact-heading")} class="noct-section-title">
               {contactHeading}
             </h2>
           </div>
