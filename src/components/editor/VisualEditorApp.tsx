@@ -96,6 +96,7 @@ export function VisualEditorApp({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [announcement, setAnnouncement] = useState("");
   const [mobileDrawer, setMobileDrawer] = useState<MobileDrawer>("none");
+  const [leaveModalOpen, setLeaveModalOpen] = useState(false);
 
   const lastEditTimeRef = useRef<number>(0);
   const initialDraftRef = useRef<PortfolioProfile | null>(null);
@@ -115,6 +116,18 @@ export function VisualEditorApp({
 
   const devPort = typeof window !== "undefined" ? window.location.port : undefined;
   const liveUrl = buildPortfolioUrl(slug || "draft", appHost, devPort);
+
+  useEffect(() => {
+    if (!leaveModalOpen || typeof window === "undefined") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setLeaveModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [leaveModalOpen]);
 
   const loadPortfolio = useCallback(async () => {
     setLoading(true);
@@ -561,7 +574,8 @@ export function VisualEditorApp({
         onTogglePreview={() => setPreviewMode((v) => !v)}
         onOpenPublishModal={() => setPublishModalOpen(true)}
         onBackToDashboard={() => {
-          if (dirty && !window.confirm("You have unsaved changes. Leave the visual editor?")) {
+          if (dirty) {
+            setLeaveModalOpen(true);
             return;
           }
           window.location.href = "/dashboard";
@@ -721,6 +735,55 @@ export function VisualEditorApp({
         onConfirmUnpublish={handleUnpublish}
         onSelectError={handleSelectValidationError}
       />
+
+      {leaveModalOpen && (
+        <div
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLeaveModalOpen(false);
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="ve-leave-title"
+            class="ve-card-box"
+            style={{
+              width: "100%",
+              maxWidth: "380px",
+              margin: 0,
+              padding: "20px",
+              background: "#131316",
+              borderColor: "rgba(255,255,255,0.12)",
+            }}
+          >
+            <h2 id="ve-leave-title" style={{ margin: 0, fontSize: "15px", fontWeight: 600, color: "#FAFAFA" }}>
+              Discard unsaved changes?
+            </h2>
+            <p style={{ margin: "6px 0 0", fontSize: "13px", lineHeight: 1.5, color: "#A1A1AA" }}>
+              Leaving the visual editor now will lose your unsaved edits.
+            </p>
+            <div style={{ marginTop: "16px", display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+              <button
+                type="button"
+                class="ve-btn ve-btn--surface"
+                onClick={() => setLeaveModalOpen(false)}
+              >
+                Keep editing
+              </button>
+              <button
+                type="button"
+                class="ve-btn ve-btn--danger"
+                onClick={() => {
+                  window.location.href = "/dashboard";
+                }}
+              >
+                Discard changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

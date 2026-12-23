@@ -1306,6 +1306,7 @@ export function WizardFlow({
                         placeholder="My profile"
                         onInput={(e) => {
                           const value = (e.target as HTMLInputElement).value;
+                          clearError([`link-${i}-label`, "links"]);
                           setForm((prev) => ({ ...prev, links: prev.links.map((l, j) => (j === i ? { ...l, label: value } : l)) }));
                           setProfile(null);
                         }}
@@ -1322,6 +1323,7 @@ export function WizardFlow({
                         placeholder="https://www.linkedin.com/in/you"
                         onInput={(e) => {
                           const value = (e.target as HTMLInputElement).value;
+                          clearError([`link-${i}-url`, "links"]);
                           setForm((prev) => ({ ...prev, links: prev.links.map((l, j) => (j === i ? { ...l, url: value } : l)) }));
                           setProfile(null);
                         }}
@@ -1333,6 +1335,7 @@ export function WizardFlow({
                       class="self-end pb-2 text-sm font-semibold text-red-600 underline"
                       aria-label={`Remove link ${i + 1}`}
                       onClick={() => {
+                        clearError([`link-${i}-label`, `link-${i}-url`, "links"]);
                         setProfile(null);
                         setForm((prev) => ({ ...prev, links: prev.links.filter((_, j) => j !== i) }));
                       }}

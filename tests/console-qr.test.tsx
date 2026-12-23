@@ -104,7 +104,7 @@ describe("SectionEditor SSR render", () => {
 describe("LivePreview SSR render", () => {
   it("renders all 9 theme switcher buttons unlocked (zero Pro badges) and the live theme", () => {
     const html = render(
-      <LivePreview profile={makeValidProfile()} plan="free" onChange={() => undefined} />,
+      <LivePreview profile={makeValidProfile()} onChange={() => undefined} />,
     );
     for (const name of [
       "Aurelia",
@@ -129,7 +129,7 @@ describe("LivePreview SSR render", () => {
 
   it("does not mutate onChange during SSR", () => {
     const onChange = vi.fn();
-    render(<LivePreview profile={makeValidProfile()} plan="pro" onChange={onChange} />);
+    render(<LivePreview profile={makeValidProfile()} onChange={onChange} />);
     expect(onChange).not.toHaveBeenCalled();
   });
 });

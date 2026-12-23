@@ -132,7 +132,7 @@ export function ThemeGallery({ profile, onApplyTheme }: ThemeGalleryProps) {
                 class="border-b border-white/[0.08]"
               />
 
-              <div class="flex items-center justify-between gap-3 p-3.5">
+              <div class="flex items-start justify-between gap-3 p-3.5">
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2">
                     <span
@@ -144,7 +144,7 @@ export function ThemeGallery({ profile, onApplyTheme }: ThemeGalleryProps) {
                       {theme.name}
                     </h2>
                   </div>
-                  <p class="mt-0.5 truncate text-[12px] text-[#8E8E98]" title={theme.tagline}>
+                  <p class="mt-0.5 line-clamp-2 text-[12px] leading-[1.4] text-[#8E8E98]" title={theme.tagline}>
                     {theme.tagline}
                   </p>
                 </div>

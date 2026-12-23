@@ -199,10 +199,12 @@ describe("Pages.dev path URLs and coming-soon states", () => {
     expect(source).not.toContain(legacyDomain);
   });
 
-  it("BillingSettings renders a clean coming-soon state when billing is unavailable", () => {
+  it("BillingSettings renders a clean open-access state with no stale coming-soon warning", () => {
     const html = render(<BillingSettings plan="free" billingAvailable={false} />);
     expect(html).toContain("Free plan");
-    expect(html).toContain("Paid plans are coming soon. Your Free page works now with all 9 themes included.");
+    expect(html).toContain("All 9 editorial themes and publishing features are included free.");
+    expect(html).not.toContain("coming soon");
+    expect(html).not.toContain("bg-amber-50");
     expect(html).not.toContain(">Upgrade to Pro<");
     expect(html).not.toContain("Manage Subscription");
     expect(html).not.toContain(legacyDomain);
@@ -210,7 +212,7 @@ describe("Pages.dev path URLs and coming-soon states", () => {
 
   it("BillingSettings renders open-access copy with zero stale Pro upgrade copy", () => {
     const html = render(<BillingSettings plan="free" billingAvailable={true} />);
-    expect(html).toContain("all 9 themes included");
+    expect(html).toContain("All 9 editorial themes and publishing features are included free.");
     expect(html).not.toContain("Upgrade to Pro");
     expect(html).not.toContain("Manage Subscription");
   });

@@ -91,6 +91,7 @@ export function Signal({
   return (
     <ThemeFrame profile={profile}>
     <div id={tid("top")} class="theme-signal min-h-screen" style={style}>
+      <a class="mg-skip-link" href={disableIds ? undefined : "#signal-main"}>Skip to content</a>
       <div class="signal-shell">
         <header class="signal-header" data-editor-section="identity">
           <div class="signal-topline">
@@ -159,7 +160,7 @@ export function Signal({
           </div>
         </header>
 
-        <main class="signal-main">
+        <main id={tid("signal-main")} class="signal-main">
           <div class="signal-track">
             <OrderedSections order={profile.sectionOrder}>
             {highlights.length > 0 && (

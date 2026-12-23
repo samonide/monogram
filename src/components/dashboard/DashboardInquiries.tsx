@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 
 interface InquiryRow {
   id: string;
@@ -29,9 +29,11 @@ function formatWhen(iso: string): string {
 export function DashboardInquiries({
   enabled,
   onUnreadChange,
+  refreshTick = 0,
 }: {
   enabled: boolean;
   onUnreadChange?: (count: number) => void;
+  refreshTick?: number;
 }) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [rows, setRows] = useState<InquiryRow[]>([]);
@@ -40,10 +42,16 @@ export function DashboardInquiries({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const cancelBtnRef = useRef<HTMLButtonElement>(null);
+  const deleteBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const prevConfirmIdRef = useRef<string | null>(null);
 
-  const load = async () => {
-    setStatus("loading");
-    setError(null);
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
+    const silent = opts?.silent === true;
+    if (!silent) {
+      setStatus("loading");
+      setError(null);
+    }
     try {
       const response = await fetch("/api/inquiries", { headers: { Accept: "application/json" } });
       const body = (await response.json()) as { inquiries?: InquiryRow[]; error?: string };
@@ -53,14 +61,55 @@ export function DashboardInquiries({
       onUnreadChange?.(nextRows.filter((row) => row.status === "unread").length);
       setStatus("ready");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load inquiries.");
-      setStatus("error");
+      if (!silent) {
+        setError(err instanceof Error ? err.message : "Could not load inquiries.");
+        setStatus("error");
+      }
     }
-  };
+  }, [onUnreadChange]);
 
   useEffect(() => {
     if (enabled) void load();
-  }, [enabled]);
+  }, [enabled, load]);
+
+  useEffect(() => {
+    if (!enabled || refreshTick === 0) return;
+    void load({ silent: true });
+  }, [enabled, refreshTick, load]);
+
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined" || typeof document === "undefined") return;
+    const onFocus = () => void load({ silent: true });
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void load({ silent: true });
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [enabled, load]);
+
+  useEffect(() => {
+    const prevId = prevConfirmIdRef.current;
+    prevConfirmIdRef.current = confirmDeleteId;
+    if (confirmDeleteId !== null) {
+      cancelBtnRef.current?.focus();
+      if (typeof window === "undefined") return;
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          setConfirmDeleteId(null);
+        }
+      };
+      window.addEventListener("keydown", onKeyDown);
+      return () => window.removeEventListener("keydown", onKeyDown);
+    }
+    if (prevId !== null) {
+      deleteBtnRefs.current[prevId]?.focus();
+    }
+  }, [confirmDeleteId]);
 
   const updateStatus = async (id: string, next: InquiryRow["status"]) => {
     setBusyId(id);
@@ -296,9 +345,6 @@ ${row.message}`;
                   <div
                     role="group"
                     aria-label="Confirm delete inquiry"
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") setConfirmDeleteId(null);
-                    }}
                     class="inline-flex flex-wrap items-center gap-2 rounded-[8px] border border-[#EF4444]/35 bg-[#EF4444]/10 px-2.5 py-1"
                   >
                     <span class="text-[12px] font-medium text-[#FCA5A5]">
@@ -313,8 +359,8 @@ ${row.message}`;
                       Confirm delete
                     </button>
                     <button
+                      ref={cancelBtnRef}
                       type="button"
-                      autoFocus
                       onClick={() => setConfirmDeleteId(null)}
                       class="db-btn-secondary h-7 px-2.5 text-[12px]"
                     >
@@ -323,6 +369,9 @@ ${row.message}`;
                   </div>
                 ) : (
                   <button
+                    ref={(el) => {
+                      deleteBtnRefs.current[row.id] = el;
+                    }}
                     type="button"
                     onClick={() => setConfirmDeleteId(row.id)}
                     class="db-btn-danger"

@@ -93,7 +93,8 @@ export function Aurelia({
   return (
     <ThemeFrame profile={profile}>
     <div id={tid("top")} class="theme-aurelia" style={style}>
-      <div class="aur-page">
+      <a class="mg-skip-link" href={disableIds ? undefined : "#aur-main"}>Skip to content</a>
+      <div id={tid("aur-main")} class="aur-page">
         <header class="aur-opening" data-reveal="opening" data-editor-section="identity">
           <div class="aur-masthead">
             <p class="aur-masthead-mark">Aurelia</p>

@@ -191,9 +191,9 @@ export function BillingSettings(props: BillingSettingsProps) {
 
       <p
         role="status"
-        class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        class="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700"
       >
-        Paid plans are coming soon. Your Free page works now with all 9 themes included.
+        All 9 editorial themes and publishing features are included free.
       </p>
 
       {error && (

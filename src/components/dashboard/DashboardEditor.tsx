@@ -43,7 +43,6 @@ export function DashboardEditor({
   appHost,
   slug,
   liveUrl,
-  billingAvailable = true,
   isPublished,
   dirty,
   saving,
@@ -58,7 +57,6 @@ export function DashboardEditor({
   onPublish,
   onUnpublish,
   onOpenQr,
-  onUpgrade,
 }: DashboardEditorProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -227,10 +225,7 @@ export function DashboardEditor({
           </div>
           <LivePreview
             profile={profile}
-            plan={plan}
             onChange={onProfileChange}
-            onUpgrade={onUpgrade}
-            billingAvailable={billingAvailable}
           />
         </aside>
       </div>
@@ -261,10 +256,7 @@ export function DashboardEditor({
           </div>
           <LivePreview
             profile={profile}
-            plan={plan}
             onChange={onProfileChange}
-            onUpgrade={onUpgrade}
-            billingAvailable={billingAvailable}
           />
         </dialog>
       )}
