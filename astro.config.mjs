@@ -9,6 +9,7 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   output: "server",
   adapter: cloudflare({
+    // Keep Astro's sharp/libheif image optimizer (GHSA-26w7-cxv4-gfx2) out of reach.
     imageService: "passthrough",
   }),
   server: {

@@ -7,10 +7,10 @@
 **A guided, zero-AI portfolio studio for doctors, researchers, consultants, freelancers, educators — and anyone whose work deserves better than a PDF.**
 
 Answer a few role-adapted questions. Watch your site set itself in six gallery-grade themes.<br>
-Preview everything *before* you sign up. Publish to `yourname.monogram.cv` — or bring your own domain.
+Preview everything *before* you sign up. Publish to `monogram-cv.pages.dev/p/yourname` — or bring your own domain.
 
 ![Astro](https://img.shields.io/badge/Astro-5-FF5D01?logo=astro&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-standalone-339933?logo=nodedotjs&logoColor=white)
+![Cloudflare Pages](https://img.shields.io/badge/Cloudflare_Pages-SSR-F38020?logo=cloudflarepages&logoColor=white)
 ![Preact](https://img.shields.io/badge/Preact-10-673AB8?logo=preact&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38BDF8?logo=tailwindcss&logoColor=white)
@@ -62,7 +62,7 @@ No blank canvas. No layout maze. No AI. Just your work, well set — in a theme 
 - **🅰️ The monogram badge** — no headshot? No problem. Your initials, set in a curated accent, become an instant typographic identity — seal, calling card, and all.
 - **⚡ Edge-fast tenant pages** — published portfolios serve from the frozen `published_json` snapshot, never touching session auth. Host-first routing keeps the app plane and the tenant plane strictly apart.
 - **🖼️ Browser-to-R2 media** — avatars and thumbnails compressed to WebP *in the browser*, uploaded straight to R2 via presigned URLs. Zero image bytes flow through the server.
-- **🌐 Your own domain (Pro)** — one `CNAME` to `fallback.monogram.cv`, and Cloudflare for SaaS handles validation and HTTPS automatically. Verified, queued, and monitored from the owner console.
+- **🌐 Your own domain (Pro)** — one `CNAME` to `fallback.<appHost>`, and Cloudflare for SaaS handles validation and HTTPS automatically. Verified, queued, and monitored from the owner console.
 - **▦ QR codes, client-side** — a scannable QR of your portfolio (SVG + PNG) generated in the browser. No server rendering.
 - **💳 Billing behind an interface** — Polar (production) or a local stub (dev), swapped behind one `BillingGateway`. Webhooks sync entitlements and enforce Free-tier downgrades automatically.
 
@@ -72,7 +72,7 @@ No blank canvas. No layout maze. No AI. Just your work, well set — in a theme 
 | :--- | :--- |
 | **1 — Guided prompts** | Answer role-adapted questions. Your profession preset sets the headings, placeholders, and order. |
 | **2 — Pick a theme, watch it set** | Monograph to Archival, live on your content — with material finishes, demo personas, and a QR calling card in the Studio. |
-| **3 — Publish** | Claim `yourname.monogram.cv` in seconds. On Pro, point your own domain at us with one `CNAME`. |
+| **3 — Publish** | Claim `monogram-cv.pages.dev/p/yourname` in seconds. On Pro, point your own domain at us with one `CNAME`. |
 
 ## 💎 Pricing
 
@@ -80,7 +80,7 @@ No blank canvas. No layout maze. No AI. Just your work, well set — in a theme 
 | :--- | :--- | :--- | :--- |
 | **Price** | $0 — preview & publish to prove it | **$9/mo** or **$79/yr** (save 27%) | **$29/mo** or **$249/yr** (save 27%) |
 | Portfolio | 1 portfolio | 1 portfolio | Up to 10 portfolios / seats |
-| Hosting & HTTPS | `username.monogram.cv` | `username.monogram.cv` **+ 1 custom domain** | Custom domains per portfolio |
+| Hosting & HTTPS | `monogram-cv.pages.dev/p/username` | `monogram-cv.pages.dev/p/username` **+ 1 custom domain** | Custom domains per portfolio |
 | Themes | Monograph · Obsidian | All 6 themes | All 6 themes |
 | QR code (SVG + PNG) | ✅ Included | ✅ Included | ✅ Included |
 | Footer attribution | “Built with monogram.cv” | Optional to hide | Optional to hide |
@@ -90,13 +90,13 @@ No blank canvas. No layout maze. No AI. Just your work, well set — in a theme 
 | Layer | Choice |
 | :--- | :--- |
 | Framework | [Astro 5](https://astro.build) (SSR) + [Preact](https://preactjs.com) islands |
-| Runtime | Node.js standalone adapter (port 3000) — app plane + tenant plane in one server |
+| Runtime | Cloudflare Pages (`@astrojs/cloudflare`) — app plane + tenant plane in one Worker |
 | Styling | Tailwind CSS 4, self-hosted `@fontsource` WOFF2 |
 | Auth | Own email/password sessions in D1 — PBKDF2-SHA256 hashes, HttpOnly cookie, app host only, never on tenant hosts |
 | Database | Cloudflare D1 (SQLite) via [Drizzle ORM](https://orm.drizzle.team), behind repository interfaces |
 | Edge cache | Workers KV — host → published payload, read-through with tombstones |
-| Media | Cloudflare R2 (`assets.monogram.cv`), presigned `PUT` via `aws4fetch` |
-| Custom domains | Cloudflare for SaaS (`fallback.monogram.cv`) |
+| Media | Cloudflare R2 (`monogram-cv.pages.dev/media`), presigned `PUT` via `aws4fetch` |
+| Custom domains | Cloudflare for SaaS (`fallback.<appHost>`) |
 | Billing | [Polar](https://polar.sh) behind `BillingGateway` (stub for local dev) |
 | Validation | Zod — `PortfolioSchemaV1` (tenant) + studio/admin schemas |
 | Tests | Vitest — 405 passing |
@@ -105,13 +105,13 @@ No blank canvas. No layout maze. No AI. Just your work, well set — in a theme 
 
 ```mermaid
 flowchart TB
-    Visitor["Visitor<br/>yourname.monogram.cv / custom domain"] --> Worker["Single Astro server<br/>Node standalone · host router FIRST"]
-    User["Signed-in user<br/>monogram.cv/dashboard"] --> Worker
+    Visitor["Visitor<br/>monogram-cv.pages.dev/p/&lt;slug&gt; / custom domain"] --> Worker["Single Astro Worker<br/>Cloudflare Pages · host router FIRST"]
+    User["Signed-in user<br/>monogram-cv.pages.dev/dashboard"] --> Worker
     Worker -->|"tenant host → KV → D1"| Tenant["Theme HTML<br/>served from published_json"]
     Worker -->|"app host → D1 session auth"| Console["Landing · Studio · Admin · Wizard · API"]
     Console --> D1[("D1<br/>draft_json / published_json")]
-    Console -->|"presigned PUT (browser direct)"| R2[("R2<br/>assets.monogram.cv")]
-    Console --> SaaS["Cloudflare for SaaS<br/>fallback.monogram.cv"]
+    Console -->|"presigned PUT (browser direct)"| R2[("R2<br/>monogram-cv.pages.dev/media")]
+    Console --> SaaS["Cloudflare for SaaS<br/>fallback.&lt;appHost&gt;"]
     Polar["Polar webhooks<br/>HMAC-verified"] --> Worker
     Worker -->|"entitlement sync + KV invalidation"| KV[("Workers KV<br/>host:&lt;hostname&gt;")]
 ```
@@ -161,8 +161,7 @@ pnpm db:seed:local -- --claim-email=you@example.com --slug=prof-nadia
 | Command | What it does |
 | :--- | :--- |
 | `pnpm dev` | Astro dev server (`0.0.0.0:3000`) |
-| `pnpm build` | Production build (Node standalone) |
-| `pnpm start` | Serve the production build (`node ./dist/server/entry.mjs`) |
+| `pnpm build` | Production build (Cloudflare Pages Worker) |
 | `pnpm preview` | Preview the production build |
 | `pnpm check` | `astro check` + `tsc --noEmit` |
 | `pnpm test` | Vitest suite |
